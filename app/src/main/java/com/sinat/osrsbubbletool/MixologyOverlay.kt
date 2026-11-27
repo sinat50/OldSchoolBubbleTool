@@ -21,7 +21,11 @@ import android.view.WindowManager
 // follows (`MixologyStations.ARROW_COLOUR`). The bag
 // tags are white like the plugin's, written over the bottom of each potion, below the part the bag reader compares
 // (`MixologyBag.TAG_BASELINE`; `itsOwnTagsDontChangeWhatsRead`).
-class MixologyOverlay(private val context: Context, private val windowManager: WindowManager) {
+//
+// While it's on screen it also draws the bubble's "… Is Running" tag (RunningTag.drawInside), so the tag needs no
+// window of its own over this one: two see-through windows on top of each other would stop taps getting through.
+class MixologyOverlay(private val context: Context, private val windowManager: WindowManager,
+                      private val runningTag: RunningTag) {
 
     companion object {
         private const val BRACKET = 0x909090   // mid grey: below the name reader's "whitish" (every channel over 170),
@@ -88,6 +92,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
             windowManager.addView(v, p)
             view = v
             params = p
+            runningTag.drawInside(v)
         } catch (e: Exception) {
             // couldn't draw over the screen: the tool's window still says what it sees
         }
@@ -96,6 +101,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
     fun hide() {
         view?.removeCallbacks(flash)
         arrow = null
+        view?.let { runningTag.stopDrawingInside(it) }   // (the tag back in a window of its own)
         view?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }
         view = null
         params = null
@@ -208,6 +214,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
             signal?.let { drawSignal(canvas, it) }
             countdown?.let { drawCountdown(canvas, it) }
             if (arrowLit) arrow?.let { drawArrow(canvas, it) }
+            runningTag.drawIn(canvas, this)
         }
 
         // The arrow over the station to use next: yellow with a dark edge, pointing down at it (or, for a station at

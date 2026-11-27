@@ -21,6 +21,8 @@ Old School Bubble Tool puts a small bubble on top of the game. Tap it to open a 
 
 If a tool window opens where the bubble is, the bubble waits beside the window's top bar so it doesn't cover anything, and goes back when the window closes. Drag it while it waits there and it stays where you drop it.
 
+A tool that keeps reading the screen after you close its window (the Puzzle Box and Light Box Solvers' guides, the Idle Notifier, Mastering Mixology) shows a small green "… Is Running" tag at the top of the screen, between the chat tabs and the XP tracker, so you can tell it's still on. It goes away when the tool stops or you open its window. Taps go straight through it.
+
 Tool windows are two inches wide in landscape. Drag the bar at the top to move a window anywhere, and drag the corner at the bottom right to resize it (it's see-through, and a tap on it goes to whatever is under it). Each tool remembers its size; Settings → Reset all window sizes and places puts them back to normal. (The Puzzle Box and Light Box Solvers are small and start in the top-right corner; drag them anywhere and each remembers its spot.) When the status bar or the navigation bar (the home and back buttons) is showing, windows and the bubble stay clear of it so they can always be dragged, and go back where you left them when it hides, as it does in the game.
 
 Typing in a tool window (a note, a search) brings up the keyboard with just its keys, so the game stays in view; tap the game to put it away. If the window sits low on the screen, it moves up to the top while you type and goes back when you're done. The game's own typing, like the bank search, works with a tool window open.

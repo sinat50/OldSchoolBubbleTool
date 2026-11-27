@@ -233,7 +233,7 @@ object MixologyStations {
     // sparkle in its first 0.3 s and the Agitator's bubbles. Purer than anything else seen near a working station:
     // the Retort's green liquid is about (38, 175, 75), the Alembic's green tube (75, 174, 81), and the tool's own
     // green (the Aga dot and letters, #00E676) has far too much blue. So the tool's drawing never counts.
-    private fun pureGreen(rgb: Int): Boolean {
+    internal fun pureGreen(rgb: Int): Boolean {   // (internal: RunningTagTest checks the running tag isn't)
         val r = rgb shr 16 and 0xFF
         val g = rgb shr 8 and 0xFF
         val b = rgb and 0xFF

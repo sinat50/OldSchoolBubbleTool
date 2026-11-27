@@ -29,6 +29,7 @@ class MixologyTool(
     private val context: Context,
     private val windowManager: WindowManager,
     private val capture: CaptureManager,
+    runningTag: RunningTag,               // the bubble's "… Is Running" tag, which the overlay draws while it shows
     private val hideWindow: () -> Unit
 ) {
     companion object {
@@ -53,7 +54,7 @@ class MixologyTool(
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("mixology", Context.MODE_PRIVATE)
-    private val overlay = MixologyOverlay(context, windowManager)
+    private val overlay = MixologyOverlay(context, windowManager, runningTag)
     private val shapes by lazy {
         MixologyReader.readShapes(context.assets.open("mixology/names.tsv").bufferedReader().use { it.readText() })
     }

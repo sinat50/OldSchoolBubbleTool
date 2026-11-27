@@ -49,6 +49,7 @@ class BubbleService : Service() {
         const val DPS_WIDTH_FRACTION = 0.6f  // DPS Calculator window: 60% of the screen width in landscape
         const val DPS_ZOOM_PERCENT = 100     // DPS Calculator text size
         const val TEXT_SIZE_WAIT_MS = 700L   // Tool text size: the tools are built again this long after the last − or + tap
+        const val RUNNING_CHECK_MS = 1_000L  // the "… Is Running" tag checks this often whether its tools still are
         const val SHOOTING_STARS_URL = "https://07.gg/trackers/shooting-star"
         const val SHOOTING_STARS_ZOOM_PERCENT = 85  // Shooting Star Tracker text size
         const val TEARS_OF_GUTHIX_URL = "https://togcrowdsourcing.com/"   // this week's stream orders, by world
@@ -325,6 +326,7 @@ class BubbleService : Service() {
         isRunning = true
         updateForeground(capturing = false)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        runningTag = RunningTag(this, windowManager)
         Palette.dark = AppSettings.isDark(this)
         builtDark = Palette.dark
         updateToolTextSize()
@@ -762,6 +764,7 @@ class BubbleService : Service() {
         // re-add the bubble so it stays on top of the window
         windowManager.removeView(bubble)
         windowManager.addView(bubble, bubbleParams)
+        updateRunningTag()   // (a tool's own window open: its line leaves the tag)
     }
 
     // Tools with little in them start only as tall as what's in them (until you resize them yourself), so they don't
@@ -795,6 +798,7 @@ class BubbleService : Service() {
                 bubbleGoHome()
                 windowManager.updateViewLayout(bubble, bubbleParams)
             }
+            updateRunningTag()   // (a tool that keeps going with its window closed shows in the tag)
         }
     }
 
@@ -1121,6 +1125,7 @@ class BubbleService : Service() {
             // the bubble: clear of the bars while they show, back where you left it when they hide
             bubbleGoHome()
             windowManager.updateViewLayout(bubble, bubbleParams)
+            if (runningNow.isNotEmpty()) updateRunningTag(again = true)   // (below the status bar while it shows)
             val params = shownParams ?: return@post
             // a shrunk window (a ToA answer) goes back into its corner, against the bars as they are now (after the
             // phone turns, the new bars are only read a moment after it was put there)
@@ -1219,7 +1224,7 @@ class BubbleService : Service() {
                 isBusy = t::isWatching)
         }
         // (closing the window keeps it watching; tap the bubble to see what it sees, or to stop)
-        Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+        Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture, runningTag) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
         }
         Tool.QUESTS -> QuestHelperTool(toolContext, openWiki = { url -> openWikiLink(url, returnTo = Tool.QUESTS) },
@@ -1823,6 +1828,39 @@ class BubbleService : Service() {
         bubble.visibility = v
         shownWindow?.visibility = v
         menu?.visibility = v
+        runningTag.setVisible(visible)
+    }
+
+    // ---------------- The "… Is Running" tag ----------------
+
+    // A tool still reading the screen with its window closed (a puzzle guide, the Idle Notifier, Mastering Mixology)
+    // gets a line in a small tag at the top of the screen (RunningTag), so you can see it's still on. Checked when a
+    // window opens or closes, and once a second while the tag shows, since a tool can stop by itself (a puzzle
+    // solved, the phone turned). The ToA Puzzle Helper never needs one: it stops watching when its window closes.
+    private lateinit var runningTag: RunningTag   // (no window until it has something to show)
+    private var runningNow = emptyList<Tool>()   // the tools the tag shows now
+
+    // again = place it afresh even if the same tools are running (the phone turned, or the bars came or went)
+    private fun updateRunningTag(again: Boolean = false) {
+        bubble.removeCallbacks(recheckRunning)
+        if (destroyed) return
+        val open = if (shownWindow != null) currentTool else null   // (its own window already says it's running)
+        val running = Tool.entries.filter { it != open && toolParts[it]?.isBusy() == true }
+        if (running != runningNow || again) {
+            runningNow = running
+            runningTag.show(running.map { "${runningName(it)} Is Running" }, screenWidth(), screenHeight(), bars.top)
+        }
+        if (running.isNotEmpty()) bubble.postDelayed(recheckRunning, RUNNING_CHECK_MS)
+    }
+    private val recheckRunning = Runnable { updateRunningTag() }
+
+    // Short names, so the line fits between the game's chat tabs and its XP tracker
+    private fun runningName(tool: Tool) = when (tool) {
+        Tool.PUZZLE_BOX -> "Puzzle Box"
+        Tool.LIGHT_BOX -> "Light Box"
+        Tool.TOA_PUZZLES -> "ToA Helper"
+        Tool.MIXOLOGY -> "Mixology"
+        else -> tool.label
     }
 
     // ---------------- Web tools: OSRS Wiki and XP Calculator ----------------
@@ -1988,6 +2026,7 @@ class BubbleService : Service() {
         syncReturnTo = null
         gamesFrameless = false
         reopen?.let { openTool(it) }
+        updateRunningTag()
     }
 
     // ---------------- Housekeeping ----------------
@@ -2010,6 +2049,7 @@ class BubbleService : Service() {
         clampBubble()
         windowManager.updateViewLayout(bubble, bubbleParams)
         toolParts.values.forEach { it.onRotated() }
+        updateRunningTag(again = true)   // (placed for the new way round; a tool may have stopped when the phone turned)
         val shrunk = compactSaved
         if (shownWindow != null && shrunk != null) {
             // a shrunk window (a ToA answer) stays shrunk in its corner; when it's done it goes back to its
@@ -2040,6 +2080,8 @@ class BubbleService : Service() {
         hideMenu()
         hideToolWindow()
         toolParts.values.forEach { it.onDestroy() }
+        bubble.removeCallbacks(recheckRunning)
+        runningTag.hide()
         AppSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsChanged)
         capture.shutdown()
         CalculatorItems.releaseShared()
