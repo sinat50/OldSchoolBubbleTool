@@ -26,17 +26,18 @@ class PuzzleTilesTest {
         return board
     }
 
-    // A square "screen" with 7 pixels for each of a tile's 8 x 8 colours, tinted by red, green and blue
+    // A square "screen" with 8 pixels for each of a tile's 8 x 8 colours (the middle 80% of an 80-pixel tile, as
+    // TileMatcher reads it), tinted by red, green and blue
     private fun paint(puzzle: PuzzleReferences.Puzzle, board: IntArray, tint: FloatArray): IntArray {
         val tileSize = 80
         val side = tileSize * 5
-        val margin = (tileSize - 56) / 2      // the part of each tile the summary doesn't cover
+        val margin = (tileSize - 64) / 2      // the part of each tile the summary doesn't cover
         return IntArray(side * side) { i ->
             val x = i % side
             val y = i / side
             val tile = board[(y / tileSize) * 5 + x / tileSize]
-            val cellX = ((x % tileSize - margin) / 7).coerceIn(0, 7)
-            val cellY = ((y % tileSize - margin) / 7).coerceIn(0, 7)
+            val cellX = ((x % tileSize - margin) / 8).coerceIn(0, 7)
+            val cellY = ((y % tileSize - margin) / 8).coerceIn(0, 7)
             val at = (cellY * 8 + cellX) * 3
             val colours = puzzle.tiles[tile]
             val red = (colours[at] * tint[0]).toInt().coerceIn(0, 255)

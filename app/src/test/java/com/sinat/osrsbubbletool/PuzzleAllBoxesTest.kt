@@ -180,6 +180,18 @@ class PuzzleAllBoxesTest {
         ImageIO.write(image, "png", File(dir, "${name.replace(' ', '_').replace("%", "pc")}.png"))
     }
 
+    // Draws the bubble over these pixels: a charcoal disc 94 pixels across with a gold ring (36 dp on the owner's
+    // phone), its middle at x, y
+    private fun coverWithBubble(pixels: IntArray, width: Int, x: Double, y: Double) {
+        val height = pixels.size / width
+        val radius = 47.0
+        for (py in 0 until height) for (px in 0 until width) {
+            val d = kotlin.math.hypot(px + 0.5 - x, py + 0.5 - y)
+            if (d > radius) continue
+            pixels[py * width + px] = if (d > radius - 6) 0xFFD4A84B.toInt() else 0xFF2A2622.toInt()
+        }
+    }
+
     @Test
     fun readsEveryPuzzleAtEveryBrightness() {
         val shots = backgrounds.filter { File(shotsDir, it.file).isFile }
@@ -189,6 +201,8 @@ class PuzzleAllBoxesTest {
 
         val problems = mutableListOf<String>()
         var screens = 0
+        var cleanWorst = 0f; var cleanAverage = 0f; var cleanRatio = Float.MAX_VALUE   // how sure clean readings are
+        val coveredMisses = mutableListOf<String>()
         for (place in shots) {
             val background = load(File(shotsDir, place.file))
             // Where the solver finds the real Troll puzzle on this screenshot: the fakes sit in exactly the same place
@@ -198,9 +212,10 @@ class PuzzleAllBoxesTest {
                 val picture = loadPicture(pictures.getValue(puzzle.name))
                 val random = Random(puzzle.name.hashCode())
                 var wrongPuzzle = 0; var wrongTiles = 0; var notFound = 0; var wrongEmpty = 0; var fixed = 0
+                var doubted = 0; var coveredWrong = 0; var coveredDoubted = 0; var rereadWrong = 0
                 // One board with the empty space in each of the 25 places, plus 5 nearly solved ones (like a re-plan)
                 val boards = List(25) { shuffle(random, 300, it) } + List(5) { shuffle(random, 6, random.nextInt(25)) }
-                for (board in boards) {
+                for ((n, board) in boards.withIndex()) {
                     screens++
                     val screen = paint(background, place, arrange(picture, board, place.power))
                     val box = PuzzleFinder.findBox(screen)
@@ -219,15 +234,62 @@ class PuzzleAllBoxesTest {
                     if (PuzzleFinder.emptySpace(screen, box) != board.indexOf(TileMatcher.EMPTY)) {
                         wrongEmpty++; dump(screen, "${puzzle.name}_${place.label}_empty_${board.indexOf(TileMatcher.EMPTY)}")
                     }
+                    // A clean screen is never refused
+                    cleanWorst = maxOf(cleanWorst, match.worstRatio)
+                    cleanAverage = maxOf(cleanAverage, match.difference)
+                    cleanRatio = minOf(cleanRatio, match.puzzleRatio)
+                    if (match.doubt() != null) {
+                        doubted++
+                        problems += "${puzzle.name} at ${place.label}: refused (${match.doubt()}, ${match.numbers()})"
+                    }
+                    if (n >= 6) continue
+                    // The bubble over a tile (a dark disc with a gold ring, 94 pixels across as on the owner's phone):
+                    // read right, or refused, and only rarely read wrong without saying so (the app hides the bubble
+                    // for its pictures, so this stands for anything else over the puzzle)
+                    val covered = screen.cut(box)
+                    val spot = random.nextInt(25)
+                    coverWithBubble(covered, box.width, ((spot % 5) + 0.5) * box.width / 5, ((spot / 5) + 0.5) * box.height / 5)
+                    val coveredMatch = TileMatcher.identify(covered, box.width, box.height, puzzles)
+                    val coveredRight = coveredMatch != null && coveredMatch.puzzleName == puzzle.name &&
+                        (0 until 25).all { sameLook(picture, coveredMatch.board[it], board[it]) }
+                    if (coveredMatch?.doubt() != null) coveredDoubted++
+                    else if (!coveredRight) {
+                        coveredWrong++
+                        coveredMisses += "${puzzle.name} at ${place.label}: bubble over place $spot read wrong without " +
+                            "doubt (${coveredMatch?.numbers()})"
+                    }
+                    // A re-read while guiding: two moves off the plan, and only the places that changed are read
+                    // again, among the tiles that were there (the rest keep the tiles of the known board)
+                    val after = board.copyOf()
+                    repeat(2) {
+                        val empty = after.indexOf(TileMatcher.EMPTY)
+                        val next = listOfNotNull(if (empty >= 5) empty - 5 else null, if (empty < 20) empty + 5 else null,
+                            if (empty % 5 > 0) empty - 1 else null, if (empty % 5 < 4) empty + 1 else null).random(random)
+                        after[empty] = after[next]; after[next] = TileMatcher.EMPTY
+                    }
+                    val free = (0 until 25).filter { after[it] != board[it] }.toSet()
+                    val again = paint(background, place, arrange(picture, after, place.power))
+                    val reread = TileMatcher.identify(again.cut(box), box.width, box.height, puzzles.filter { it.name == puzzle.name },
+                        known = board, free = free)
+                    if (reread == null || reread.doubt() != null || (0 until 25).any { !sameLook(picture, reread.board[it], after[it]) }) {
+                        rereadWrong++
+                        problems += "${puzzle.name} at ${place.label}: re-read of $free gave ${reread?.board?.toList()} " +
+                            "(${reread?.doubt()}), was ${after.toList()}"
+                    }
                 }
                 val summary = "${puzzle.name} at ${place.label} brightness: ${boards.size} boards, not found $notFound, " +
-                    "wrong puzzle $wrongPuzzle, wrong tiles $wrongTiles, empty space missed $wrongEmpty " +
-                    "(fixed by the solvable check: $fixed)"
+                    "wrong puzzle $wrongPuzzle, wrong tiles $wrongTiles, empty space missed $wrongEmpty, refused $doubted " +
+                    "(fixed by the solvable check: $fixed); bubble over a tile: refused $coveredDoubted of 6, " +
+                    "wrong $coveredWrong; re-reads wrong $rereadWrong of 6"
                 println(summary)
                 if (notFound + wrongPuzzle + wrongTiles + wrongEmpty > 0) problems += summary
             }
         }
-        println("$screens fake screens checked")
+        println("$screens fake screens checked. On clean screens: average at most %.2f, next puzzle at least %.2fx, worst tile at most %.2fx"
+            .format(cleanAverage, cleanRatio, cleanWorst))
+        coveredMisses.forEach { println(it) }
+        // (1 of 126 in November 2026: a worst tile of 5.5 times the middle, inside what clean screens reach)
+        if (coveredMisses.size > 2) problems += "${coveredMisses.size} covered screens read wrong without doubt"
         assertEquals(problems.joinToString("\n"), 0, problems.size)
     }
 }
