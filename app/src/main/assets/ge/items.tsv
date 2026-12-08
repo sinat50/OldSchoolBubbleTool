@@ -1,0 +1,4685 @@
+# Better GE: every item traded on the Grand Exchange. ID, name as the game writes it, GE buy limit.
+# Made by tools/better-ge/build_items.py from the OSRS Wiki's real-time prices item list and
+# RuneLite's item names (BSD 2-Clause).
+10344	3rd Age amulet	8
+20011	3rd Age axe	40
+12424	3rd Age bow	8
+12437	3rd Age cloak	8
+23345	3rd Age druidic cloak	8
+23339	3rd Age druidic robe bottoms	4
+23336	3rd Age druidic robe top	4
+23342	3rd Age druidic staff	8
+28226	3rd Age felling axe	
+10350	3rd Age full helmet	8
+10352	3rd Age kiteshield	8
+12426	3rd Age longsword	8
+10342	3rd Age mage hat	8
+20014	3rd Age pickaxe	40
+10348	3rd Age platebody	8
+10346	3rd Age platelegs	8
+23242	3rd Age plateskirt	8
+10334	3rd Age range coif	8
+10332	3rd Age range legs	8
+10330	3rd Age range top	8
+10340	3rd Age robe	8
+10338	3rd Age robe top	8
+10336	3rd Age vambraces	8
+12422	3rd Age wand	8
+10392	A powdered wig	4
+25775	Abyssal ashes	7500
+13263	Abyssal bludgeon	8
+11095	Abyssal bracelet(5)	10000
+13265	Abyssal dagger	8
+13267	Abyssal dagger (p)	8
+13269	Abyssal dagger (p+)	8
+13271	Abyssal dagger (p++)	8
+4151	Abyssal whip	70
+30682	Accumulation charm	
+27676	Accursed sceptre (au)	8
+27662	Accursed sceptre (u)	8
+2862	Achey tree logs	13000
+5312	Acorn	200
+1317	Adamant 2h sword	125
+890	Adamant arrow	11000
+891	Adamant arrow(p)	11000
+5620	Adamant arrow(p+)	11000
+5626	Adamant arrow(p++)	11000
+43	Adamant arrowtips	10000
+1357	Adamant axe	40
+1371	Adamant battleaxe	125
+9143	Adamant bolts	11000
+9290	Adamant bolts (p)	11000
+9297	Adamant bolts (p+)	11000
+9304	Adamant bolts (p++)	11000
+9380	Adamant bolts(unf)	13000
+4129	Adamant boots	125
+4798	Adamant brutal	11000
+12377	Adamant cane	4
+31912	Adamant cannonball	11000
+1111	Adamant chainbody	125
+31926	Adamant chainshot cannonball	
+3100	Adamant claws	125
+9183	Adamant crossbow	70
+9463	Adamant crossbow (u)	10000
+1211	Adamant dagger	125
+1227	Adamant dagger(p)	125
+5676	Adamant dagger(p+)	125
+5694	Adamant dagger(p++)	125
+810	Adamant dart	11000
+823	Adamant dart tip	20000
+816	Adamant dart(p)	11000
+5633	Adamant dart(p+)	11000
+5640	Adamant dart(p++)	11000
+23270	Adamant dragon mask	4
+28211	Adamant felling axe	
+1161	Adamant full helm	125
+2613	Adamant full helm (g)	8
+2605	Adamant full helm (t)	8
+13020	Adamant gold-trimmed set (lg)	8
+13022	Adamant gold-trimmed set (sk)	8
+3200	Adamant halberd	125
+11375	Adamant hasta	125
+11407	Adamant hasta(p)	125
+11410	Adamant hasta(p+)	125
+11412	Adamant hasta(p++)	125
+10296	Adamant helm (h1)	70
+10298	Adamant helm (h2)	70
+10300	Adamant helm (h3)	70
+10302	Adamant helm (h4)	70
+10304	Adamant helm (h5)	70
+31940	Adamant incendiary cannonball	
+829	Adamant javelin	11000
+19578	Adamant javelin tips	10000
+835	Adamant javelin(p)	11000
+5646	Adamant javelin(p+)	11000
+5652	Adamant javelin(p++)	11000
+32011	Adamant keel parts	100
+1199	Adamant kiteshield	125
+2611	Adamant kiteshield (g)	8
+2603	Adamant kiteshield (t)	8
+867	Adamant knife	11000
+875	Adamant knife(p)	11000
+5659	Adamant knife(p+)	7000
+5666	Adamant knife(p++)	7000
+1301	Adamant longsword	125
+1430	Adamant mace	125
+1145	Adamant med helm	125
+1271	Adamant pickaxe	40
+1123	Adamant platebody	125
+2607	Adamant platebody (g)	8
+23392	Adamant platebody (h1)	8
+23395	Adamant platebody (h2)	8
+23398	Adamant platebody (h3)	8
+23401	Adamant platebody (h4)	8
+23404	Adamant platebody (h5)	8
+2599	Adamant platebody (t)	8
+1073	Adamant platelegs	125
+2609	Adamant platelegs (g)	8
+2601	Adamant platelegs (t)	8
+1091	Adamant plateskirt	125
+3475	Adamant plateskirt (g)	8
+3474	Adamant plateskirt (t)	8
+1331	Adamant scimitar	125
+29458	Adamant seeds	18000
+13012	Adamant set (lg)	8
+13014	Adamant set (sk)	8
+7334	Adamant shield (h1)	70
+7340	Adamant shield (h2)	70
+7346	Adamant shield (h3)	70
+7352	Adamant shield (h4)	70
+7358	Adamant shield (h5)	70
+1287	Adamant shortsword	125
+1245	Adamant spear	125
+1259	Adamant spear(p)	125
+5712	Adamant spear(p+)	125
+5726	Adamant spear(p++)	125
+1183	Adamant sq shield	125
+804	Adamant thrownaxe	11000
+13016	Adamant trimmed set (lg)	8
+13018	Adamant trimmed set (sk)	8
+1345	Adamant warhammer	125
+2361	Adamantite bar	10000
+9429	Adamantite limbs	10000
+4823	Adamantite nails	13000
+449	Adamantite ore	4500
+7198	Admiral pie	10000
+30771	Aether catalyst	25000
+30843	Aether rune	25000
+12430	Afro	4
+11463	Agility mix(1)	2000
+11461	Agility mix(2)	2000
+3038	Agility potion(1)	2000
+3036	Agility potion(2)	2000
+3034	Agility potion(3)	2000
+3032	Agility potion(4)	2000
+12881	Ahrim's armour set	8
+4708	Ahrim's hood	15
+4860	Ahrim's hood 0	15
+4714	Ahrim's robeskirt	15
+4878	Ahrim's robeskirt 0	15
+4712	Ahrim's robetop	15
+4872	Ahrim's robetop 0	15
+4710	Ahrim's staff	15
+4866	Ahrim's staff 0	15
+1397	Air battlestaff	18000
+34404	Air diamond	
+573	Air orb	11000
+556	Air rune	50000
+1438	Air talisman	11000
+5527	Air tiara	40
+4436	Airtight pot	15
+29993	Aldarium	13000
+20056	Ale of the gods	4
+5767	Ale yeast	11000
+21347	Amethyst	13000
+21326	Amethyst arrow	11000
+21332	Amethyst arrow(p)	11000
+21334	Amethyst arrow(p+)	11000
+21336	Amethyst arrow(p++)	11000
+21350	Amethyst arrowtips	10000
+21338	Amethyst bolt tips	11000
+21316	Amethyst broad bolts	11000
+25849	Amethyst dart	11000
+25853	Amethyst dart tip	11000
+25851	Amethyst dart(p)	11000
+25855	Amethyst dart(p+)	11000
+25857	Amethyst dart(p++)	11000
+21318	Amethyst javelin	11000
+21352	Amethyst javelin tips	10000
+21320	Amethyst javelin(p)	7000
+21322	Amethyst javelin(p+)	7000
+21324	Amethyst javelin(p++)	7000
+1595	Amulet mould	40
+1478	Amulet of accuracy	5
+34407	Amulet of air	
+22557	Amulet of avarice	8
+21160	Amulet of bounty	10000
+21163	Amulet of chemistry	15000
+1729	Amulet of defence	125
+23309	Amulet of defence (t)	4
+34419	Amulet of earth	
+19707	Amulet of eternal glory	5
+34425	Amulet of fire	
+6585	Amulet of fury	8
+1704	Amulet of glory	10000
+10362	Amulet of glory (t)	5
+10354	Amulet of glory (t4)	5
+11964	Amulet of glory (t6)	5
+1712	Amulet of glory(4)	10000
+11978	Amulet of glory(6)	10000
+1727	Amulet of magic	125
+10366	Amulet of magic (t)	5
+1731	Amulet of power	125
+23354	Amulet of power (t)	5
+29801	Amulet of rancour	8
+34762	Amulet of sight	
+1725	Amulet of strength	125
+12851	Amulet of the Damned (full)	8
+19553	Amulet of torture	8
+34413	Amulet of water	
+12640	Amylase crystal	11000
+21018	Ancestral hat	8
+21024	Ancestral robe bottom	8
+21021	Ancestral robe top	8
+21049	Ancestral robes set	5
+319	Anchovies	15000
+2297	Anchovy pizza	10000
+20235	Ancient blessing	5
+12490	Ancient bracers	8
+26346	Ancient brew(1)	2000
+26344	Ancient brew(2)	2000
+26342	Ancient brew(3)	2000
+26340	Ancient brew(4)	2000
+26229	Ancient ceremonial boots	8
+26227	Ancient ceremonial gloves	8
+26223	Ancient ceremonial legs	8
+26225	Ancient ceremonial mask	8
+26221	Ancient ceremonial top	8
+12494	Ancient chaps	8
+12197	Ancient cloak	8
+12496	Ancient coif	8
+12199	Ancient crozier	8
+21804	Ancient crystal	250
+12492	Ancient d'hide body	8
+19921	Ancient d'hide boots	8
+23197	Ancient d'hide shield	8
+13171	Ancient dragonhide set	8
+22302	Ancient effigy	250
+21807	Ancient emblem	250
+27616	Ancient essence	300000
+12466	Ancient full helm	8
+26233	Ancient godsword	8
+26370	Ancient hilt	
+12468	Ancient kiteshield	8
+11061	Ancient mace	8
+22299	Ancient medallion	250
+12203	Ancient mitre	8
+26353	Ancient mix(1)	
+26350	Ancient mix(2)	
+12621	Ancient page 1	5
+12622	Ancient page 2	5
+12623	Ancient page 3	5
+12624	Ancient page 4	5
+12460	Ancient platebody	8
+12462	Ancient platelegs	8
+12464	Ancient plateskirt	8
+22305	Ancient relic	250
+12195	Ancient robe legs	8
+12193	Ancient robe top	8
+13060	Ancient rune armour set (lg)	8
+13062	Ancient rune armour set (sk)	8
+4675	Ancient staff	70
+21813	Ancient statuette	250
+12201	Ancient stole	8
+21810	Ancient totem	250
+21634	Ancient wyvern shield	8
+32096	Angler's paint	
+13441	Anglerfish	10000
+22246	Anguish ornament kit	4
+20101	Ankou gloves	4
+20095	Ankou mask	4
+20107	Ankou socks	4
+20098	Ankou top	4
+20104	Ankou's leggings	4
+12775	Annakarl teleport	10000
+33015	Annihilation blueprints	5
+33018	Annihilation teleport scroll	5
+33012	Annihilation weapon scroll	5
+1540	Anti-dragon shield	125
+31712	Anti-odour salt	
+11475	Anti-poison supermix(1)	2000
+11473	Anti-poison supermix(2)	2000
+12911	Anti-venom(1)	2000
+12909	Anti-venom(2)	2000
+12907	Anti-venom(3)	2000
+12905	Anti-venom(4)	2000
+12919	Anti-venom+(1)	2000
+12917	Anti-venom+(2)	2000
+12915	Anti-venom+(3)	2000
+12913	Anti-venom+(4)	2000
+11503	Antidote+ mix(1)	2000
+11501	Antidote+ mix(2)	2000
+5949	Antidote+(1)	4000
+5947	Antidote+(2)	4000
+5945	Antidote+(3)	4000
+5943	Antidote+(4)	4000
+5958	Antidote++(1)	4000
+5956	Antidote++(2)	4000
+5954	Antidote++(3)	4000
+5952	Antidote++(4)	4000
+11507	Antifire mix(1)	2000
+11505	Antifire mix(2)	2000
+2458	Antifire potion(1)	2000
+2456	Antifire potion(2)	2000
+2454	Antifire potion(3)	2000
+2452	Antifire potion(4)	2000
+11435	Antipoison mix(1)	2000
+11433	Antipoison mix(2)	2000
+179	Antipoison(1)	2000
+177	Antipoison(2)	2000
+175	Antipoison(3)	2000
+2446	Antipoison(4)	2000
+31081	Antler guard	
+19631	Ape atoll teleport	10000
+5992	Apple mush	11000
+2323	Apple pie	10000
+5496	Apple sapling	200
+5283	Apple tree seed	200
+5386	Apples(5)	600
+6910	Apprentice wand	125
+32879	Aquanite hopper	
+32876	Aquanite tendon	
+29806	Aranea boots	8
+29784	Araxyte venom sac	11000
+21079	Arcane prayer scroll	5
+12827	Arcane sigil	5
+12825	Arcane spirit shield	8
+20251	Arceuus banner	4
+20113	Arceuus hood	4
+19613	Arceuus library teleport	10000
+19943	Arceuus scarf	4
+12746	Archaic emblem (tier 1)	
+12751	Archaic emblem (tier 5)	
+3749	Archer helm	70
+28298	Archer icon	
+6733	Archers ring	8
+1464	Archery ticket	18000
+10810	Arctic pine logs	11000
+10808	Arctic pyre logs	11000
+34033	Ardeaglais teleport	
+8011	Ardougne teleport	10000
+6891	Arena book	15
+12506	Armadyl bracers	8
+31659	Armadyl brew(1)	2000
+31656	Armadyl brew(2)	2000
+31653	Armadyl brew(3)	2000
+31650	Armadyl brew(4)	2000
+11830	Armadyl chainskirt	8
+12510	Armadyl chaps	8
+11828	Armadyl chestplate	8
+12261	Armadyl cloak	8
+12512	Armadyl coif	8
+11785	Armadyl crossbow	8
+12263	Armadyl crozier	8
+12508	Armadyl d'hide body	8
+19930	Armadyl d'hide boots	8
+23200	Armadyl d'hide shield	8
+13169	Armadyl dragonhide set	8
+12476	Armadyl full helm	8
+11802	Armadyl godsword	8
+20068	Armadyl godsword ornament kit	4
+11826	Armadyl helmet	8
+11810	Armadyl hilt	10000
+12478	Armadyl kiteshield	8
+12259	Armadyl mitre	8
+12617	Armadyl page 1	5
+12618	Armadyl page 2	5
+12619	Armadyl page 3	5
+12620	Armadyl page 4	5
+12470	Armadyl platebody	8
+12472	Armadyl platelegs	8
+12474	Armadyl plateskirt	8
+12255	Armadyl robe legs	8
+12253	Armadyl robe top	8
+13052	Armadyl rune armour set (lg)	8
+13054	Armadyl rune armour set (sk)	8
+12257	Armadyl stole	8
+27269	Armadylean plate	
+29628	Armageddon cape fabric	5
+29619	Armageddon rug	5
+29622	Armageddon teleport scroll	5
+29625	Armageddon weapon scroll	5
+52	Arrow shaft	7000
+34684	Ascension bolts	11000
+34681	Ascension crossbows	
+34669	Ascension shards	30000
+1905	Asgarnian ale	2000
+8520	Asgarnian ale	500
+5785	Asgarnian ale(4)	2000
+5739	Asgarnian ale(m)	2000
+5865	Asgarnian ale(m4)	2000
+5996	Asgarnian hops	11000
+5308	Asgarnian seed	2000
+592	Ashes	13000
+2460	Assorted flowers	150
+9075	Astral rune	25000
+3402	Asyn remains	7500
+28991	Atlatl dart	11000
+31004	Atlatl dart shaft	11000
+30998	Atlatl dart tips	10000
+11431	Attack mix(1)	2000
+11429	Attack mix(2)	2000
+125	Attack potion(1)	2000
+123	Attack potion(2)	2000
+121	Attack potion(3)	2000
+2428	Attack potion(4)	2000
+261	Avantoe	13000
+103	Avantoe potion (unf)	10000
+5298	Avantoe seed	200
+22477	Avernic defender hilt	8
+31088	Avernic treads	8
+28334	Awakener's orb	50
+5751	Axeman's folly	2000
+5825	Axeman's folly(4)	2000
+5753	Axeman's folly(m)	2000
+5905	Axeman's folly(m4)	2000
+11238	Baby impling jar	18000
+534	Babydragon bones	3000
+4161	Bag of salt	8000
+8455	Bagged bluebells	10000
+8453	Bagged daffodils	10000
+8417	Bagged dead tree	10000
+8451	Bagged flower	10000
+8429	Bagged magic tree	10000
+8425	Bagged maple tree	10000
+8459	Bagged marigolds	10000
+8419	Bagged nice tree	10000
+8421	Bagged oak tree	10000
+8431	Bagged plant 1	10000
+8433	Bagged plant 2	10000
+8435	Bagged plant 3	10000
+8461	Bagged roses	10000
+8457	Bagged sunflower	10000
+8423	Bagged willow tree	10000
+8427	Bagged yew tree	10000
+6701	Baked potato	13000
+31045	Bale of flax	13000
+31454	Ball of cotton	
+1759	Ball of wool	13000
+19592	Ballista limbs	8
+19601	Ballista spring	8
+1963	Banana	13000
+5497	Banana sapling	200
+4016	Banana stew	6000
+5284	Banana tree seed	200
+5416	Bananas(5)	600
+8926	Bandana eyepatch (blue)	150
+8927	Bandana eyepatch (brown)	150
+8925	Bandana eyepatch (red)	150
+8924	Bandana eyepatch (white)	150
+4627	Bandit's brew	2000
+11836	Bandos boots	8
+12498	Bandos bracers	8
+12502	Bandos chaps	8
+11832	Bandos chestplate	8
+12273	Bandos cloak	8
+12504	Bandos coif	8
+12275	Bandos crozier	8
+12500	Bandos d'hide body	8
+19924	Bandos d'hide boots	8
+23203	Bandos d'hide shield	8
+13167	Bandos dragonhide set	8
+12486	Bandos full helm	8
+11804	Bandos godsword	8
+20071	Bandos godsword ornament kit	4
+11812	Bandos hilt	10000
+12488	Bandos kiteshield	8
+12271	Bandos mitre	8
+12613	Bandos page 1	5
+12614	Bandos page 2	5
+12615	Bandos page 3	5
+12616	Bandos page 4	5
+12480	Bandos platebody	8
+12482	Bandos platelegs	8
+12484	Bandos plateskirt	8
+12267	Bandos robe legs	8
+12265	Bandos robe top	8
+13056	Bandos rune armour set (lg)	8
+13058	Bandos rune armour set (sk)	8
+12269	Bandos stole	8
+11834	Bandos tassets	8
+26394	Bandosian components	
+47	Barb bolttips	11000
+10129	Barb-tail harpoon	40
+24955	Barbarian teleport	10000
+881	Barbed bolts	7000
+3239	Bark	13000
+6006	Barley	11000
+6008	Barley malt	11000
+5305	Barley seed	2000
+31255	Barnacle blaster	
+32087	Barracuda paint	
+3216	Barrel	15
+30795	Barrel of demonic tallow (full)	
+19629	Barrows teleport	10000
+22603	Basalt	10000
+24268	Basilisk jaw	
+5376	Basket	10000
+365	Bass	6000
+22470	Bastion potion(1)	2000
+22467	Bastion potion(2)	2000
+22464	Bastion potion(3)	2000
+22461	Bastion potion(4)	2000
+530	Bat bones	3000
+2164	Batta tin	40
+22949	Battlefront teleport	10000
+22458	Battlemage potion(1)	2000
+22455	Battlemage potion(2)	2000
+22452	Battlemage potion(3)	2000
+22449	Battlemage potion(4)	2000
+1391	Battlestaff	11000
+12245	Beanie	4
+23291	Bear feet	4
+948	Bear fur	18000
+1917	Beer	2000
+8516	Beer barrel	500
+1919	Beer glass	10000
+3803	Beer tankard	2000
+6908	Beginner wand	125
+5281	Belladonna seed	200
+28316	Bellator ring	
+31248	Belle's folly	15
+31245	Belle's folly (tarnished)	
+3751	Berserker helm	70
+28295	Berserker icon	
+11128	Berserker necklace	70
+23237	Berserker necklace ornament kit	4
+6737	Berserker ring	8
+532	Big bones	3000
+305	Big fishing net	40
+12355	Big pirate hat	4
+5521	Binding necklace	10000
+21512	Bird house	250
+5075	Bird nest	11000
+10006	Bird snare	250
+1313	Black 2h sword	125
+1361	Black axe	40
+1367	Black battleaxe	125
+1474	Black bead	11000
+2635	Black beret	4
+7327	Black boater	4
+4125	Black boots	125
+4788	Black brutal	11000
+12375	Black cane	4
+1019	Black cape	150
+2643	Black cavalier	4
+1107	Black chainbody	125
+11959	Black chinchompa	11000
+3098	Black claws	125
+2503	Black d'hide body	70
+12381	Black d'hide body (g)	8
+12385	Black d'hide body (t)	8
+2497	Black d'hide chaps	70
+12383	Black d'hide chaps (g)	8
+12387	Black d'hide chaps (t)	8
+22284	Black d'hide shield	125
+2491	Black d'hide vambraces	70
+1217	Black dagger	125
+1233	Black dagger(p)	125
+5682	Black dagger(p+)	125
+5700	Black dagger(p++)	125
+3093	Black dart	7000
+3094	Black dart(p)	7000
+5631	Black dart(p+)	7000
+5638	Black dart(p++)	7000
+20026	Black demon mask	4
+6752	Black desert robe	15
+6750	Black desert shirt	15
+2509	Black dragon leather	11000
+12524	Black dragon mask	4
+1747	Black dragonhide	11000
+12871	Black dragonhide set	70
+10402	Black elegant legs	4
+10400	Black elegant shirt	4
+34785	Black feather	
+28205	Black felling axe	
+2476	Black flowers	150
+1165	Black full helm	125
+2595	Black full helm (g)	8
+2587	Black full helm (t)	8
+12996	Black gold-trimmed set (lg)	8
+12998	Black gold-trimmed set (sk)	8
+3196	Black halberd	125
+2647	Black headband	4
+10306	Black helm (h1)	70
+10308	Black helm (h2)	70
+10310	Black helm (h3)	70
+10312	Black helm (h4)	70
+10314	Black helm (h5)	70
+1195	Black kiteshield	125
+2597	Black kiteshield (g)	8
+2589	Black kiteshield (t)	8
+869	Black knife	7000
+874	Black knife(p)	7000
+5658	Black knife(p+)	7000
+5665	Black knife(p++)	7000
+20246	Black leprechaun hat	4
+25448	Black locks	8
+1297	Black longsword	125
+1426	Black mace	125
+8921	Black mask	70
+8901	Black mask (10)	70
+1151	Black med helm	125
+4821	Black nails	13000
+12297	Black pickaxe	4
+1125	Black platebody	125
+2591	Black platebody (g)	8
+23366	Black platebody (h1)	8
+23369	Black platebody (h2)	8
+23372	Black platebody (h3)	8
+23375	Black platebody (h4)	8
+23378	Black platebody (h5)	8
+2583	Black platebody (t)	8
+1077	Black platelegs	125
+2593	Black platelegs (g)	8
+2585	Black platelegs (t)	8
+1089	Black plateskirt	125
+3473	Black plateskirt (g)	8
+3472	Black plateskirt (t)	8
+581	Black robe	125
+10148	Black salamander	125
+1327	Black scimitar	125
+12988	Black set (lg)	8
+12990	Black set (sk)	8
+7332	Black shield (h1)	70
+7338	Black shield (h2)	70
+7344	Black shield (h3)	70
+7350	Black shield (h4)	70
+7356	Black shield (h5)	70
+1283	Black shortsword	125
+1015	Black skirt	150
+12445	Black skirt (g)	4
+12447	Black skirt (t)	4
+4580	Black spear	8
+4582	Black spear(p)	8
+5734	Black spear(p+)	8
+5736	Black spear(p++)	8
+10085	Black spiky vambraces	125
+1179	Black sq shield	125
+21730	Black tourmaline core	5
+2524	Black toy horsey	150
+12992	Black trimmed set (lg)	8
+12994	Black trimmed set (sk)	8
+20266	Black unicorn mask	4
+1341	Black warhammer	125
+10014	Black warlock	125
+29207	Black warlock mix (1)	
+29189	Black warlock mix (2)	
+12453	Black wizard hat (g)	4
+12455	Black wizard hat (t)	4
+12449	Black wizard robe (g)	4
+12451	Black wizard robe (t)	4
+29944	Blackbird red	
+19988	Blacksmith's helm	125
+23997	Blade of Saeldor (inactive)	8
+3353	Blamish bark shell	13000
+3351	Blamish blue shell	13000
+3361	Blamish blue shell	13000
+3345	Blamish myre shell	13000
+3355	Blamish myre shell	13000
+3349	Blamish ochre shell	13000
+3359	Blamish ochre shell	13000
+3347	Blamish red shell	13000
+3357	Blamish red shell	13000
+12831	Blessed spirit shield	8
+24607	Blighted ancient ice sack	15000
+24592	Blighted anglerfish	10000
+24609	Blighted bind sack	10000
+24613	Blighted entangle sack	15000
+24595	Blighted karambwan	10000
+24589	Blighted manta ray	10000
+29640	Blighted overload (1)	50
+29637	Blighted overload (2)	50
+29634	Blighted overload (3)	50
+29631	Blighted overload (4)	50
+24611	Blighted snare sack	10000
+24598	Blighted super restore(4)	2000
+24615	Blighted teleport spell sack	10000
+24621	Blighted vengeance sack	10000
+26390	Blood essence	500
+31136	Blood Moon armour set	2
+29022	Blood Moon chestplate	15
+29067	Blood Moon chestplate (broken)	15
+29028	Blood Moon helm	15
+29073	Blood Moon helm (broken)	15
+29025	Blood Moon tassets	15
+29070	Blood Moon tassets (broken)	15
+24774	Blood pint	2000
+565	Blood rune	25000
+24777	Blood shard	8
+1450	Blood talisman	
+5549	Blood tiara	
+3329	Blood'n'tar snelm	150
+31163	Bloodbark armour set	2
+25404	Bloodbark body	70
+25410	Bloodbark boots	
+25407	Bloodbark gauntlets	70
+25413	Bloodbark helm	
+25416	Bloodbark legs	70
+22430	Bloody bracer	2000
+2633	Blue beret	4
+7325	Blue boater	4
+630	Blue boots	150
+1021	Blue cape	150
+31674	Blue crab	
+31695	Blue crab meat	
+2499	Blue d'hide body	125
+7374	Blue d'hide body (g)	8
+7376	Blue d'hide body (t)	8
+2493	Blue d'hide chaps	125
+7382	Blue d'hide chaps (g)	8
+7384	Blue d'hide chaps (t)	8
+22278	Blue d'hide shield	125
+2487	Blue d'hide vambraces	125
+12757	Blue dark bow paint	4
+2505	Blue dragon leather	13000
+12520	Blue dragon mask	4
+243	Blue dragon scale	13000
+1751	Blue dragonhide	13000
+12867	Blue dragonhide set	125
+1767	Blue dye	150
+10428	Blue elegant blouse	4
+10410	Blue elegant legs	4
+10408	Blue elegant shirt	4
+10430	Blue elegant skirt	4
+10089	Blue feather	8000
+7331	Blue firelighter	250
+2464	Blue flowers	150
+1055	Blue halloween mask	5
+660	Blue hat	150
+12301	Blue headband	4
+31139	Blue Moon armour set	2
+29013	Blue Moon chestplate	15
+29058	Blue Moon chestplate (broken)	15
+29019	Blue Moon helm	15
+29064	Blue Moon helm (broken)	15
+28988	Blue Moon spear	15
+29016	Blue Moon tassets	15
+29061	Blue Moon tassets (broken)	15
+1042	Blue partyhat	5
+650	Blue robe bottoms	150
+640	Blue robe top	150
+1011	Blue skirt	150
+7386	Blue skirt (g)	4
+7388	Blue skirt (t)	4
+10081	Blue spiky vambraces	125
+579	Blue wizard hat	125
+7394	Blue wizard hat (g)	4
+7396	Blue wizard hat (t)	4
+577	Blue wizard robe	125
+7390	Blue wizard robe (g)	4
+7392	Blue wizard robe (t)	4
+32344	Bluefin	
+22826	Bluegill	13000
+2064	Blurberry special	2000
+31989	Boat bottle (empty)	100
+10322	Bob's black shirt	4
+10318	Bob's blue shirt	4
+10320	Bob's green shirt	4
+10324	Bob's purple shirt	4
+10316	Bob's red shirt	4
+559	Body rune	18000
+1446	Body talisman	11000
+5533	Body tiara	40
+9434	Bolt mould	40
+31475	Bolt of canvas	13000
+8790	Bolt of cloth	13000
+31478	Bolt of cotton	13000
+31472	Bolt of linen	13000
+4740	Bolt rack	11000
+8882	Bone bolts	11000
+5018	Bone club	4
+8872	Bone dagger	70
+8874	Bone dagger (p)	70
+8876	Bone dagger (p+)	70
+8878	Bone dagger (p++)	70
+25139	Bone fragments	500
+5016	Bone spear	4
+526	Bones	3000
+8014	Bones to bananas	10000
+8015	Bones to peaches	10000
+13153	Book of Balance page set	5
+13159	Book of Darkness page set	5
+13157	Book of Law page set	5
+13155	Book of War page set	5
+8510	Bookcase	500
+22951	Boots of Brimstone	70
+20140	Boots of darkness	70
+23037	Boots of stone	125
+19662	Botanical pie	10000
+7919	Bottle of wine	10000
+23002	Bottled dragonbreath	50
+22999	Bottled dragonbreath (unpowered)	50
+31949	Bottled storm	15
+22994	Bottomless compost bucket	5
+30576	Bounty supply crate	
+30619	Bounty supply crate (anglerfish)	100
+30616	Bounty supply crate (manta ray)	100
+25862	Bow of Faerdhinen (inactive)	
+1777	Bow string	13000
+1923	Bowl	13000
+4456	Bowl of hot water	13000
+1921	Bowl of water	13000
+20110	Bowl wig	4
+10008	Box trap	250
+11065	Bracelet mould	40
+11074	Bracelet of clay	10000
+21817	Bracelet of ethereum (uncharged)	10000
+21183	Bracelet of slaughter	15000
+2021	Brandy	13000
+983	Brass key	15
+1009	Brass necklace	150
+2309	Bread	6000
+2307	Bread dough	13000
+12335	Briefcase	4
+22975	Brimstone ring	8
+11037	Brine sabre	8
+11874	Broad arrowheads	7000
+11875	Broad bolts	7000
+31086	Broken antler	
+3335	Broken bark snelm	150
+22963	Broken dragon hasta	70
+31961	Broken dragon hook	
+28813	Broken zombie axe	
+30324	Broken zombie helmet	70
+1307	Bronze 2h sword	125
+882	Bronze arrow	7000
+883	Bronze arrow(p)	7000
+5616	Bronze arrow(p+)	7000
+5622	Bronze arrow(p++)	7000
+39	Bronze arrowtips	10000
+1351	Bronze axe	40
+2349	Bronze bar	10000
+1375	Bronze battleaxe	125
+877	Bronze bolts	7000
+878	Bronze bolts (p)	11000
+6061	Bronze bolts (p+)	11000
+6062	Bronze bolts (p++)	11000
+9375	Bronze bolts (unf)	13000
+4119	Bronze boots	125
+4773	Bronze brutal	11000
+31906	Bronze cannonball	11000
+1103	Bronze chainbody	125
+31918	Bronze chainshot cannonball	
+3095	Bronze claws	125
+9174	Bronze crossbow	125
+9454	Bronze crossbow (u)	10000
+1205	Bronze dagger	125
+1221	Bronze dagger(p)	125
+5670	Bronze dagger(p+)	125
+5688	Bronze dagger(p++)	125
+806	Bronze dart	7000
+819	Bronze dart tip	13000
+812	Bronze dart(p)	7000
+5628	Bronze dart(p+)	7000
+5635	Bronze dart(p++)	7000
+12363	Bronze dragon mask	4
+28196	Bronze felling axe	
+1155	Bronze full helm	125
+12211	Bronze full helm (g)	4
+12221	Bronze full helm (t)	4
+12968	Bronze gold-trimmed set (lg)	8
+12970	Bronze gold-trimmed set (sk)	8
+3190	Bronze halberd	125
+11367	Bronze hasta	125
+11379	Bronze hasta(p)	125
+11382	Bronze hasta(p+)	125
+11384	Bronze hasta(p++)	125
+31932	Bronze incendiary cannonball	
+825	Bronze javelin	7000
+19570	Bronze javelin tips	10000
+831	Bronze javelin(p)	7000
+5642	Bronze javelin(p+)	7000
+5648	Bronze javelin(p++)	7000
+31999	Bronze keel parts	100
+1189	Bronze kiteshield	125
+12213	Bronze kiteshield (g)	4
+12223	Bronze kiteshield (t)	4
+864	Bronze knife	7000
+870	Bronze knife(p)	7000
+5654	Bronze knife(p+)	7000
+5661	Bronze knife(p++)	7000
+9420	Bronze limbs	10000
+25442	Bronze locks	8
+1291	Bronze longsword	125
+1422	Bronze mace	125
+1139	Bronze med helm	125
+4819	Bronze nails	13000
+1265	Bronze pickaxe	40
+1117	Bronze platebody	125
+12205	Bronze platebody (g)	4
+12215	Bronze platebody (t)	4
+1075	Bronze platelegs	125
+12207	Bronze platelegs (g)	4
+12217	Bronze platelegs (t)	4
+1087	Bronze plateskirt	125
+12209	Bronze plateskirt (g)	4
+12219	Bronze plateskirt (t)	4
+1321	Bronze scimitar	125
+12960	Bronze set (lg)	8
+12962	Bronze set (sk)	8
+1277	Bronze shortsword	125
+1237	Bronze spear	125
+1251	Bronze spear(p)	125
+5704	Bronze spear(p+)	125
+5718	Bronze spear(p++)	125
+1173	Bronze sq shield	125
+800	Bronze thrownaxe	7000
+12964	Bronze trimmed set (lg)	8
+12966	Bronze trimmed set (sk)	8
+1337	Bronze warhammer	125
+1794	Bronze wire	15
+6235	Broodoo shield	125
+6257	Broodoo shield	125
+6279	Broodoo shield	125
+6215	Broodoo shield (10)	125
+6237	Broodoo shield (10)	125
+6259	Broodoo shield (10)	125
+1757	Brown apron	40
+34783	Brown feather	
+2649	Brown headband	4
+2520	Brown toy horsey	150
+3333	Bruise blue snelm	150
+22372	Bryophyta's essence	100
+22368	Bryophyta's staff (uncharged)	8
+1925	Bucket	13000
+19991	Bucket helm	4
+20059	Bucket helm (g)	4
+1927	Bucket of milk	13000
+1783	Bucket of sand	13000
+4687	Bucket of sap	15
+1929	Bucket of water	13000
+30	Bucket of wax	15
+4548	Bullseye lantern	10000
+4546	Bullseye lantern (empty)	10000
+4544	Bullseye lantern (unf)	10000
+21166	Burning amulet(5)	10000
+29574	Burning claw	8
+29577	Burning claws	8
+528	Burnt bones	3000
+20718	Burnt page	11000
+10012	Butterfly jar	13000
+1965	Cabbage	6000
+20272	Cabbage round shield	125
+5324	Cabbage seed	600
+5478	Cabbages(10)	600
+5280	Cactus seed	200
+6016	Cactus spine	11000
+265	Cadantine	11000
+22443	Cadantine blood potion (unf)	10000
+107	Cadantine potion (unf)	10000
+5301	Cadantine seed	200
+753	Cadava berries	600
+5102	Cadavaberry seed	600
+1891	Cake	6000
+1887	Cake tin	40
+29090	Calcified moth	100
+21543	Calcite	13000
+5980	Calquat fruit	11000
+5769	Calquat keg	10000
+5503	Calquat sapling	200
+5290	Calquat tree seed	200
+8010	Camelot teleport	15000
+31577	Camphor blowpipe (empty)	8
+32364	Camphor crate	250
+32053	Camphor hull parts	100
+32904	Camphor logs	
+31432	Camphor plank	13000
+31383	Camphor pyre logs	
+31976	Camphor repair kit	13000
+31502	Camphor sapling	
+31547	Camphor seed	200
+36	Candle	40
+4529	Candle lantern	40
+4532	Candle lantern	40
+10	Cannon barrels	70
+6	Cannon base	70
+12	Cannon furnace	70
+8	Cannon stand	70
+23351	Cape of skulls	8
+12776	Carrallanger teleport	10000
+8566	Carved oak bench	500
+9853	Carved oak magic wardrobe	500
+8552	Carved oak table	500
+8570	Carved teak bench	500
+9855	Carved teak magic wardrobe	500
+8556	Carved teak table	500
+405	Casket	50
+11079	Castle wars bracelet(3)	10000
+12361	Cat mask	4
+26798	Catalytic talisman	40
+26801	Catalytic tiara	40
+24961	Catherby teleport	10000
+11280	Cavalier mask	150
+5003	Cave eel	10000
+10981	Cave goblin wire	11000
+11326	Caviar	13000
+22935	Celastrus bark	12000
+22856	Celastrus sapling	100
+22869	Celastrus seed	200
+19627	Cemetery teleport	10000
+32886	Chain	
+562	Chaos rune	18000
+1452	Chaos talisman	11000
+5543	Chaos tiara	40
+973	Charcoal	13000
+20238	Charge dragonstone jewellery scroll	10000
+30775	Chasm teleport scroll	
+1985	Cheese	13000
+2259	Cheese+tom batta	6000
+5755	Chef's delight	2000
+8526	Chef's delight	500
+5833	Chef's delight(4)	2000
+5757	Chef's delight(m)	2000
+5913	Chef's delight(m4)	2000
+1949	Chef's hat	150
+29963	Chichilihui rosé	
+29947	Chilhuac red	
+7062	Chilli con carne	13000
+7054	Chilli potato	13000
+10033	Chinchompa	7000
+1755	Chisel	40
+29643	Chitin	
+2074	Choc saturday	2000
+6794	Choc-ice	6000
+2209	Chocchip crunchies	6000
+1973	Chocolate bar	13000
+2185	Chocolate bomb	6000
+1897	Chocolate cake	6000
+1975	Chocolate dust	13000
+7074	Chopped garlic	13000
+1871	Chopped onion	11000
+1869	Chopped tomato	11000
+7086	Chopped tuna	13000
+1873	Chopped ugthanki	11000
+962	Christmas cracker	4
+28276	Chromium ingot	8
+30002	Chugging barrel (disassembled)	5
+5763	Cider	2000
+8518	Cider barrel	500
+5849	Cider(4)	2000
+5929	Cider(m4)	2000
+6169	Circular hide	11000
+9644	Citizen shoes	150
+9640	Citizen top	150
+9642	Citizen trousers	150
+28824	Civitas illa fortis teleport	
+27667	Claws of Callisto	
+434	Clay	13000
+3188	Cleaning cloth	40
+7451	Cleaver	50
+3105	Climbing boots	200
+23413	Climbing boots (g)	4
+8792	Clockwork	11000
+28163	Clothes pouch	
+28166	Clothes pouch blueprint	
+12789	Clue box	50
+453	Coal	13000
+2026	Cocktail glass	13000
+2023	Cocktail guide	15
+2025	Cocktail shaker	40
+5974	Coconut	11000
+5935	Coconut milk	11000
+339	Cod	6000
+1169	Coif	125
+30040	Colossal wyrm teleport scroll	
+11126	Combat bracelet	10000
+11118	Combat bracelet(4)	10000
+11972	Combat bracelet(6)	10000
+11447	Combat mix(1)	2000
+11445	Combat mix(2)	2000
+13064	Combat potion set	2000
+9745	Combat potion(1)	2000
+9743	Combat potion(2)	2000
+9741	Combat potion(3)	2000
+9739	Combat potion(4)	2000
+10121	Common kebbit fur	10000
+22829	Common tench	13000
+4827	Comp ogre bow	70
+6032	Compost	2000
+6476	Compost potion(1)	50
+6474	Compost potion(2)	50
+6472	Compost potion(3)	50
+6470	Compost potion(4)	50
+26266	Condensed gold	
+31106	Confliction gauntlets	
+30816	Contract of Bloodied Blows	50
+30831	Contract of Catalyst Acquisition	50
+30819	Contract of Divine Severance	50
+30840	Contract of Familiar Acquisition	50
+30822	Contract of Forfeit Breath	50
+30810	Contract of Glyphic Attenuation	50
+30837	Contract of Harmony Acquisition	50
+30825	Contract of Oathplate Acquisition	50
+30813	Contract of Sensory Clouding	50
+30828	Contract of Shard Acquisition	50
+30834	Contract of Worm Acquisition	50
+29131	Cooked barb-tailed kebbit	10000
+2140	Cooked chicken	6000
+2878	Cooked chompy	6000
+7228	Cooked chompy	100
+29134	Cooked dashing kebbit	6000
+7521	Cooked giant crab meat	6000
+29149	Cooked graahk	10000
+7568	Cooked jubbly	10000
+3144	Cooked karambwan	10000
+29152	Cooked kyatt	10000
+29146	Cooked larupia	10000
+2142	Cooked meat	6000
+29143	Cooked moonlight antelope	6000
+24785	Cooked mystery meat	
+2343	Cooked oomlie wrap	15
+29137	Cooked pyre fox	10000
+3228	Cooked rabbit	6000
+3381	Cooked slimy eel	6000
+29140	Cooked sunlight antelope	10000
+5988	Cooked sweetcorn	11000
+33109	Cooked t-bone steak	6000
+29128	Cooked wild kebbit	10000
+1955	Cooking apple	13000
+436	Copper ore	13000
+7466	Cornflour	15
+28537	Corrupted armadyl godsword	
+29599	Corrupted dark bow	
+28534	Corrupted dragon claws	
+28545	Corrupted Scythe of Vitur (uncharged)	
+28549	Corrupted tumeken's shadow (uncharged)	
+28540	Corrupted twisted bow	
+28531	Corrupted voidwaker	
+29602	Corrupted Volatile Nightmare staff	
+564	Cosmic rune	18000
+1454	Cosmic talisman	11000
+5539	Cosmic tiara	40
+31460	Cotton boll	
+31545	Cotton seed	2000
+31469	Cotton yarn	11000
+33093	Cow slippers	4
+1739	Cowhide	13000
+31708	Crab paste	13000
+22547	Craw's bow (u)	8
+632	Cream boots	150
+662	Cream hat	150
+652	Cream robe bottoms	150
+642	Cream robe top	150
+20243	Crier bell	4
+20240	Crier coat	4
+12319	Crier hat	4
+33631	Crimson kisten	5
+837	Crossbow	125
+9438	Crossbow string	11000
+8496	Crude chair	500
+2165	Crunchy tray	40
+30848	Crushed infernal shale	25000
+6693	Crushed nest	11000
+21975	Crushed superior dragon bones	11000
+23956	Crystal armour seed	100
+8624	Crystal ball	500
+28220	Crystal felling axe	
+28223	Crystal felling axe (inactive)	
+24000	Crystal grail	250
+989	Crystal key	11000
+8628	Crystal of power	500
+23953	Crystal tool seed	100
+4207	Crystal weapon seed	70
+4460	Cup of hot water	13000
+1978	Cup of tea	2000
+4458	Cup of water	13000
+32892	Cupronickel bar	10000
+10820	Cured yak-hide	13000
+2011	Curry	10000
+5970	Curry leaf	11000
+5499	Curry sapling	200
+5286	Curry tree seed	200
+29486	Cursed amulet of magic	125
+19915	Cyclops head	4
+6729	Dagannoth bones	7500
+6155	Dagannoth hide	11000
+24288	Dagon'hai hat	
+24294	Dagon'hai robe bottom	
+24291	Dagon'hai robe top	
+24333	Dagon'hai robes set	
+19665	Damaged monkey tail	13000
+12777	Dareeyak teleport	10000
+11235	Dark bow	8
+19970	Dark bow tie	4
+2641	Dark cavalier	4
+11936	Dark crab	10000
+11940	Dark fishing bait	8000
+12528	Dark infinity colour kit	4
+10115	Dark kebbit fur	10000
+19964	Dark trousers	4
+19961	Dark tuxedo cuffs	4
+19958	Dark tuxedo jacket	4
+19967	Dark tuxedo shoes	4
+10127	Dashing kebbit fur	10000
+560	Death rune	25000
+1456	Death talisman	11000
+5547	Death tiara	40
+12540	Deerstalker	4
+11459	Defence mix(1)	2000
+11457	Defence mix(2)	2000
+137	Defence potion(1)	2000
+135	Defence potion(2)	2000
+133	Defence potion(3)	2000
+2432	Defence potion(4)	2000
+23294	Demon feet	4
+31111	Demon tear	13000
+33305	Demonic axe ornament kit	
+33269	Demonic boots (t1)	4
+33281	Demonic boots (t2)	4
+33293	Demonic boots (t3)	4
+33260	Demonic hood (t1)	4
+33272	Demonic hood (t2)	4
+33284	Demonic hood (t3)	4
+33299	Demonic pacts banner	
+33368	Demonic pacts demon butler scroll	
+33451	Demonic pacts relic hunter (t1) armour set	
+33454	Demonic pacts relic hunter (t2) armour set	
+33457	Demonic pacts relic hunter (t3) armour set	
+33362	Demonic pacts throne scroll	
+33342	Demonic quill	
+33266	Demonic robe bottom (t1)	4
+33278	Demonic robe bottom (t2)	4
+33290	Demonic robe bottom (t3)	4
+33263	Demonic robe top (t1)	4
+33275	Demonic robe top (t2)	4
+33287	Demonic robe top (t3)	4
+33296	Demonic sceptre	
+33302	Demonic skin contract	
+33308	Demonic staff ornament kit	
+30800	Demonic tallow	11000
+33311	Demonic trident ornament kit	
+1837	Desert boots	150
+10063	Desert camo legs	
+28854	Desert camo legs	
+10061	Desert camo top	
+28851	Desert camo top	
+10123	Desert devil fur	10000
+6390	Desert legs	150
+1835	Desert robe	150
+6386	Desert robes	150
+1833	Desert shirt	150
+6384	Desert top	150
+6388	Desert top	150
+22954	Devout boots	70
+21034	Dexterous prayer scroll	5
+12877	Dharok's armour set	8
+4718	Dharok's greataxe	15
+4890	Dharok's greataxe 0	15
+4716	Dharok's helm	15
+4884	Dharok's helm 0	15
+4720	Dharok's platebody	15
+4896	Dharok's platebody 0	15
+4722	Dharok's platelegs	15
+4902	Dharok's platelegs 0	15
+30773	Diabolic worms	8000
+1601	Diamond	11000
+1700	Diamond amulet	10000
+1681	Diamond amulet (u)	10000
+34690	Diamond ascension bolts	11000
+34696	Diamond ascension bolts (e)	11000
+9192	Diamond bolt tips	11000
+9340	Diamond bolts	11000
+9243	Diamond bolts (e)	11000
+11092	Diamond bracelet	10000
+21969	Diamond dragon bolts	11000
+21946	Diamond dragon bolts (e)	11000
+1662	Diamond necklace	18000
+1643	Diamond ring	10000
+12403	Digsite teleport	10000
+21015	Dinh's bulwark	8
+981	Disk of Returning	50
+24644	Divine bastion potion(1)	2000
+24641	Divine bastion potion(2)	2000
+24638	Divine bastion potion(3)	2000
+24635	Divine bastion potion(4)	2000
+24632	Divine battlemage potion(1)	2000
+24629	Divine battlemage potion(2)	2000
+24626	Divine battlemage potion(3)	2000
+24623	Divine battlemage potion(4)	2000
+23754	Divine magic potion(1)	2000
+23751	Divine magic potion(2)	2000
+23748	Divine magic potion(3)	2000
+23745	Divine magic potion(4)	2000
+23742	Divine ranging potion(1)	2000
+23739	Divine ranging potion(2)	2000
+23736	Divine ranging potion(3)	2000
+23733	Divine ranging potion(4)	2000
+23706	Divine super attack potion(1)	2000
+23703	Divine super attack potion(2)	2000
+23700	Divine super attack potion(3)	2000
+23697	Divine super attack potion(4)	2000
+23694	Divine super combat potion(1)	2000
+23691	Divine super combat potion(2)	2000
+23688	Divine super combat potion(3)	2000
+23685	Divine super combat potion(4)	2000
+23730	Divine super defence potion(1)	2000
+23727	Divine super defence potion(2)	2000
+23724	Divine super defence potion(3)	2000
+23721	Divine super defence potion(4)	2000
+23718	Divine super strength potion(1)	2000
+23715	Divine super strength potion(2)	2000
+23712	Divine super strength potion(3)	2000
+23709	Divine super strength potion(4)	2000
+21143	Dodgy necklace	10000
+1573	Doogle leaves	15
+8880	Dorgeshuun crossbow	70
+19727	Double eye patch	4
+11286	Draconic visage	5
+7158	Dragon 2h sword	8
+21882	Dragon armour set (lg)	8
+21885	Dragon armour set (sk)	8
+11212	Dragon arrow	11000
+11227	Dragon arrow(p)	11000
+11228	Dragon arrow(p+)	11000
+11229	Dragon arrow(p++)	11000
+11237	Dragon arrowtips	10000
+6739	Dragon axe	40
+1377	Dragon battleaxe	70
+1911	Dragon bitter	2000
+8524	Dragon bitter	500
+5809	Dragon bitter(4)	2000
+5745	Dragon bitter(m)	2000
+5889	Dragon bitter(m4)	2000
+21905	Dragon bolts	11000
+21924	Dragon bolts (p)	11000
+21926	Dragon bolts (p+)	11000
+21928	Dragon bolts (p++)	11000
+21930	Dragon bolts (unf)	13000
+536	Dragon bones	7500
+11840	Dragon boots	70
+22231	Dragon boots ornament kit	4
+12373	Dragon cane	4
+32115	Dragon cannon barrel	100
+31916	Dragon cannonball	11000
+3140	Dragon chainbody	70
+12534	Dragon chainbody ornament kit	4
+31930	Dragon chainshot cannonball	
+13652	Dragon claws	8
+21902	Dragon crossbow	70
+21921	Dragon crossbow (u)	10000
+1215	Dragon dagger	70
+1231	Dragon dagger(p)	70
+5680	Dragon dagger(p+)	70
+5698	Dragon dagger(p++)	70
+11230	Dragon dart	11000
+11232	Dragon dart tip	11000
+11231	Dragon dart(p)	11000
+11233	Dragon dart(p+)	11000
+11234	Dragon dart(p++)	11000
+20143	Dragon defender ornament kit	4
+28217	Dragon felling axe	
+11335	Dragon full helm	8
+12538	Dragon full helm ornament kit	4
+3204	Dragon halberd	70
+21028	Dragon harpoon	5
+22731	Dragon hasta	70
+22734	Dragon hasta(p)	70
+22737	Dragon hasta(p+)	70
+22740	Dragon hasta(p++)	70
+21012	Dragon hunter crossbow	8
+22978	Dragon hunter lance	8
+30070	Dragon hunter wand	8
+11256	Dragon impling jar	18000
+31944	Dragon incendiary cannonball	
+19484	Dragon javelin	11000
+19582	Dragon javelin tips	10000
+19486	Dragon javelin(p)	11000
+19488	Dragon javelin(p+)	11000
+19490	Dragon javelin(p++)	11000
+32017	Dragon keel parts	100
+21895	Dragon kiteshield	70
+22239	Dragon kiteshield ornament kit	4
+22804	Dragon knife	11000
+22806	Dragon knife(p)	7000
+22808	Dragon knife(p+)	7000
+22810	Dragon knife(p++)	7000
+12536	Dragon legs/skirt ornament kit	4
+21918	Dragon limbs	10000
+1305	Dragon longsword	70
+1434	Dragon mace	70
+1149	Dragon med helm	8
+22103	Dragon metal lump	50
+22097	Dragon metal shard	50
+31996	Dragon metal sheet	64
+22100	Dragon metal slice	50
+31406	Dragon nails	13000
+1664	Dragon necklace	10000
+11920	Dragon pickaxe	40
+12800	Dragon pickaxe upgrade kit	50
+21892	Dragon platebody	70
+22236	Dragon platebody ornament kit	4
+4087	Dragon platelegs	70
+4585	Dragon plateskirt	70
+241	Dragon scale dust	13000
+4587	Dragon scimitar	70
+20002	Dragon scimitar ornament kit	4
+21009	Dragon shortsword	70
+1249	Dragon spear	70
+1263	Dragon spear(p)	70
+5716	Dragon spear(p+)	70
+5730	Dragon spear(p++)	70
+1187	Dragon sq shield	70
+12532	Dragon sq shield ornament kit	4
+20849	Dragon thrownaxe	11000
+13576	Dragon warhammer	8
+22111	Dragonbone necklace	8
+11284	Dragonfire shield	8
+22003	Dragonfire ward	8
+22929	Dragonfruit	11000
+22795	Dragonfruit pie	10000
+22866	Dragonfruit sapling	200
+22877	Dragonfruit tree seed	200
+1615	Dragonstone	11000
+1702	Dragonstone amulet	10000
+1683	Dragonstone amulet (u)	10000
+23667	Dragonstone armour set	
+9193	Dragonstone bolt tips	11000
+9341	Dragonstone bolts	11000
+9244	Dragonstone bolts (e)	11000
+24043	Dragonstone boots	
+11115	Dragonstone bracelet	10000
+21971	Dragonstone dragon bolts	11000
+21948	Dragonstone dragon bolts (e)	11000
+24034	Dragonstone full helm	
+24046	Dragonstone gauntlets	
+24037	Dragonstone platebody	
+24040	Dragonstone platelegs	
+1645	Dragonstone ring	10000
+22783	Drake bones	7500
+22957	Drake's claw	15
+22960	Drake's tooth	70
+19615	Draynor manor teleport	10000
+21652	Drift net	600
+538	Druid's robe	125
+540	Druid's robe top	125
+2092	Drunk dragon	2000
+28997	Dual macuahuitl	15
+23206	Dual sai	8
+33644	Dummy stymphike feather	
+30328	Dust	250
+20736	Dust battlestaff	8
+4696	Dust rune	18000
+12863	Dwarf cannon set	40
+267	Dwarf weed	11000
+109	Dwarf weed potion (unf)	10000
+5303	Dwarf weed seed	200
+11200	Dwarven helmet	50
+1913	Dwarven stout	2000
+5777	Dwarven stout(4)	2000
+5747	Dwarven stout(m)	2000
+5857	Dwarven stout(m4)	2000
+2126	Dwellberries	13000
+5103	Dwellberry seed	600
+13573	Dynamite	13000
+4166	Earmuffs	70
+1399	Earth battlestaff	18000
+34416	Earth emerald	
+11244	Earth impling jar	18000
+575	Earth orb	11000
+557	Earth rune	50000
+1440	Earth talisman	11000
+5535	Earth tiara	40
+30957	Earthbound tecpatl	
+1961	Easter egg	50
+30451	Echo ahrim's ornament kit	
+28942	Echo crystal	8
+30453	Echo home teleport scroll	
+31946	Echo pearl	
+30432	Echo venator bow ornament kit	
+30443	Echo virtus ornament kit	
+11248	Eclectic impling jar	18000
+29000	Eclipse atlatl	15
+31142	Eclipse Moon armour set	2
+29004	Eclipse Moon chestplate	15
+29049	Eclipse Moon chestplate (broken)	15
+29010	Eclipse Moon helm	15
+29055	Eclipse Moon helm (broken)	15
+29007	Eclipse Moon tassets	15
+29052	Eclipse Moon tassets (broken)	15
+29415	Eclipse red	2000
+403	Edible seaweed	13000
+21140	Efaritay's aid	15000
+22595	Efh salt	10000
+1944	Egg	13000
+7064	Egg and tomato	13000
+7056	Egg potato	13000
+7435	Egg whisk	50
+20595	Elder chaos hood	8
+20520	Elder chaos robe	8
+20517	Elder chaos top	8
+21003	Elder maul	8
+24517	Eldritch orb	8
+34428	Elemental amulet	
+9729	Elemental helmet	70
+2890	Elemental shield	70
+8626	Elemental sphere	500
+5516	Elemental talisman	40
+26804	Elemental tiara	40
+25985	Elidinis' ward	8
+31481	Elkhorn coral	13000
+31511	Elkhorn frag	600
+31662	Elkhorn potion (unf)	10000
+24003	Elven boots	125
+23948	Elven dawn	
+24006	Elven gloves	
+24024	Elven legwear	
+23943	Elven signet	5
+24012	Elven skirt	
+24018	Elven skirt	
+24009	Elven top	
+24015	Elven top	
+24021	Elven top	
+24027	Elven top	
+12819	Elysian sigil	5
+12817	Elysian spirit shield	8
+1605	Emerald	13000
+1696	Emerald amulet	10000
+1677	Emerald amulet (u)	10000
+9190	Emerald bolt tips	11000
+9338	Emerald bolts	11000
+9241	Emerald bolts (e)	11000
+11076	Emerald bracelet	10000
+21965	Emerald dragon bolts	11000
+21942	Emerald dragon bolts (e)	11000
+1658	Emerald necklace	18000
+1639	Emerald ring	10000
+4527	Empty candle lantern	10000
+1980	Empty cup	13000
+6667	Empty fishbowl	100
+4525	Empty oil lamp	10000
+4535	Empty oil lantern	10000
+5350	Empty plant pot	10000
+5418	Empty sack	10000
+8019	Enchant diamond	10000
+8020	Enchant dragonstone	10000
+8017	Enchant emerald or jade	10000
+8021	Enchant onyx	10000
+8018	Enchant ruby or topaz	10000
+8016	Enchant sapphire or opal	10000
+7400	Enchanted hat	8
+7398	Enchanted robe	8
+7399	Enchanted top	8
+11455	Energy mix(1)	2000
+11453	Energy mix(2)	2000
+3014	Energy potion(1)	2000
+3012	Energy potion(2)	2000
+3010	Energy potion(3)	2000
+3008	Energy potion(4)	2000
+23959	Enhanced crystal teleport seed	100
+25859	Enhanced crystal weapon seed	70
+29253	Enhanced quetzal whistle blueprint	
+13508	Ensouled abyssal head	3000
+13505	Ensouled aviansie head	7500
+13463	Ensouled bear head	3000
+13496	Ensouled bloodveld head	3000
+13472	Ensouled chaos druid head	3000
+13493	Ensouled dagannoth head	7500
+13502	Ensouled demon head	7500
+13469	Ensouled dog head	3000
+13511	Ensouled dragon head	7500
+13481	Ensouled elf head	7500
+13475	Ensouled giant head	3000
+13448	Ensouled goblin head	3000
+26997	Ensouled hellhound head	
+13487	Ensouled horror head	7500
+13454	Ensouled imp head	3000
+13490	Ensouled kalphite head	7500
+13457	Ensouled minotaur head	3000
+13451	Ensouled monkey head	3000
+13478	Ensouled ogre head	3000
+13460	Ensouled scorpion head	3000
+13484	Ensouled troll head	7500
+13499	Ensouled tzhaar head	3000
+13466	Ensouled unicorn head	3000
+31032	Ent branch	
+2128	Equa leaves	13000
+11246	Essence impling jar	18000
+33534	Etched araxyte fang	
+33636	Etched elder venator fang	
+13235	Eternal boots	15
+13227	Eternal crystal	15
+21270	Eternal gem	8
+20433	Evil chicken feet	4
+20439	Evil chicken head	4
+20442	Evil chicken legs	4
+20436	Evil chicken wings	4
+21177	Expeditious bracelet	15000
+12514	Explorer backpack	4
+29833	Extended anti-venom+(1)	2000
+29830	Extended anti-venom+(2)	2000
+29827	Extended anti-venom+(3)	2000
+29824	Extended anti-venom+(4)	2000
+11962	Extended antifire mix(1)	2000
+11960	Extended antifire mix(2)	2000
+11957	Extended antifire(1)	2000
+11955	Extended antifire(2)	2000
+11953	Extended antifire(3)	2000
+11951	Extended antifire(4)	2000
+31647	Extended stamina potion(1)	
+31644	Extended stamina potion(2)	
+31641	Extended stamina potion(3)	
+31638	Extended stamina potion(4)	
+22224	Extended super antifire mix(1)	2000
+22221	Extended super antifire mix(2)	2000
+22218	Extended super antifire(1)	2000
+22215	Extended super antifire(2)	2000
+22212	Extended super antifire(3)	2000
+22209	Extended super antifire(4)	2000
+31623	Extreme energy potion(1)	
+31620	Extreme energy potion(2)	
+31617	Extreme energy potion(3)	
+31614	Extreme energy potion(4)	
+31115	Eye of Ayak (uncharged)	8
+221	Eye of newt	13000
+4164	Facemask	70
+33074	Facility bottle (empty)	100
+4593	Fake beard	15
+8009	Falador teleport	15000
+8445	Fancy hedge	10000
+8604	Fancy teak dresser	500
+20008	Fancy tiara	4
+27670	Fangs of Venenatis	8
+3755	Farseer helm	70
+3367	Fat snail	13000
+3373	Fat snail meat	6000
+4830	Fayrg bones	7500
+314	Feather	30000
+11990	Fedora	4
+12404	Feldip hills teleport	10000
+10119	Feldip weasel fur	10000
+28177	Felling axe handle	
+19621	Fenkenstrain's castle teleport	15000
+6382	Fez	150
+6167	Fibula piece	11000
+25766	Fiendish ashes	3000
+5354	Filled plant pot	2000
+3470	Fine cloth	11000
+32307	Fine fish offcuts	8000
+1393	Fire battlestaff	18000
+30631	Fire element staff crown	8
+569	Fire orb	11000
+34422	Fire ruby	
+554	Fire rune	50000
+1442	Fire talisman	11000
+5537	Fire tiara	40
+22818	Fish chunks	13000
+32380	Fish crate (bluefin)	250
+32366	Fish crate (empty)	250
+32368	Fish crate (giant krill)	250
+32371	Fish crate (haddock)	250
+32377	Fish crate (halibut)	250
+32383	Fish crate (marlin)	250
+32374	Fish crate (yellowfin)	250
+272	Fish food	15
+11334	Fish offcuts	8000
+7188	Fish pie	10000
+313	Fishing bait	8000
+24959	Fishing guild teleport	10000
+11479	Fishing mix(1)	2000
+11477	Fishing mix(2)	2000
+155	Fishing potion(1)	2000
+153	Fishing potion(2)	2000
+151	Fishing potion(3)	2000
+2438	Fishing potion(4)	2000
+307	Fishing rod	40
+3404	Fiyr remains	7500
+21180	Flamtaer bracelet	10000
+3678	Flamtaer hammer	40
+10394	Flared trousers	4
+6171	Flattened hide	11000
+1779	Flax	13000
+31541	Flax seed	2000
+2865	Flighted ogre arrow	7000
+309	Fly fishing rod	40
+28157	Forester's ration	6000
+27638	Forgotten brew(1)	
+27635	Forgotten brew(2)	
+27632	Forgotten brew(3)	
+27629	Forgotten brew(4)	2000
+8586	Four-poster bed	500
+29163	Fox fur	
+3771	Fremennik beige shirt	150
+3789	Fremennik black cloak	150
+3763	Fremennik blue cloak	150
+3775	Fremennik blue shirt	150
+3791	Fremennik boots	150
+3761	Fremennik brown cloak	150
+3767	Fremennik brown shirt	150
+3759	Fremennik cyan cloak	150
+3799	Fremennik gloves	150
+3765	Fremennik green cloak	150
+3779	Fremennik grey cloak	150
+3769	Fremennik grey shirt	150
+3797	Fremennik hat	150
+23246	Fremennik kilt	8
+3787	Fremennik pink cloak	150
+3785	Fremennik purple cloak	150
+3777	Fremennik red cloak	150
+3773	Fremennik red shirt	150
+3793	Fremennik robe	150
+3795	Fremennik skirt	150
+3783	Fremennik teal cloak	150
+3781	Fremennik yellow cloak	150
+7082	Fried mushrooms	13000
+7084	Fried onions	13000
+23288	Frog slippers	4
+10954	Frog-leather body	70
+10958	Frog-leather boots	70
+10956	Frog-leather chaps	70
+31729	Frost dragon bones	7500
+29895	Frozen tear	13000
+12769	Frozen whip mix	4
+2277	Fruit batta	6000
+2084	Fruit blast	2000
+7441	Frying pan	50
+6814	Fur	18000
+12526	Fury ornament kit	4
+7668	Gadderhammer	8
+3853	Games necklace(8)	10000
+7178	Garden pie	10000
+5345	Gardening boots	150
+5325	Gardening trowel	40
+1550	Garlic	11000
+4668	Garlic powder	15
+12778	Ghorrock teleport	10000
+22324	Ghrazi rapier	8
+2171	Gianne dough	13000
+2167	Gianne's cook book	15
+23252	Giant boot	4
+23517	Giant egg sac(full)	100
+4517	Giant frog legs	6000
+32312	Giant krill	
+21504	Giant seaweed	11000
+20155	Gilded 2h sword	70
+13036	Gilded armour set (lg)	8
+13038	Gilded armour set (sk)	8
+23279	Gilded axe	4
+8574	Gilded bench	500
+12391	Gilded boots	8
+9846	Gilded cape rack	500
+20149	Gilded chainbody	70
+8594	Gilded clock	500
+23258	Gilded coif	8
+23264	Gilded d'hide body	8
+23267	Gilded d'hide chaps	8
+23261	Gilded d'hide vambraces	8
+23124	Gilded dragonhide set	8
+8608	Gilded dresser	500
+8588	Gilded four-poster	500
+3486	Gilded full helm	8
+20161	Gilded hasta	70
+3488	Gilded kiteshield	8
+9857	Gilded magic wardrobe	500
+20146	Gilded med helm	70
+23276	Gilded pickaxe	4
+3481	Gilded platebody	8
+3483	Gilded platelegs	8
+3485	Gilded plateskirt	8
+12389	Gilded scimitar	8
+23282	Gilded spade	4
+20158	Gilded spear	70
+20152	Gilded sq shield	70
+8622	Gilded wardrobe	500
+2019	Gin	13000
+29889	Glacial temotli	15
+1785	Glassblowing pipe	40
+20134	Gloves of darkness	70
+10075	Gloves of silence	8000
+9472	Gnome goggles	4
+9470	Gnome scarf	4
+2169	Gnome spice	13000
+751	Gnomeball	150
+2166	Gnomebowl mould	40
+20275	Gnomish firelighter	40
+30146	Goading potion(1)	
+30143	Goading potion(2)	
+30140	Goading potion(3)	
+30137	Goading potion(4)	2000
+9735	Goat horn	13000
+9736	Goat horn dust	13000
+10999	Goblin book	15
+288	Goblin mail	15
+12251	Goblin mask	4
+11798	Godsword blade	10000
+11818	Godsword shard 1	11000
+11820	Godsword shard 2	11000
+11822	Godsword shard 3	11000
+1692	Gold amulet	18000
+1673	Gold amulet (u)	18000
+2357	Gold bar	10000
+11069	Gold bracelet	18000
+12343	Gold elegant blouse	4
+12349	Gold elegant legs	4
+12347	Gold elegant shirt	4
+12345	Gold elegant skirt	4
+12303	Gold headband	4
+8784	Gold leaf	11000
+25454	Gold locks	8
+1654	Gold necklace	18000
+444	Gold ore	30000
+1635	Gold ring	18000
+9040	Gold seal	13000
+26788	Gold tiara	10000
+20208	Golden apron	4
+20205	Golden chef's hat	4
+9028	Golden scarab	13000
+9034	Golden statuette	13000
+19653	Golovanova fruit top	100
+11242	Gourmet impling jar	18000
+6311	Gout tuber	5
+10099	Graahk fur	10000
+10051	Graahk headdress	150
+10047	Graahk legs	150
+10049	Graahk top	150
+1947	Grain	13000
+9469	Grand seed pod	15
+6981	Granite (2kg)	100
+6979	Granite (500g)	100
+6983	Granite (5kg)	100
+10564	Granite body	70
+21643	Granite boots	70
+12849	Granite clamp	50
+21736	Granite gloves	8
+21742	Granite hammer	8
+10589	Granite helm	70
+6809	Granite legs	70
+21646	Granite longsword	70
+4153	Granite maul	70
+21739	Granite ring	70
+3122	Granite shield	70
+13657	Grape seed	200
+1987	Grapes	20000
+20023	Greater demon mask	4
+22835	Greater siren	13000
+7323	Green boater	4
+628	Green boots	150
+1027	Green cape	150
+1135	Green d'hide body	125
+7370	Green d'hide body (g)	8
+7372	Green d'hide body (t)	8
+1099	Green d'hide chaps	125
+7378	Green d'hide chaps (g)	8
+7380	Green d'hide chaps (t)	8
+22275	Green d'hide shield	125
+1065	Green d'hide vambraces	125
+12759	Green dark bow paint	4
+1745	Green dragon leather	13000
+12518	Green dragon mask	4
+1753	Green dragonhide	13000
+12865	Green dragonhide set	125
+1771	Green dye	150
+10432	Green elegant blouse	4
+10414	Green elegant legs	4
+10412	Green elegant shirt	4
+10434	Green elegant skirt	4
+7330	Green firelighter	250
+1053	Green halloween mask	5
+658	Green hat	150
+12307	Green headband	4
+1044	Green partyhat	5
+648	Green robe bottoms	150
+638	Green robe top	150
+10079	Green spiky vambraces	125
+31024	Greenman carving	
+31034	Greenman mask	4
+31027	Greenman statue	
+1909	Greenman's ale	2000
+8522	Greenman's ale	500
+5743	Greenman's ale(m)	2000
+5793	Greenmans ale(4)	2000
+5873	Greenmans ale(m4)	2000
+2894	Grey boots	150
+2902	Grey gloves	150
+2900	Grey hat	150
+2898	Grey robe bottoms	150
+2896	Grey robe top	150
+2526	Grey toy horsey	150
+958	Grey wolf fur	18000
+31205	Grid master altar icon scroll	
+31181	Grid master tabard	
+31184	Grid master tabard (b)	
+31190	Grid master tabard (g)	
+31187	Grid master tabard (p)	
+31208	Grid master torch scroll	
+211	Grimy avantoe	13000
+215	Grimy cadantine	11000
+217	Grimy dwarf weed	11000
+199	Grimy guam leaf	13000
+205	Grimy harralander	13000
+30094	Grimy huasca	
+209	Grimy irit leaf	13000
+213	Grimy kwuarm	13000
+2485	Grimy lantadyme	11000
+201	Grimy marrentill	13000
+207	Grimy ranarr weed	11000
+3051	Grimy snapdragon	11000
+203	Grimy tarromin	13000
+3049	Grimy toadflax	13000
+219	Grimy torstol	11000
+1915	Grog	2000
+6681	Ground guam	100
+23499	Grubby key	11000
+31235	Gryphon feather	11000
+249	Guam leaf	13000
+91	Guam potion (unf)	10000
+5291	Guam seed	600
+10142	Guam tar	7000
+21733	Guardian boots	8
+12873	Guthan's armour set	8
+4730	Guthan's chainskirt	15
+4926	Guthan's chainskirt 0	15
+4724	Guthan's helm	15
+4908	Guthan's helm 0	15
+4728	Guthan's platebody	15
+4920	Guthan's platebody 0	15
+4726	Guthan's warspear	15
+4914	Guthan's warspear 0	15
+13048	Guthix armour set (lg)	8
+13050	Guthix armour set (sk)	8
+7666	Guthix balance(1)	2000
+7664	Guthix balance(2)	2000
+7662	Guthix balance(3)	2000
+7660	Guthix balance(4)	2000
+10376	Guthix bracers	8
+10380	Guthix chaps	8
+10448	Guthix cloak	8
+10382	Guthix coif	8
+10442	Guthix crozier	8
+10378	Guthix d'hide body	8
+19927	Guthix d'hide boots	8
+23188	Guthix d'hide shield	8
+13165	Guthix dragonhide set	8
+2673	Guthix full helm	8
+2675	Guthix kiteshield	8
+10454	Guthix mitre	8
+6760	Guthix mjolnir	8
+3835	Guthix page 1	5
+3836	Guthix page 2	5
+3837	Guthix page 3	5
+3838	Guthix page 4	5
+2669	Guthix platebody	8
+2671	Guthix platelegs	8
+3480	Guthix plateskirt	8
+4423	Guthix rest(1)	2000
+4421	Guthix rest(2)	2000
+4419	Guthix rest(3)	2000
+4417	Guthix rest(4)	2000
+10466	Guthix robe legs	8
+10462	Guthix robe top	8
+10472	Guthix stole	8
+29684	Guthixian temple teleport	15000
+32320	Haddock	
+32357	Haddock eye	
+31599	Haemostatic dressing (1)	
+31596	Haemostatic dressing (2)	
+31593	Haemostatic dressing (3)	
+31590	Haemostatic dressing (4)	2000
+31587	Haemostatic poultice	2000
+10814	Hair	13000
+1989	Half full wine jug	50
+20053	Half moon spectacles	4
+32336	Halibut	10000
+13175	Halloween mask set	5
+34027	Hallowfell	100
+4310	Ham boots	15
+4304	Ham cloak	15
+4308	Ham gloves	15
+4302	Ham hood	15
+23360	Ham joint	100
+4306	Ham logo	15
+4300	Ham robe	15
+4298	Ham shirt	15
+2347	Hammer	40
+5994	Hammerstone hops	11000
+5307	Hammerstone seed	2000
+1743	Hard leather	13000
+22269	Hard leather shield	125
+1131	Hardleather body	125
+24511	Harmonised orb	8
+19625	Harmony island teleport	10000
+311	Harpoon	40
+255	Harralander	13000
+97	Harralander potion (unf)	10000
+5294	Harralander seed	600
+10145	Harralander tar	11000
+8928	Hat eyepatch	150
+53	Headless arrow	11000
+31010	Headless atlatl dart	11000
+19481	Heavy ballista	8
+19589	Heavy frame	8
+10828	Helm of Neitiznot	70
+31457	Hemp	13000
+31543	Hemp seed	2000
+31466	Hemp yarn	13000
+347	Herring	6000
+2631	Highwayman mask	4
+20756	Hill giant club	125
+20220	Holy blessing	5
+13149	Holy book page set	5
+12833	Holy elixir	5
+1599	Holy mould	40
+12598	Holy sandals	4
+1718	Holy symbol	125
+19997	Holy wraps	4
+20229	Honourable blessing	5
+20128	Hood of darkness	70
+34679	Horn of Bran	
+31243	Horn of Plenty (empty)	15
+20254	Hosidius banner	4
+20116	Hosidius hood	4
+19946	Hosidius scarf	4
+30097	Huasca	
+30100	Huasca potion (unf)	10000
+30088	Huasca seed	200
+30085	Hueycoatl hide	
+31169	Hueycoatl hide armour set	
+30076	Hueycoatl hide body	
+30079	Hueycoatl hide chaps	
+30073	Hueycoatl hide coif	
+30082	Hueycoatl hide vambraces	
+10004	Hunter potion(1)	2000
+10002	Hunter potion(2)	2000
+10000	Hunter potion(3)	2000
+9998	Hunter potion(4)	2000
+29311	Hunter spear tips	10000
+29305	Hunter's spear	
+10156	Hunters' crossbow	70
+28869	Hunters' sunlight crossbow	70
+11519	Hunting mix(1)	2000
+11517	Hunting mix(2)	2000
+22786	Hydra bones	7500
+22983	Hydra leather	15
+22988	Hydra tail	15
+22966	Hydra's claw	15
+30628	Ice element staff crown	8
+24963	Ice plateau teleport	10000
+22599	Icy basalt	10000
+20724	Imbued heart	8
+28831	Immature tecu salamander	
+12249	Imp mask	4
+29966	Imperial rosé	
+33359	Impish ritual scroll	
+33365	Impish whistle	
+11260	Impling jar	13000
+19598	Incomplete heavy ballista	8
+19595	Incomplete light ballista	8
+25778	Infernal ashes	7500
+30864	Infernal plate	
+6920	Infinity boots	125
+6924	Infinity bottoms	125
+6922	Infinity gloves	125
+6918	Infinity hat	125
+6916	Infinity top	125
+5576	Initiate cuisse	125
+9668	Initiate harness m	70
+5575	Initiate hauberk	125
+5574	Initiate sallet	125
+32093	Inky paint	5
+11088	Inoculation bracelet	10000
+24488	Inquisitor's armour set	
+24419	Inquisitor's great helm	8
+24420	Inquisitor's hauberk	8
+24417	Inquisitor's mace	8
+24421	Inquisitor's plateskirt	8
+10010	Insect net	125
+28	Insect repellent	15
+7159	Insulated boots	70
+12410	Iorwerth camp teleport	10000
+259	Irit leaf	13000
+101	Irit potion (unf)	10000
+5297	Irit seed	600
+28837	Irit tar	11000
+1309	Iron 2h sword	125
+884	Iron arrow	7000
+885	Iron arrow(p)	7000
+5617	Iron arrow(p+)	7000
+5623	Iron arrow(p++)	7000
+40	Iron arrowtips	10000
+1349	Iron axe	40
+2351	Iron bar	10000
+1363	Iron battleaxe	125
+9140	Iron bolts	7000
+9287	Iron bolts (p)	11000
+9294	Iron bolts (p+)	11000
+9301	Iron bolts (p++)	11000
+9377	Iron bolts (unf)	13000
+4121	Iron boots	125
+4778	Iron brutal	11000
+31908	Iron cannonball	11000
+1101	Iron chainbody	125
+31920	Iron chainshot cannonball	
+3096	Iron claws	125
+9177	Iron crossbow	125
+9457	Iron crossbow (u)	10000
+1203	Iron dagger	125
+1219	Iron dagger(p)	125
+5668	Iron dagger(p+)	125
+5686	Iron dagger(p++)	125
+807	Iron dart	7000
+813	Iron dart (p)	7000
+820	Iron dart tip	13000
+5629	Iron dart(p+)	7000
+5636	Iron dart(p++)	7000
+12365	Iron dragon mask	4
+28199	Iron felling axe	
+1153	Iron full helm	125
+12241	Iron full helm (g)	4
+12231	Iron full helm (t)	4
+12980	Iron gold-trimmed set (lg)	8
+12982	Iron gold-trimmed set (sk)	8
+3192	Iron halberd	125
+11369	Iron hasta	125
+11386	Iron hasta(p)	125
+11389	Iron hasta(p+)	125
+11391	Iron hasta(p++)	125
+31934	Iron incendiary cannonball	
+826	Iron javelin	7000
+19572	Iron javelin tips	10000
+832	Iron javelin(p)	7000
+5643	Iron javelin(p+)	7000
+5649	Iron javelin(p++)	7000
+32002	Iron keel parts	100
+1191	Iron kiteshield	125
+12243	Iron kiteshield (g)	4
+12233	Iron kiteshield (t)	4
+863	Iron knife	7000
+871	Iron knife(p)	7000
+5655	Iron knife(p+)	7000
+5662	Iron knife(p++)	7000
+9423	Iron limbs	10000
+1293	Iron longsword	125
+1420	Iron mace	125
+1137	Iron med helm	125
+4820	Iron nails	13000
+440	Iron ore	13000
+1267	Iron pickaxe	40
+1115	Iron platebody	125
+12235	Iron platebody (g)	4
+12225	Iron platebody (t)	4
+1067	Iron platelegs	125
+12237	Iron platelegs (g)	4
+12227	Iron platelegs (t)	4
+1081	Iron plateskirt	125
+12239	Iron plateskirt (g)	4
+12229	Iron plateskirt (t)	4
+1323	Iron scimitar	125
+12972	Iron set (lg)	8
+12974	Iron set (sk)	8
+1279	Iron shortsword	125
+1239	Iron spear	125
+1253	Iron spear(p)	125
+5706	Iron spear(p+)	125
+5720	Iron spear(p++)	125
+7225	Iron spit	11000
+1175	Iron sq shield	125
+801	Iron thrownaxe	7000
+12976	Iron trimmed set (lg)	8
+12978	Iron trimmed set (sk)	8
+1335	Iron warhammer	125
+31581	Ironwood blowpipe (empty)	8
+32056	Ironwood hull parts	100
+32907	Ironwood logs	12000
+31435	Ironwood plank	13000
+31386	Ironwood pyre logs	
+31979	Ironwood repair kit	13000
+31505	Ironwood sapling	
+31549	Ironwood seed	200
+9026	Ivory comb	13000
+29952	Ixcoztic white	
+1611	Jade	13000
+21111	Jade amulet	10000
+21102	Jade amulet (u)	10000
+9187	Jade bolt tips	11000
+21120	Jade bracelet	10000
+21957	Jade dragon bolts	11000
+21934	Jade dragon bolts (e)	11000
+6315	Jade machete	15
+21093	Jade necklace	10000
+21084	Jade ring	10000
+29218	Jaguar fur	10000
+247	Jangerberries	13000
+5104	Jangerberry seed	200
+23064	Jar of Chemicals	4
+19701	Jar of Darkness	4
+22106	Jar of Decay	4
+12007	Jar of Dirt	4
+24495	Jar of Dreams	4
+23525	Jar of Eyes	4
+13277	Jar of Miasma	4
+12885	Jar of Sand	5
+25524	Jar of Smoke	4
+13245	Jar of Souls	4
+25521	Jar of Spirits	4
+21745	Jar of Stone	4
+12936	Jar of Swamp	4
+19584	Javelin shaft	7000
+29166	Jerboa tail	18000
+23297	Jester cape	4
+3125	Jogre bones	3000
+1935	Jug	13000
+1937	Jug of water	13000
+1993	Jug of wine	6000
+31564	Jumbo squid	
+10059	Jungle camo legs	
+28848	Jungle camo legs	
+10057	Jungle camo top	
+28845	Jungle camo top	
+20032	Jungle demon mask	4
+22438	Justiciar armour set	5
+22327	Justiciar chestguard	8
+22326	Justiciar faceguard	8
+22328	Justiciar legguards	8
+5931	Jute fibre	13000
+5306	Jute seed	2000
+3157	Karambwan vessel	15
+3159	Karambwan vessel	15
+4595	Karidian disguise	15
+12883	Karil's armour set	8
+4732	Karil's coif	15
+4932	Karil's coif 0	15
+4734	Karil's crossbow	15
+4938	Karil's crossbow 0	15
+4738	Karil's leatherskirt	15
+4950	Karil's leatherskirt 0	15
+4736	Karil's leathertop	15
+4944	Karil's leathertop 0	15
+12357	Katana	8
+1971	Kebab	6000
+1881	Kebab mix	11000
+10158	Kebbit bolts	11000
+10113	Kebbit claws	10000
+10105	Kebbit spike	10000
+10109	Kebbit teeth	10000
+10111	Kebbit teeth dust	10000
+3801	Keg of beer	2000
+13249	Key master teleport	
+4591	Kharidian headpiece	15
+12779	Kharyrll teleport	10000
+24957	Khazard teleport	10000
+2162	King worm	13000
+7447	Kitchen knife	50
+8528	Kitchen table	500
+946	Knife	40
+21043	Kodai insignia	8
+21006	Kodai wand	8
+28790	Kourend castle teleport	
+27014	Kovac's grog	
+31258	Kraken colada	
+12004	Kraken tentacle	70
+6000	Krandorian hops	11000
+5310	Krandorian seed	2000
+263	Kwuarm	13000
+105	Kwuarm potion (unf)	10000
+5299	Kwuarm seed	200
+10103	Kyatt fur	10000
+10039	Kyatt hat	150
+10035	Kyatt legs	150
+10037	Kyatt top	150
+2481	Lantadyme	11000
+2483	Lantadyme potion (unf)	10000
+5302	Lantadyme seed	200
+4542	Lantern lens	10000
+32032	Large adamant keel parts	100
+32020	Large bronze keel parts	100
+32074	Large camphor hull parts	100
+32038	Large dragon keel parts	100
+32023	Large iron keel parts	100
+32077	Large ironwood hull parts	100
+32071	Large mahogany hull parts	100
+32029	Large mithril keel parts	100
+8580	Large oak bed	500
+32065	Large oak hull parts	
+32080	Large rosewood hull parts	100
+32035	Large rune keel parts	100
+32026	Large steel keel parts	100
+8584	Large teak bed	500
+32068	Large teak hull parts	100
+32062	Large wooden hull parts	100
+23490	Larran's key	250
+10095	Larupia fur	10000
+10045	Larupia hat	150
+10041	Larupia legs	150
+10043	Larupia top	150
+12780	Lassar teleport	10000
+3053	Lava battlestaff	8
+11943	Lava dragon bones	7500
+12371	Lava dragon mask	4
+4699	Lava rune	18000
+11992	Lava scale	11000
+11994	Lava scale shard	11000
+21202	Lava staff upgrade kit	50
+563	Law rune	18000
+32889	Lead bar	10000
+31716	Lead ore	
+20727	Leaf-bladed battleaxe	70
+11902	Leaf-bladed sword	70
+3365	Lean snail	13000
+3371	Lean snail meat	6000
+11330	Leaping salmon	13000
+11332	Leaping sturgeon	13000
+11328	Leaping trout	13000
+1741	Leather	13000
+1129	Leather body	125
+23381	Leather body (g)	8
+1061	Leather boots	125
+1095	Leather chaps	125
+23384	Leather chaps (g)	8
+1167	Leather cowl	125
+1059	Leather gloves	125
+1063	Leather vambraces	125
+6020	Leaves	13000
+19724	Left eye patch	4
+2102	Lemon	13000
+2104	Lemon chunks	13000
+2106	Lemon slices	13000
+12359	Leprechaun hat	4
+20020	Lesser demon mask	4
+33625	Letvek	
+19478	Light ballista	8
+19985	Light bow tie	4
+19586	Light frame	8
+12530	Light infinity colour kit	4
+10973	Light orb	10000
+19979	Light trousers	4
+19976	Light tuxedo cuffs	4
+19973	Light tuxedo jacket	4
+19982	Light tuxedo shoes	4
+25975	Lightbearer	8
+27272	Lily of the Sands	13000
+2120	Lime	13000
+2122	Lime chunks	13000
+2124	Lime slices	13000
+3211	Limestone	13000
+3420	Limestone brick	10000
+225	Limpwurt root	13000
+5100	Limpwurt seed	600
+4684	Linen	15
+31463	Linen yarn	13000
+25826	Lizardkicker	
+13391	Lizardman fang	13000
+3396	Loar remains	7500
+379	Lobster	6000
+301	Lobster pot	40
+1523	Lockpick	250
+9052	Locust meat	6000
+28146	Log brace	40
+1511	Logs	15000
+10159	Long kebbit bolts	11000
+10107	Long kebbit spike	10000
+839	Longbow	18000
+48	Longbow (u)	10000
+987	Loop half of key	11000
+24585	Looting bag note	40
+20257	Lovakengj banner	4
+20119	Lovakengj hood	4
+19949	Lovakengj scarf	4
+12642	Lumberyard teleport	15000
+8008	Lumbridge teleport	10000
+12405	Lunar isle teleport	10000
+9864	M. treasure chest	500
+975	Machete	15
+355	Mackerel	6000
+6889	Mage's book	15
+22201	Magic bird house	250
+10025	Magic box	250
+9848	Magic cape rack	500
+10284	Magic comp bow	8
+11491	Magic essence mix(1)	2000
+11489	Magic essence mix(2)	2000
+12932	Magic fang	5
+6030	Magic leaves	
+1513	Magic logs	12000
+859	Magic longbow	18000
+70	Magic longbow (u)	10000
+11515	Magic mix(1)	2000
+11513	Magic mix(2)	2000
+3046	Magic potion(1)	2000
+3044	Magic potion(2)	2000
+3042	Magic potion(3)	2000
+3040	Magic potion(4)	2000
+3448	Magic pyre logs	11000
+6051	Magic roots	11000
+5374	Magic sapling	200
+5316	Magic seed	200
+22263	Magic shield	18000
+861	Magic shortbow	18000
+72	Magic shortbow (u)	10000
+12786	Magic shortbow scroll	10000
+1389	Magic staff	125
+21952	Magic stock	10000
+8788	Magic stone	11000
+6038	Magic string	11000
+11252	Magpie impling jar	18000
+28313	Magus ring	
+8508	Mahogany armchair	500
+9861	Mahogany armour case	500
+8572	Mahogany bench	500
+22195	Mahogany bird house	250
+8514	Mahogany bookcase	500
+9845	Mahogany cape rack	500
+8606	Mahogany dresser	500
+9867	Mahogany fancy dress box	500
+32050	Mahogany hull parts	100
+6332	Mahogany logs	11000
+9856	Mahogany magic wardrobe	500
+8782	Mahogany plank	13000
+6213	Mahogany pyre logs	11000
+31973	Mahogany repair kit	13000
+21480	Mahogany sapling	200
+21488	Mahogany seed	200
+9450	Mahogany stock	10000
+8558	Mahogany table	500
+9851	Mahogany toy box	500
+8620	Mahogany wardrobe	500
+11931	Malediction shard 1	10000
+11932	Malediction shard 2	10000
+11933	Malediction shard 3	10000
+11924	Malediction ward	8
+25772	Malicious ashes	
+391	Manta ray	10000
+22192	Maple bird house	250
+6416	Maple blackjack	125
+6420	Maple blackjack(d)	125
+6418	Maple blackjack(o)	125
+6028	Maple leaves	
+1517	Maple logs	15000
+851	Maple longbow	18000
+62	Maple longbow (u)	10000
+3444	Maple pyre logs	11000
+6047	Maple roots	11000
+5372	Maple sapling	200
+5314	Maple seed	200
+22257	Maple shield	18000
+853	Maple shortbow	18000
+64	Maple shortbow (u)	10000
+9448	Maple stock	10000
+8786	Marble block	11000
+9847	Marble cape rack	500
+9858	Marble magic wardrobe	500
+5096	Marigold seed	600
+6010	Marigolds	600
+32352	Marlin	10000
+32362	Marlin scales	11000
+251	Marrentill	13000
+93	Marrentill potion (unf)	10000
+5292	Marrentill seed	600
+10143	Marrentill tar	7000
+23522	Mask of Ranul	70
+27355	Masori armour set (f)	5
+27229	Masori body	8
+27238	Masori body (f)	8
+27232	Masori chaps	8
+27241	Masori chaps (f)	8
+27226	Masori mask	8
+27235	Masori mask (f)	8
+21387	Master scroll book (empty)	100
+6914	Master wand	70
+5765	Mature cider	2000
+5741	Mature wmb	2000
+2327	Meat pie	10000
+2293	Meat pizza	10000
+7449	Meat tenderiser	50
+6392	Menaphite purple hat	150
+6398	Menaphite purple kilt	150
+6396	Menaphite purple robe	150
+6394	Menaphite purple top	150
+6400	Menaphite red hat	150
+6406	Menaphite red kilt	150
+6404	Menaphite red robe	150
+6402	Menaphite red top	150
+27211	Menaphite remedy(1)	
+27208	Menaphite remedy(2)	
+27205	Menaphite remedy(3)	
+27202	Menaphite remedy(4)	2000
+32110	Merchant's paint	
+21649	Merfolk trident	125
+29955	Metztonalli white	60
+7070	Minced meat	13000
+19617	Mind altar teleport	10000
+5801	Mind bomb(4)	2000
+5881	Mind bomb(m4)	2000
+9733	Mind helmet	70
+558	Mind rune	18000
+9731	Mind shield	70
+1448	Mind talisman	11000
+5529	Mind tiara	40
+5014	Mining helmet	4
+9475	Mint cake	10000
+4156	Mirror shield	40
+20730	Mist battlestaff	8
+4695	Mist rune	18000
+9418	Mith grapple	11000
+9419	Mith grapple	11000
+9416	Mith grapple tip	11000
+1315	Mithril 2h sword	125
+888	Mithril arrow	7000
+889	Mithril arrow(p)	7000
+5619	Mithril arrow(p+)	7000
+5625	Mithril arrow(p++)	7000
+42	Mithril arrowtips	10000
+1355	Mithril axe	40
+2359	Mithril bar	10000
+1369	Mithril battleaxe	125
+9142	Mithril bolts	7000
+9289	Mithril bolts (p)	11000
+9296	Mithril bolts (p+)	11000
+9303	Mithril bolts (p++)	11000
+9379	Mithril bolts (unf)	13000
+4127	Mithril boots	125
+4793	Mithril brutal	11000
+31910	Mithril cannonball	11000
+1109	Mithril chainbody	125
+31924	Mithril chainshot cannonball	
+3099	Mithril claws	125
+9181	Mithril crossbow	125
+9461	Mithril crossbow (u)	10000
+1209	Mithril dagger	125
+1225	Mithril dagger(p)	125
+5674	Mithril dagger(p+)	125
+5692	Mithril dagger(p++)	125
+809	Mithril dart	7000
+822	Mithril dart tip	20000
+815	Mithril dart(p)	7000
+5632	Mithril dart(p+)	7000
+5639	Mithril dart(p++)	7000
+12369	Mithril dragon mask	4
+28208	Mithril felling axe	
+1159	Mithril full helm	125
+12283	Mithril full helm (g)	8
+12293	Mithril full helm (t)	8
+13008	Mithril gold-trimmed set (lg)	8
+13010	Mithril gold-trimmed set (sk)	8
+3198	Mithril halberd	125
+11373	Mithril hasta	125
+11400	Mithril hasta(p)	125
+11403	Mithril hasta(p+)	125
+11405	Mithril hasta(p++)	125
+31938	Mithril incendiary cannonball	
+828	Mithril javelin	7000
+19576	Mithril javelin tips	10000
+834	Mithril javelin(p)	7000
+5645	Mithril javelin(p+)	7000
+5651	Mithril javelin(p++)	7000
+32008	Mithril keel parts	100
+1197	Mithril kiteshield	125
+12281	Mithril kiteshield (g)	8
+12291	Mithril kiteshield (t)	8
+866	Mithril knife	7000
+873	Mithril knife(p)	7000
+5657	Mithril knife(p+)	7000
+5664	Mithril knife(p++)	7000
+9427	Mithril limbs	10000
+1299	Mithril longsword	125
+1428	Mithril mace	125
+1143	Mithril med helm	125
+4822	Mithril nails	13000
+447	Mithril ore	13000
+1273	Mithril pickaxe	40
+1121	Mithril platebody	125
+12277	Mithril platebody (g)	8
+12287	Mithril platebody (t)	8
+1071	Mithril platelegs	125
+12279	Mithril platelegs (g)	8
+12289	Mithril platelegs (t)	8
+1085	Mithril plateskirt	125
+12285	Mithril plateskirt (g)	8
+12295	Mithril plateskirt (t)	8
+1329	Mithril scimitar	125
+299	Mithril seeds	18000
+13000	Mithril set (lg)	8
+13002	Mithril set (sk)	8
+1285	Mithril shortsword	125
+1243	Mithril spear	125
+1257	Mithril spear(p)	125
+5710	Mithril spear(p+)	125
+5724	Mithril spear(p++)	125
+1181	Mithril sq shield	125
+803	Mithril thrownaxe	7000
+13004	Mithril trimmed set (lg)	8
+13006	Mithril trimmed set (sk)	8
+1343	Mithril warhammer	125
+2472	Mixed flowers	150
+31166	Mixed hide armour set	
+29292	Mixed hide base	13000
+29286	Mixed hide boots	100
+29289	Mixed hide cape	100
+29283	Mixed hide legs	100
+29280	Mixed hide top	100
+31099	Mokhaiotl waystone	100
+7416	Mole claw	50
+7418	Mole skin	50
+23285	Mole slippers	4
+1775	Molten glass	13000
+542	Monk's robe	125
+20202	Monk's robe (g)	4
+23306	Monk's robe (t)	4
+544	Monk's robe top	125
+20199	Monk's robe top (g)	4
+23303	Monk's robe top (t)	4
+4014	Monkey bar	6000
+3183	Monkey bones	3000
+4012	Monkey nuts	6000
+19610	Monkey tail	8
+7946	Monkfish	13000
+12353	Monocle	4
+29418	Moon-lite	
+24949	Moonclan teleport	10000
+29171	Moonlight antelope antler	18000
+29174	Moonlight antelope fur	18000
+28878	Moonlight antler bolts	11000
+2955	Moonlight mead	2000
+5817	Moonlight mead(4)	2000
+5749	Moonlight mead(m)	2000
+5897	Moonlight mead(m4)	2000
+28893	Moonlight moth	125
+29213	Moonlight moth mix (1)	
+29195	Moonlight moth mix (2)	125
+22638	Morrigan's coif	10
+22636	Morrigan's javelin	100
+22641	Morrigan's leather body	10
+22644	Morrigan's leather chaps	10
+22634	Morrigan's throwing axe	100
+2970	Mort myre fungus	13000
+2974	Mort myre pear	13000
+2972	Mort myre stem	13000
+12406	Mort'ton teleport	10000
+12411	Mos le'harmless teleport	10000
+22832	Mottled eel	13000
+6562	Mud battlestaff	8
+7170	Mud pie	11000
+4698	Mud rune	18000
+991	Muddy key	11000
+20083	Mummy's body	4
+20092	Mummy's feet	4
+20086	Mummy's hands	4
+20080	Mummy's head	4
+20089	Mummy's legs	4
+6004	Mushroom	11000
+7066	Mushroom & onion	13000
+21690	Mushroom pie	10000
+7058	Mushroom potato	13000
+5282	Mushroom spore	200
+12351	Musketeer hat	4
+12443	Musketeer pants	4
+12441	Musketeer tabard	4
+3327	Myre snelm	150
+1405	Mystic air staff	18000
+4097	Mystic boots	125
+4107	Mystic boots (dark)	70
+23059	Mystic boots (dusk)	70
+4117	Mystic boots (light)	70
+20739	Mystic dust staff	8
+1407	Mystic earth staff	18000
+1401	Mystic fire staff	18000
+4095	Mystic gloves	125
+4105	Mystic gloves (dark)	70
+23056	Mystic gloves (dusk)	70
+4115	Mystic gloves (light)	70
+4089	Mystic hat	125
+4099	Mystic hat (dark)	70
+23047	Mystic hat (dusk)	70
+4109	Mystic hat (light)	70
+3054	Mystic lava staff	8
+20733	Mystic mist staff	8
+6563	Mystic mud staff	8
+4093	Mystic robe bottom	125
+4103	Mystic robe bottom (dark)	70
+23053	Mystic robe bottom (dusk)	70
+4113	Mystic robe bottom (light)	70
+4091	Mystic robe top	125
+4101	Mystic robe top (dark)	70
+23050	Mystic robe top (dusk)	70
+4111	Mystic robe top (light)	70
+23113	Mystic set (blue)	70
+23116	Mystic set (dark)	70
+23119	Mystic set (dusk)	70
+23110	Mystic set (light)	70
+12000	Mystic smoke staff	8
+11789	Mystic steam staff	8
+1403	Mystic water staff	18000
+10937	Nail beast nails	11000
+12402	Nardah teleport	10000
+31954	Narwhal horn	15
+5098	Nasturtium seed	200
+6012	Nasturtiums	600
+11250	Nature impling jar	18000
+28152	Nature offerings	
+561	Nature rune	18000
+1462	Nature talisman	11000
+5541	Nature tiara	40
+12325	Navy cavalier	4
+1597	Necklace mould	40
+19547	Necklace of anguish	8
+21157	Necklace of faith	10000
+34401	Necklace of Fangs	
+21146	Necklace of passage(5)	10000
+33639	Necklace of rupture	8
+1733	Needle	40
+10826	Neitiznot shield	70
+34631	Net trap	
+8439	Nice hedge	10000
+31719	Nickel ore	
+24422	Nightmare staff	8
+26368	Nihil dust	11000
+26372	Nihil horn	
+26231	Nihil shard	30000
+30676	Nimbleness charm	
+11254	Ninja impling jar	18000
+33836	Noble robe top	
+33839	Noble robe top	
+33842	Noble robe top	
+33845	Noble robe top	
+33848	Noble robe top	
+33851	Noble robe top	
+33854	Noble robe top	
+10150	Noose wand	40
+4168	Nose peg	70
+29098	Not meat	
+29796	Noxious halberd	8
+21555	Numulite	30000
+19918	Nunchaku	8
+8504	Oak armchair	500
+9859	Oak armour case	500
+8578	Oak bed	500
+8564	Oak bench	500
+21515	Oak bird house	250
+6410	Oak blackjack(d)	125
+6408	Oak blackjack(o)	125
+8512	Oak bookcase	500
+9843	Oak cape rack	500
+8502	Oak chair	500
+8590	Oak clock	500
+8550	Oak dining table	500
+8612	Oak drawers	500
+8600	Oak dresser	500
+9865	Oak fancy dress box	500
+32044	Oak hull parts	100
+8530	Oak kitchen table	500
+6022	Oak leaves	
+1521	Oak logs	15000
+845	Oak longbow	18000
+56	Oak longbow (u)	10000
+9852	Oak magic wardrobe	500
+8778	Oak plank	13000
+3440	Oak pyre logs	11000
+31967	Oak repair kit	13000
+6043	Oak roots	11000
+5370	Oak sapling	200
+8598	Oak shaving stand	500
+22251	Oak shield	18000
+843	Oak shortbow	18000
+54	Oak shortbow (u)	10000
+9442	Oak stock	10000
+9849	Oak toy box	500
+9862	Oak treasure chest	500
+8614	Oak wardrobe	500
+30744	Oathplate armour set	5
+30753	Oathplate chest	
+30750	Oathplate helm	
+30756	Oathplate legs	
+30765	Oathplate shards	
+34717	Obligator (uncharged)	8
+21279	Obsidian armour set	5
+6568	Obsidian cape	70
+20050	Obsidian cape (r)	70
+21298	Obsidian helmet	70
+21301	Obsidian platebody	70
+21304	Obsidian platelegs	70
+12002	Occult necklace	8
+20065	Occult ornament kit	4
+3331	Ochre snelm	150
+11928	Odium shard 1	10000
+11929	Odium shard 2	10000
+11930	Odium shard 3	10000
+11926	Odium ward	8
+2866	Ogre arrow	7000
+2864	Ogre arrow shaft	7000
+4850	Ogre coffin key	3000
+4522	Oil lamp	40
+4537	Oil lantern	40
+4540	Oil lantern frame	10000
+20029	Old demon mask	4
+13190	Old school bond	100
+3428	Olive oil(1)	10000
+3426	Olive oil(2)	10000
+3424	Olive oil(3)	10000
+3422	Olive oil(4)	10000
+1957	Onion	13000
+1875	Onion & tomato	11000
+5319	Onion seed	600
+5458	Onions(10)	600
+6573	Onyx	11000
+6581	Onyx amulet	10000
+6579	Onyx amulet (u)	10000
+34702	Onyx ascension bolts	
+34708	Onyx ascension bolts (e)	11000
+9194	Onyx bolt tips	11000
+9342	Onyx bolts	11000
+9245	Onyx bolts (e)	11000
+11130	Onyx bracelet	10000
+21973	Onyx dragon bolts	11000
+21950	Onyx dragon bolts (e)	11000
+6577	Onyx necklace	10000
+6575	Onyx ring	10000
+1609	Opal	13000
+21108	Opal amulet	10000
+21099	Opal amulet (u)	10000
+45	Opal bolt tips	11000
+879	Opal bolts	11000
+9236	Opal bolts (e)	11000
+21117	Opal bracelet	10000
+21955	Opal dragon bolts	11000
+21932	Opal dragon bolts (e)	11000
+6313	Opal machete	15
+21090	Opal necklace	10000
+21081	Opal ring	10000
+8560	Opulent table	500
+2108	Orange	13000
+7321	Orange boater	4
+1031	Orange cape	150
+2110	Orange chunks	13000
+1769	Orange dye	150
+10091	Orange feather	8000
+2470	Orange flowers	150
+10146	Orange salamander	125
+5498	Orange sapling	200
+2112	Orange slices	13000
+5285	Orange tree seed	200
+5396	Oranges(5)	600
+33657	Orikalkum gravel	4500
+24229	Ornate maul handle	50
+26602	Osman's report	0
+26219	Osmumten's fang	8
+24951	Ourania teleport	10000
+4834	Ourg bones	7500
+407	Oyster	11000
+411	Oyster pearl	11000
+413	Oyster pearls	11000
+12781	Paddewwa teleport	10000
+34769	Painted kiteshield	
+34772	Painted shortbow	
+34766	Painted shortsword	
+5502	Palm sapling	200
+5289	Palm tree seed	200
+10396	Pantaloons	4
+5972	Papaya fruit	11000
+5501	Papaya sapling	200
+5288	Papaya tree seed	200
+970	Papyrus	13000
+12399	Partyhat & specs	4
+13173	Partyhat set	5
+1953	Pastry dough	13000
+6697	Pat of butter	11000
+20226	Peaceful blessing	5
+46	Pearl bolt tips	11000
+880	Pearl bolts	11000
+9238	Pearl bolts (e)	11000
+21959	Pearl dragon bolts	11000
+21936	Pearl dragon bolts (e)	11000
+13237	Pegasian boots	15
+13229	Pegasian crystal	15
+12428	Penguin mask	4
+29256	Perfected quetzal whistle blueprint	50
+12407	Pest control teleport	10000
+233	Pestle and mortar	40
+26945	Pharaoh's sceptre (uncharged)	
+11090	Phoenix necklace	10000
+3398	Phrin remains	7500
+2313	Pie dish	500
+7162	Pie recipe book	15
+2315	Pie shell	13000
+351	Pike	6000
+4689	Pile of salt	15
+31484	Pillar coral	13000
+31513	Pillar frag	600
+31665	Pillar potion (unf)	
+2114	Pineapple	13000
+2116	Pineapple chunks	13000
+2301	Pineapple pizza	10000
+2048	Pineapple punch	2000
+2118	Pineapple ring	13000
+5500	Pineapple sapling	200
+5287	Pineapple seed	200
+12309	Pink boater	4
+626	Pink boots	150
+6959	Pink cape	150
+12339	Pink elegant blouse	4
+12317	Pink elegant legs	4
+12315	Pink elegant shirt	4
+12341	Pink elegant skirt	4
+656	Pink hat	150
+12305	Pink headband	4
+646	Pink robe bottoms	150
+636	Pink robe top	150
+1013	Pink skirt	150
+34801	Pink snelm	
+7112	Pirate bandana	150
+7124	Pirate bandana	150
+7130	Pirate bandana	150
+7136	Pirate bandana	150
+7114	Pirate boots	150
+12412	Pirate hat & patch	150
+7116	Pirate leggings	150
+7126	Pirate leggings	150
+7132	Pirate leggings	150
+7138	Pirate leggings	150
+2651	Pirate's hat	4
+2997	Pirate's hook	4
+20260	Piscarilius banner	4
+20122	Piscarilius hood	4
+19952	Piscarilius scarf	4
+12408	Piscatoris teleport	10000
+12516	Pith helmet	4
+1865	Pitta bread	11000
+2283	Pizza base	11000
+34035	Placeholder	
+2289	Plain pizza	10000
+960	Plank	13000
+6036	Plant cure	2000
+3339	Pointed blood'n'tar snelm	150
+3343	Pointed bruise blue snelm	150
+3337	Pointed myre snelm	150
+3341	Pointed ochre snelm	150
+273	Poison	15
+197	Poison chalice	2000
+6018	Poison ivy berries	11000
+5106	Poison ivy seed	200
+10067	Polar camo legs	
+28860	Polar camo legs	
+10065	Polar camo top	
+28857	Polar camo top	
+10117	Polar kebbit fur	100
+10496	Polished buttons	15
+1931	Pot	13000
+4440	Pot lid	15
+7468	Pot of cornflour	15
+2130	Pot of cream	13000
+1933	Pot of flour	13000
+1942	Potato	13000
+3138	Potato cactus	11000
+22873	Potato cactus seed	200
+5318	Potato seed	600
+6703	Potato with butter	13000
+6705	Potato with cheese	13000
+5438	Potatoes(10)	600
+9032	Pottery scarab	13000
+9036	Pottery statuette	13000
+11467	Prayer mix(1)	2000
+11465	Prayer mix(2)	2000
+143	Prayer potion(1)	2000
+141	Prayer potion(2)	2000
+139	Prayer potion(3)	2000
+2434	Prayer potion(4)	2000
+30134	Prayer regeneration potion(1)	2000
+30131	Prayer regeneration potion(2)	2000
+30128	Prayer regeneration potion(3)	2000
+30125	Prayer regeneration potion(4)	2000
+2028	Premade blurb' sp.	2000
+2223	Premade c+t batta	6000
+2239	Premade ch' crunch	6000
+2229	Premade choc bomb	6000
+2030	Premade choc s'dy	2000
+2032	Premade dr' dragon	2000
+2034	Premade fr' blast	2000
+2225	Premade fr't batta	6000
+2036	Premade p' punch	2000
+2241	Premade s'y crunch	6000
+2038	Premade sgg	2000
+2221	Premade t'd batta	6000
+2243	Premade t'd crunch	6000
+2231	Premade ttl	6000
+2235	Premade veg ball	6000
+2227	Premade veg batta	6000
+2219	Premade w'm batta	6000
+2237	Premade w'm crun'	6000
+2040	Premade wiz blz'd	2000
+2233	Premade worm hole	6000
+426	Priest gown	150
+428	Priest gown	150
+13239	Primordial boots	15
+13231	Primordial crystal	15
+6319	Proboscis	100
+9676	Proselyte cuisse	70
+9670	Proselyte harness f	70
+9666	Proselyte harness m	70
+9674	Proselyte hauberk	70
+9672	Proselyte sallet	70
+9678	Proselyte tasset	70
+1959	Pumpkin	50
+7936	Pure essence	30000
+12311	Purple boater	4
+2934	Purple boots	150
+1029	Purple cape	150
+1773	Purple dye	150
+10436	Purple elegant blouse	4
+10418	Purple elegant legs	4
+10416	Purple elegant shirt	4
+10438	Purple elegant skirt	4
+10326	Purple firelighter	250
+2468	Purple flowers	150
+2942	Purple gloves	150
+2940	Purple hat	150
+1046	Purple partyhat	5
+2938	Purple robe bottoms	150
+2936	Purple robe top	150
+10476	Purple sweets	10000
+3438	Pyre logs	11000
+21545	Pyrophosphite	13000
+29307	Quetzal feed	100
+10134	Rabbit foot	100
+10031	Rabbit snare	250
+30457	Raging echoes astral contact scroll	
+30430	Raging echoes banner	
+30410	Raging echoes boots (t1)	
+30418	Raging echoes boots (t2)	
+30426	Raging echoes boots (t3)	
+30428	Raging echoes cane	
+30557	Raging echoes curtains	5
+30455	Raging echoes death scroll	
+30404	Raging echoes hat (t1)	
+30412	Raging echoes hat (t2)	
+30420	Raging echoes hat (t3)	
+30459	Raging echoes nexus scroll	
+30461	Raging echoes portal scroll	
+30331	Raging echoes relic hunter (t1) armour set	
+30334	Raging echoes relic hunter (t2) armour set	
+30337	Raging echoes relic hunter (t3) armour set	
+30408	Raging echoes robeskirt (t1)	
+30416	Raging echoes robeskirt (t2)	
+30424	Raging echoes robeskirt (t3)	
+30554	Raging echoes rug	
+30560	Raging echoes scrying pool scroll	
+30563	Raging echoes spirit tree scroll	
+30406	Raging echoes top (t1)	
+30414	Raging echoes top (t2)	
+30422	Raging echoes top (t3)	
+23357	Rain bow	18000
+31677	Rainbow crab	
+31680	Rainbow crab	
+31683	Rainbow crab	
+31703	Rainbow crab meat	
+31710	Rainbow crab paste	13000
+10136	Rainbow fish	6000
+5341	Rake	40
+99	Ranarr potion (unf)	10000
+5295	Ranarr seed	200
+257	Ranarr weed	11000
+2577	Ranger boots	8
+19994	Ranger gloves	8
+23249	Rangers' tights	8
+12596	Rangers' tunic	4
+11511	Ranging mix(1)	2000
+11509	Ranging mix(2)	2000
+173	Ranging potion(1)	2000
+171	Ranging potion(2)	2000
+169	Ranging potion(3)	2000
+2444	Ranging potion(4)	2000
+4832	Raurg bones	7500
+7196	Raw admiral pie	13000
+321	Raw anchovies	13000
+13439	Raw anglerfish	15000
+29101	Raw barb-tailed kebbit	13000
+363	Raw bass	15000
+2136	Raw bear meat	13000
+9986	Raw beast meat	11000
+2132	Raw beef	13000
+9978	Raw bird meat	11000
+31692	Raw blue crab meat	
+32341	Raw bluefin	15000
+25833	Raw boar meat	
+5001	Raw cave eel	13000
+2138	Raw chicken	13000
+2876	Raw chompy	13000
+341	Raw cod	15000
+11934	Raw dark crab	15000
+29107	Raw dashing kebbit	13000
+7186	Raw fish pie	13000
+7176	Raw garden pie	13000
+32309	Raw giant krill	15000
+29119	Raw graahk	13000
+32317	Raw haddock	15000
+32333	Raw halibut	15000
+345	Raw herring	15000
+33821	Raw impaler meat	
+7566	Raw jubbly	11000
+31561	Raw jumbo squid	
+3142	Raw karambwan	13000
+29125	Raw kyatt	13000
+29122	Raw larupia	13000
+377	Raw lobster	15000
+353	Raw mackerel	15000
+389	Raw manta ray	15000
+32349	Raw marlin	15000
+7944	Raw monkfish	13000
+29113	Raw moonlight antelope	13000
+7168	Raw mud pie	13000
+24782	Raw mystery meat	
+2337	Raw oomlie	15
+349	Raw pike	15000
+29110	Raw pyre fox	13000
+3226	Raw rabbit	13000
+31700	Raw rainbow crab meat	
+10138	Raw rainbow fish	13000
+2134	Raw rat meat	13000
+31686	Raw red crab meat	
+331	Raw salmon	15000
+327	Raw sardine	15000
+395	Raw sea turtle	15000
+383	Raw shark	15000
+317	Raw shrimps	15000
+3379	Raw slimy eel	13000
+7216	Raw summer pie	13000
+29116	Raw sunlight antelope	13000
+371	Raw swordfish	15000
+31553	Raw swordtip squid	
+33106	Raw t-bone steak	13000
+335	Raw trout	15000
+359	Raw tuna	15000
+1859	Raw ugthanki meat	11000
+29104	Raw wild kebbit	13000
+7206	Raw wild pie	13000
+10816	Raw yak meat	11000
+32325	Raw yellowfin	15000
+31959	Ray barbs	15
+1470	Red bead	11000
+12247	Red beret	4
+7319	Red boater	4
+2904	Red boots	150
+1007	Red cape	150
+12323	Red cavalier	4
+10034	Red chinchompa	7000
+31671	Red crab	
+31689	Red crab meat	
+2501	Red d'hide body	70
+12327	Red d'hide body (g)	8
+12331	Red d'hide body (t)	8
+2495	Red d'hide chaps	70
+12329	Red d'hide chaps (g)	8
+12333	Red d'hide chaps (t)	8
+22281	Red d'hide shield	125
+2489	Red d'hide vambraces	70
+2507	Red dragon leather	11000
+12522	Red dragon mask	4
+1749	Red dragonhide	11000
+12869	Red dragonhide set	70
+1763	Red dye	150
+10424	Red elegant blouse	4
+10406	Red elegant legs	4
+10404	Red elegant shirt	4
+10426	Red elegant skirt	4
+10088	Red feather	8000
+7329	Red firelighter	250
+2462	Red flowers	150
+2912	Red gloves	150
+1057	Red halloween mask	5
+2910	Red hat	150
+2645	Red headband	4
+1038	Red partyhat	5
+2908	Red robe bottoms	150
+2906	Red robe top	150
+10147	Red salamander	125
+223	Red spiders' eggs	13000
+10083	Red spiky vambraces	125
+1613	Red topaz	11000
+6317	Red topaz machete	15
+1951	Redberries	13000
+2325	Redberry pie	15
+5101	Redberry seed	600
+22204	Redwood bird house	250
+31049	Redwood hiking staff	
+19669	Redwood logs	12000
+19672	Redwood pyre logs	11000
+22859	Redwood sapling	100
+22266	Redwood shield	18000
+22871	Redwood tree seed	200
+11133	Regen bracelet	70
+4848	Relicym's balm(1)	2000
+4846	Relicym's balm(2)	2000
+4844	Relicym's balm(3)	2000
+4842	Relicym's balm(4)	2000
+11439	Relicym's mix(1)	2000
+11437	Relicym's mix(2)	2000
+31964	Repair kit	13000
+11451	Restore mix(1)	2000
+11449	Restore mix(2)	2000
+131	Restore potion(1)	2000
+129	Restore potion(2)	2000
+127	Restore potion(3)	2000
+2430	Restore potion(4)	2000
+21802	Revenant cave teleport	15000
+21820	Revenant ether	30000
+6165	Ribcage piece	11000
+1025	Right eye patch	150
+1592	Ring mould	40
+23185	Ring of 3rd Age	4
+20017	Ring of coins	4
+2552	Ring of dueling(8)	15000
+24844	Ring of endurance (uncharged)	5
+2568	Ring of forging	10000
+2570	Ring of life	10000
+20005	Ring of nature	4
+21126	Ring of pursuit	100
+2550	Ring of recoil	15000
+21129	Ring of returning(5)	10000
+6583	Ring of stone	70
+19550	Ring of suffering	8
+26815	Ring of the elements	
+12601	Ring of the gods	8
+2572	Ring of wealth	10000
+11980	Ring of wealth (5)	10000
+12783	Ring of wealth scroll	10000
+28154	Ritual mulch	
+3400	Riyl remains	7500
+9988	Roast beast meat	6000
+9980	Roast bird meat	6000
+7223	Roast rabbit	6000
+20137	Robe bottom of darkness	70
+20131	Robe top of darkness	70
+2581	Robin Hood hat	8
+4162	Rock hammer	40
+21754	Rock thrownhammer	11000
+2203	Rock-climbing boots	0
+31151	Rock-shell armour set	
+6145	Rock-shell boots	125
+6157	Rock-shell chunk	11000
+6151	Rock-shell gloves	125
+6128	Rock-shell helm	70
+6130	Rock-shell legs	70
+6129	Rock-shell plate	70
+6159	Rock-shell shard	11000
+6161	Rock-shell splinter	11000
+8500	Rocking chair	500
+11324	Roe	13000
+7445	Rolling pin	50
+34719	Rondache	8
+954	Rope	250
+6014	Rosemary	600
+5097	Rosemary seed	600
+31585	Rosewood blowpipe (empty)	8
+32059	Rosewood hull parts	100
+32910	Rosewood logs	12000
+31438	Rosewood plank	
+31389	Rosewood pyre logs	
+31982	Rosewood repair kit	13000
+31508	Rosewood sapling	
+31551	Rosewood seed	200
+12397	Royal crown	4
+12395	Royal gown bottom	4
+12393	Royal gown top	4
+12439	Royal sceptre	4
+31722	Rubium splinters	30000
+1603	Ruby	13000
+1698	Ruby amulet	10000
+1679	Ruby amulet (u)	10000
+9191	Ruby bolt tips	11000
+9339	Ruby bolts	11000
+9242	Ruby bolts (e)	11000
+11085	Ruby bracelet	10000
+21967	Ruby dragon bolts	11000
+21944	Ruby dragon bolts (e)	11000
+10020	Ruby harvest	125
+29204	Ruby harvest mix (1)	
+29186	Ruby harvest mix (2)	
+1660	Ruby necklace	18000
+1641	Ruby ring	10000
+8940	Rum	
+8941	Rum	
+28896	Rum	
+1319	Rune 2h sword	70
+13024	Rune armour set (lg)	8
+13026	Rune armour set (sk)	8
+892	Rune arrow	11000
+893	Rune arrow(p)	11000
+5621	Rune arrow(p+)	11000
+5627	Rune arrow(p++)	11000
+44	Rune arrowtips	10000
+1359	Rune axe	40
+1373	Rune battleaxe	70
+4131	Rune boots	70
+4803	Rune brutal	11000
+12379	Rune cane	4
+31914	Rune cannonball	11000
+1113	Rune chainbody	70
+31928	Rune chainshot cannonball	
+3101	Rune claws	70
+9185	Rune crossbow	70
+1213	Rune dagger	70
+1229	Rune dagger(p)	70
+5678	Rune dagger(p+)	70
+5696	Rune dagger(p++)	70
+811	Rune dart	11000
+824	Rune dart tip	11000
+817	Rune dart(p)	11000
+5634	Rune dart(p+)	11000
+5641	Rune dart(p++)	11000
+23227	Rune defender ornament kit	4
+23273	Rune dragon mask	4
+1436	Rune essence	20000
+28214	Rune felling axe	
+1163	Rune full helm	70
+2619	Rune full helm (g)	8
+2627	Rune full helm (t)	8
+13032	Rune gold-trimmed set (lg)	8
+13034	Rune gold-trimmed set (sk)	8
+3202	Rune halberd	70
+11377	Rune hasta	70
+11414	Rune hasta(p)	70
+11417	Rune hasta(p+)	70
+11419	Rune hasta(p++)	70
+10286	Rune helm (h1)	70
+10288	Rune helm (h2)	70
+10290	Rune helm (h3)	70
+10292	Rune helm (h4)	70
+10294	Rune helm (h5)	70
+31942	Rune incendiary cannonball	11000
+830	Rune javelin	11000
+19580	Rune javelin tips	10000
+836	Rune javelin(p)	7000
+5647	Rune javelin(p+)	11000
+5653	Rune javelin(p++)	11000
+32014	Rune keel parts	100
+1201	Rune kiteshield	70
+2621	Rune kiteshield (g)	8
+2629	Rune kiteshield (t)	8
+868	Rune knife	11000
+876	Rune knife(p)	7000
+5660	Rune knife(p+)	7000
+5667	Rune knife(p++)	7000
+1303	Rune longsword	70
+1432	Rune mace	70
+1147	Rune med helm	70
+4824	Rune nails	13000
+1275	Rune pickaxe	40
+1127	Rune platebody	70
+2615	Rune platebody (g)	8
+23209	Rune platebody (h1)	8
+23212	Rune platebody (h2)	8
+23215	Rune platebody (h3)	8
+23218	Rune platebody (h4)	8
+23221	Rune platebody (h5)	8
+2623	Rune platebody (t)	8
+1079	Rune platelegs	70
+2617	Rune platelegs (g)	8
+2625	Rune platelegs (t)	8
+1093	Rune plateskirt	70
+3476	Rune plateskirt (g)	8
+3477	Rune plateskirt (t)	8
+24587	Rune pouch note	40
+1333	Rune scimitar	70
+23321	Rune scimitar ornament kit (Guthix)	4
+23324	Rune scimitar ornament kit (Saradomin)	4
+23327	Rune scimitar ornament kit (Zamorak)	4
+7336	Rune shield (h1)	70
+7342	Rune shield (h2)	70
+7348	Rune shield (h3)	70
+7354	Rune shield (h4)	70
+7360	Rune shield (h5)	70
+1289	Rune shortsword	70
+1247	Rune spear	70
+1261	Rune spear(p)	70
+5714	Rune spear(p+)	70
+5728	Rune spear(p++)	70
+1185	Rune sq shield	70
+805	Rune thrownaxe	11000
+13028	Rune trimmed set (lg)	8
+13030	Rune trimmed set (sk)	8
+1347	Rune warhammer	70
+25481	Runescroll of bloodbark	50
+25478	Runescroll of swampbark	50
+2363	Runite bar	10000
+9144	Runite bolts	11000
+9291	Runite bolts (p)	11000
+9298	Runite bolts (p+)	11000
+9305	Runite bolts (p++)	11000
+9381	Runite bolts (unf)	13000
+9465	Runite crossbow (u)	10000
+9431	Runite limbs	10000
+451	Runite ore	4500
+3436	Sacred oil(1)	2000
+3434	Sacred oil(2)	2000
+3432	Sacred oil(3)	2000
+3430	Sacred oil(4)	2000
+12337	Sagacious spectacles	4
+31261	Sailor's mirage	
+329	Salmon	6000
+13421	Saltpetre	13000
+19619	Salve graveyard teleport	10000
+32099	Salvor's paint	
+20047	Samurai boots	70
+20041	Samurai gloves	70
+20044	Samurai greaves	70
+20035	Samurai kasa	70
+20038	Samurai shirt	70
+6977	Sandstone (10kg)	100
+6971	Sandstone (1kg)	100
+6973	Sandstone (2kg)	100
+6975	Sandstone (5kg)	100
+23318	Sandwich lady bottom	4
+23312	Sandwich lady hat	4
+23315	Sandwich lady top	4
+13431	Sandworms	8000
+10931	Sanfew serum(1)	2000
+10929	Sanfew serum(2)	2000
+10927	Sanfew serum(3)	2000
+10925	Sanfew serum(4)	2000
+22481	Sanguinesti staff (uncharged)	8
+1050	Santa hat	5
+1607	Sapphire	13000
+1694	Sapphire amulet	10000
+1675	Sapphire amulet (u)	10000
+9189	Sapphire bolt tips	11000
+9337	Sapphire bolts	11000
+9240	Sapphire bolts (e)	11000
+11072	Sapphire bracelet	10000
+21963	Sapphire dragon bolts	11000
+21940	Sapphire dragon bolts (e)	11000
+10018	Sapphire glacialis	125
+29198	Sapphire glacialis mix (1)	
+29180	Sapphire glacialis mix (2)	
+1656	Sapphire necklace	18000
+1637	Sapphire ring	10000
+23528	Sarachnis cudgel	70
+13040	Saradomin armour set (lg)	8
+13042	Saradomin armour set (sk)	8
+10384	Saradomin bracers	8
+6691	Saradomin brew(1)	2000
+6689	Saradomin brew(2)	2000
+6687	Saradomin brew(3)	2000
+6685	Saradomin brew(4)	2000
+10388	Saradomin chaps	8
+10446	Saradomin cloak	8
+10390	Saradomin coif	8
+10440	Saradomin crozier	8
+10386	Saradomin d'hide body	8
+19933	Saradomin d'hide boots	8
+23191	Saradomin d'hide shield	8
+13163	Saradomin dragonhide set	8
+2665	Saradomin full helm	8
+11806	Saradomin godsword	8
+20074	Saradomin godsword ornament kit	4
+11814	Saradomin hilt	10000
+2667	Saradomin kiteshield	8
+10452	Saradomin mitre	8
+6762	Saradomin mjolnir	8
+3827	Saradomin page 1	5
+3828	Saradomin page 2	5
+3829	Saradomin page 3	5
+3830	Saradomin page 4	5
+2661	Saradomin platebody	8
+2663	Saradomin platelegs	8
+3479	Saradomin plateskirt	8
+10464	Saradomin robe legs	8
+10458	Saradomin robe top	8
+10470	Saradomin stole	8
+11838	Saradomin sword	8
+13256	Saradomin's light	5
+12804	Saradomin's tear	50
+325	Sardine	6000
+27641	Saturated heart	8
+8794	Saw	40
+28628	Sawmill voucher	10000
+27897	Scaly blue dragonhide	
+7078	Scrambled egg	13000
+22486	Scythe of Vitur (uncharged)	8
+397	Sea turtle	10000
+28931	Searing page	11000
+1552	Seasoned sardine	15
+401	Seaweed	13000
+21490	Seaweed spore	600
+5329	Secateurs	40
+28161	Secateurs attachment	10000
+28159	Secateurs blade	
+9003	Security book	15
+5343	Seed dibber	40
+34813	Seed of growth	
+33577	Seeking adamant arrow	
+33589	Seeking amethyst arrow	
+33553	Seeking bronze arrow	
+33595	Seeking dragon arrow	11000
+33559	Seeking iron arrow	
+33571	Seeking mithril arrow	
+33583	Seeking rune arrow	
+33565	Seeking steel arrow	
+6724	Seercull	8
+28304	Seers icon	
+6731	Seers ring	8
+12782	Senntisten teleport	10000
+12929	Serpentine helm (uncharged)	8
+12927	Serpentine visage	5
+3414	Serum 207 (1)	2000
+3412	Serum 207 (2)	2000
+3410	Serum 207 (3)	2000
+3408	Serum 207 (4)	2000
+548	Shade robe	125
+546	Shade robe top	125
+3123	Shaikahan bones	7500
+21838	Shaman mask	125
+1854	Shantay pass	18000
+385	Shark	10000
+30900	Shark lure	10000
+32090	Shark paint	5
+26424	Shattered banner	
+26436	Shattered boots (t1)	
+26448	Shattered boots (t2)	
+26460	Shattered boots (t3)	
+26517	Shattered cane	
+26528	Shattered cannon ornament kit	5
+26427	Shattered hood (t1)	
+26439	Shattered hood (t2)	
+26451	Shattered hood (t3)	
+26554	Shattered relic hunter (t1) armour set	
+26557	Shattered relic hunter (t2) armour set	
+26560	Shattered relic hunter (t3) armour set	
+26541	Shattered relics mystic ornament kit	5
+26421	Shattered relics variety ornament kit	5
+26479	Shattered relics void ornament kit	5
+26500	Shattered teleport scroll	
+26430	Shattered top (t1)	
+26442	Shattered top (t2)	
+26454	Shattered top (t3)	
+26433	Shattered trousers (t1)	
+26445	Shattered trousers (t2)	
+26457	Shattered trousers (t3)	
+8596	Shaving stand	500
+20263	Shayzien banner	4
+20125	Shayzien hood	4
+19955	Shayzien scarf	4
+1735	Shears	40
+2366	Shield left half	50
+2368	Shield right half	50
+621	Ship ticket	18000
+5030	Shirt	150
+5032	Shirt	150
+5034	Shirt	150
+8610	Shoe box	500
+2080	Short green guy	2000
+841	Shortbow	18000
+50	Shortbow (u)	10000
+5042	Shorts	150
+5044	Shorts	150
+5046	Shorts	150
+23300	Shoulder parrot	4
+315	Shrimps	6000
+11205	Shrunk ogleroot	15
+2976	Sickle mould	40
+26132	Sigil of Aggression	4
+28493	Sigil of Agile Fortune	
+29679	Sigil of Arcane Swiftness	
+26009	Sigil of Barrows	10
+26066	Sigil of Binding	8
+25994	Sigil of Consistency	10
+29658	Sigil of Deception	
+26012	Sigil of Deft Strikes	10
+26099	Sigil of Devotion	8
+26018	Sigil of Enhanced Harvest	10
+26069	Sigil of Escaping	8
+26057	Sigil of Exaggeration	10
+28520	Sigil of Faith	
+26126	Sigil of Finality	4
+26006	Sigil of Fortification	10
+26015	Sigil of Freedom	10
+26105	Sigil of Garments	8
+28481	Sigil of Hoarding	
+26144	Sigil of Last Recall	4
+29661	Sigil of Litheness	
+29649	Sigil of Meticulousness	
+26054	Sigil of Mobility	10
+26096	Sigil of Nature	8
+29667	Sigil of Onslaught	
+26129	Sigil of Pious Protection	4
+28514	Sigil of Precision	
+26123	Sigil of Preservation	8
+26081	Sigil of Prosperity	8
+26135	Sigil of Rampage	4
+26141	Sigil of Remote Storage	4
+25991	Sigil of Resilience	10
+28490	Sigil of Resistance	
+29670	Sigil of Restoration	
+29652	Sigil of Revoked Limitation	
+26108	Sigil of Slaughter	8
+26060	Sigil of Specialised Strikes	8
+26042	Sigil of Stamina	10
+26021	Sigil of Storage	10
+26120	Sigil of Supreme Stamina	8
+28478	Sigil of Sustenance	
+26039	Sigil of the Abyss	10
+29664	Sigil of the Adroit	
+28484	Sigil of the Alchemaniac	
+26027	Sigil of the Alchemist	10
+28517	Sigil of the Augmented Thrall	
+26090	Sigil of the Barbarians	8
+28511	Sigil of the Bloodhound	
+26033	Sigil of the Chef	10
+26036	Sigil of the Craftsman	10
+26084	Sigil of the Dwarves	8
+26087	Sigil of the Elves	8
+26048	Sigil of the Eternal Jeweller	10
+26075	Sigil of the Feral Fighter	8
+26030	Sigil of the Fletcher	10
+28496	Sigil of the Food Master	
+26102	Sigil of the Forager	8
+25997	Sigil of the Formidable Fighter	10
+26111	Sigil of the Fortune Farmer	8
+26093	Sigil of the Gnomes	8
+26147	Sigil of the Guardian Angel	4
+29676	Sigil of the Gunslinger	
+28487	Sigil of the Hunter	
+28502	Sigil of the Infernal Chef	
+28505	Sigil of the Infernal Smith	
+28508	Sigil of the Lightbearer	
+26078	Sigil of the Menacing Mage	8
+26003	Sigil of the Meticulous Mage	10
+28526	Sigil of the Ninja	
+26063	Sigil of the Porcupine	8
+26045	Sigil of the Potion Master	10
+29655	Sigil of the Rampart	
+26000	Sigil of the Rigorous Ranger	10
+26072	Sigil of the Ruthless Ranger	8
+26117	Sigil of the Serpent	8
+26138	Sigil of the Skiller	4
+26024	Sigil of the Smith	10
+29673	Sigil of the Swashbuckler	
+26051	Sigil of the Treasure Hunter	10
+28499	Sigil of The Well Fed	
+28523	Sigil of Titanium	
+26114	Sigil of Versatility	8
+28529	Sigil of Woodcraft	
+950	Silk	18000
+2355	Silver bar	10000
+9145	Silver bolts	11000
+9292	Silver bolts (p)	11000
+9299	Silver bolts (p+)	11000
+9306	Silver bolts (p++)	11000
+9382	Silver bolts (unf)	13000
+7650	Silver dust	13000
+25451	Silver locks	8
+442	Silver ore	13000
+2961	Silver sickle	15
+9436	Sinew	13000
+993	Sinister key	11000
+31154	Skeletal armour set	2
+6147	Skeletal boots	125
+6141	Skeletal bottoms	70
+6153	Skeletal gloves	125
+6137	Skeletal helm	70
+6139	Skeletal top	70
+22006	Skeletal visage	5
+7443	Skewer	50
+6305	Skewer stick	13000
+11113	Skills necklace	10000
+11105	Skills necklace(4)	10000
+11968	Skills necklace(6)	10000
+5048	Skirt	150
+5050	Skirt	150
+5052	Skirt	150
+27673	Skull of Vet'ion	8
+6163	Skull piece	11000
+10952	Slayer bell	40
+21257	Slayer's enchantment	500
+5759	Slayer's respite	2000
+5841	Slayer's respite(4)	2000
+5761	Slayer's respite(m)	2000
+5921	Slayer's respite(m4)	2000
+4170	Slayer's staff	70
+10398	Sleeping cap	4
+3162	Sliced banana	15
+7080	Sliced mushrooms	13000
+8441	Small box hedge	10000
+303	Small fishing net	40
+11998	Smoke battlestaff	8
+4697	Smoke rune	18000
+13233	Smouldering stone	5
+6287	Snake hide	13000
+7801	Snake hide	11000
+6289	Snakeskin	13000
+6326	Snakeskin bandana	125
+6322	Snakeskin body	125
+6328	Snakeskin boots	125
+6324	Snakeskin chaps	125
+22272	Snakeskin shield	125
+6330	Snakeskin vambraces	125
+3000	Snapdragon	11000
+3004	Snapdragon potion (unf)	10000
+5300	Snapdragon seed	200
+231	Snape grass	13000
+22879	Snape grass seed	200
+10016	Snowy knight	125
+29201	Snowy knight mix (1)	
+29183	Snowy knight mix (2)	
+25578	Soaked page	11000
+1781	Soda ash	13000
+1761	Soft clay	13000
+30068	Soiled page	11000
+566	Soul rune	25000
+30759	Soulflame horn	5
+28338	Soulreaper axe	5
+952	Spade	40
+7439	Spatula	50
+12823	Spectral sigil	5
+12821	Spectral spirit shield	8
+2007	Spice	11000
+2213	Spicy crunchies	6000
+9996	Spicy minced meat	8000
+7072	Spicy sauce	13000
+9994	Spicy tomato	8000
+6291	Spider carcass	13000
+29782	Spider cave teleport	
+6299	Spider on shaft	6000
+6297	Spider on stick	6000
+3107	Spiked boots	15
+23389	Spiked manacles	8
+10077	Spiky vambraces	125
+1969	Spinach roll	50
+31157	Spined armour set	
+6133	Spined body	70
+6143	Spined boots	125
+6135	Spined chaps	70
+6149	Spined gloves	125
+6131	Spined helm	70
+4551	Spiny helmet	125
+12829	Spirit shield	8
+10812	Split log	11000
+3387	Splitbark body	70
+3393	Splitbark boots	70
+3391	Splitbark gauntlets	70
+3385	Splitbark helm	70
+3389	Splitbark legs	70
+7437	Spork	50
+10069	Spotted cape	125
+10125	Spotted kebbit fur	10000
+10071	Spottier cape	125
+31572	Squid beak	
+31569	Squid paste	13000
+1379	Staff	125
+1381	Staff of air	125
+24144	Staff of Balance	
+23363	Staff of Bob the Cat	8
+1385	Staff of earth	125
+1387	Staff of fire	125
+22296	Staff of Light	8
+11791	Staff of the Dead	8
+1383	Staff of water	125
+20590	Stale baguette	5
+12635	Stamina mix(1)	2000
+12633	Stamina mix(2)	2000
+12631	Stamina potion(1)	2000
+12629	Stamina potion(2)	2000
+12627	Stamina potion(3)	2000
+12625	Stamina potion(4)	2000
+22625	Statius's full helm	10
+22628	Statius's platebody	10
+22631	Statius's platelegs	10
+22622	Statius's warhammer	10
+11787	Steam battlestaff	8
+4694	Steam rune	18000
+12798	Steam staff upgrade kit	50
+29412	Steamforge brew	
+1311	Steel 2h sword	125
+886	Steel arrow	7000
+887	Steel arrow(p)	7000
+5618	Steel arrow(p+)	7000
+5624	Steel arrow(p++)	7000
+41	Steel arrowtips	10000
+1353	Steel axe	40
+2353	Steel bar	10000
+1365	Steel battleaxe	125
+9141	Steel bolts	7000
+9288	Steel bolts (p)	11000
+9295	Steel bolts (p+)	11000
+9302	Steel bolts (p++)	11000
+9378	Steel bolts (unf)	13000
+4123	Steel boots	125
+4783	Steel brutal	11000
+2	Steel cannonball	11000
+1105	Steel chainbody	125
+31922	Steel chainshot cannonball	
+3097	Steel claws	125
+9179	Steel crossbow	125
+9459	Steel crossbow (u)	10000
+1207	Steel dagger	125
+1223	Steel dagger(p)	125
+5672	Steel dagger(p+)	125
+5690	Steel dagger(p++)	125
+808	Steel dart	7000
+821	Steel dart tip	13000
+814	Steel dart(p)	7000
+5630	Steel dart(p+)	7000
+5637	Steel dart(p++)	7000
+12367	Steel dragon mask	4
+28202	Steel felling axe	
+1157	Steel full helm	125
+20178	Steel full helm (g)	125
+20193	Steel full helm (t)	125
+20382	Steel gold-trimmed set (lg)	8
+20385	Steel gold-trimmed set (sk)	8
+3194	Steel halberd	125
+11371	Steel hasta	125
+11393	Steel hasta(p)	125
+11396	Steel hasta(p+)	125
+11398	Steel hasta(p++)	125
+31936	Steel incendiary cannonball	
+827	Steel javelin	7000
+19574	Steel javelin tips	10000
+833	Steel javelin(p)	7000
+5644	Steel javelin(p+)	7000
+5650	Steel javelin(p++)	7000
+32005	Steel keel parts	100
+1193	Steel kiteshield	125
+20181	Steel kiteshield (g)	125
+20196	Steel kiteshield (t)	125
+865	Steel knife	7000
+872	Steel knife(p)	7000
+5656	Steel knife(p+)	7000
+5663	Steel knife(p++)	7000
+9425	Steel limbs	10000
+25445	Steel locks	8
+1295	Steel longsword	125
+1424	Steel mace	125
+1141	Steel med helm	125
+1539	Steel nails	13000
+1269	Steel pickaxe	40
+1119	Steel platebody	125
+20169	Steel platebody (g)	125
+20184	Steel platebody (t)	125
+1069	Steel platelegs	125
+20172	Steel platelegs (g)	125
+20187	Steel platelegs (t)	125
+1083	Steel plateskirt	125
+20175	Steel plateskirt (g)	125
+20190	Steel plateskirt (t)	125
+30895	Steel ring	
+1325	Steel scimitar	125
+12984	Steel set (lg)	8
+12986	Steel set (sk)	8
+1281	Steel shortsword	125
+1241	Steel spear	125
+1255	Steel spear(p)	125
+5708	Steel spear(p+)	125
+5722	Steel spear(p++)	125
+1177	Steel sq shield	125
+2370	Steel studs	13000
+802	Steel thrownaxe	7000
+20376	Steel trimmed set (lg)	8
+20379	Steel trimmed set (sk)	8
+1339	Steel warhammer	125
+2003	Stew	10000
+30679	Stockpiling charm	
+9030	Stone scarab	13000
+9042	Stone seal	13000
+9038	Stone statuette	13000
+22601	Stony basalt	10000
+464	Strange fruit	2000
+24740	Strange old lockpick (full)	50
+5406	Strawberries(5)	200
+5504	Strawberry	11000
+5323	Strawberry seed	600
+10364	Strength amulet (t)	5
+11441	Strength mix(1)	2000
+11443	Strength mix(2)	2000
+119	Strength potion(1)	2000
+117	Strength potion(2)	2000
+115	Strength potion(3)	2000
+113	Strength potion(4)	2000
+6173	Stretched hide	11000
+10087	Stripy feather	8000
+7110	Stripy pirate shirt	150
+7122	Stripy pirate shirt	150
+7128	Stripy pirate shirt	150
+7134	Stripy pirate shirt	150
+9004	Stronghold notes	15
+10132	Strung rabbit foot	150
+31726	Strykewyrm bones	
+1133	Studded body	125
+7362	Studded body (g)	8
+7364	Studded body (t)	8
+1097	Studded chaps	125
+7366	Studded chaps (g)	8
+7368	Studded chaps (t)	8
+28149	Sturdy harness	
+33651	Stymphike feather	
+21626	Sulliuscep cap	100
+29084	Sulphur blades	15
+7218	Summer pie	10000
+31441	Summon boat	
+29421	Sun-shine	
+29409	Sunbeam ale	
+29424	Sunfire fanatic armour set	
+28939	Sunfire fanatic chausses	
+28936	Sunfire fanatic cuirass	
+28933	Sunfire fanatic helm	
+28929	Sunfire rune	18000
+28924	Sunfire splinters	30000
+29168	Sunlight antelope antler	
+29177	Sunlight antelope fur	
+28872	Sunlight antler bolts	11000
+28890	Sunlight moth	
+29210	Sunlight moth mix (1)	
+29192	Sunlight moth mix (2)	125
+21997	Super antifire mix(1)	2000
+21994	Super antifire mix(2)	2000
+21987	Super antifire potion(1)	2000
+21984	Super antifire potion(2)	2000
+21981	Super antifire potion(3)	2000
+21978	Super antifire potion(4)	2000
+149	Super attack(1)	2000
+147	Super attack(2)	2000
+145	Super attack(3)	2000
+2436	Super attack(4)	2000
+12701	Super combat potion(1)	2000
+12699	Super combat potion(2)	2000
+12697	Super combat potion(3)	2000
+12695	Super combat potion(4)	2000
+11499	Super def. mix(1)	2000
+11497	Super def. mix(2)	2000
+167	Super defence(1)	2000
+165	Super defence(2)	2000
+163	Super defence(3)	2000
+2442	Super defence(4)	2000
+11483	Super energy mix(1)	2000
+11481	Super energy mix(2)	2000
+3022	Super energy(1)	2000
+3020	Super energy(2)	2000
+3018	Super energy(3)	2000
+3016	Super energy(4)	2000
+31611	Super fishing potion(1)	
+31608	Super fishing potion(2)	
+31605	Super fishing potion(3)	
+31602	Super fishing potion(4)	
+31635	Super hunter potion(1)	
+31632	Super hunter potion(2)	
+31629	Super hunter potion(3)	
+31626	Super hunter potion(4)	
+4608	Super kebab	15
+13066	Super potion set	2000
+11495	Super restore mix(1)	2000
+11493	Super restore mix(2)	2000
+3030	Super restore(1)	2000
+3028	Super restore(2)	2000
+3026	Super restore(3)	2000
+3024	Super restore(4)	2000
+11487	Super str. mix(1)	2000
+11485	Super str. mix(2)	2000
+161	Super strength(1)	2000
+159	Super strength(2)	2000
+157	Super strength(3)	2000
+2440	Super strength(4)	2000
+185	Superantipoison(1)	2000
+183	Superantipoison(2)	2000
+181	Superantipoison(3)	2000
+2448	Superantipoison(4)	2000
+11471	Superattack mix(1)	2000
+11469	Superattack mix(2)	2000
+6034	Supercompost	2000
+22124	Superior dragon bones	7500
+10149	Swamp lizard	125
+1941	Swamp paste	13000
+1939	Swamp tar	13000
+2150	Swamp toad	13000
+10978	Swamp weed	13000
+31160	Swampbark armour set	2
+25389	Swampbark body	
+25395	Swampbark boots	
+25392	Swampbark gauntlets	
+25398	Swampbark helm	
+25401	Swampbark legs	
+5986	Sweetcorn	11000
+7088	Sweetcorn	13000
+5320	Sweetcorn seed	600
+31952	Swift albatross feather	5
+24219	Swift blade	
+373	Swordfish	6000
+31193	Swords and emblem	
+31196	Swords and emblem (b)	
+31202	Swords and emblem (g)	
+31199	Swords and emblem (p)	
+31556	Swordtip squid	
+12409	Tai bwo wannai teleport	10000
+8449	Tall box hedge	10000
+8447	Tall fancy hedge	10000
+2639	Tan cavalier	4
+2187	Tangled toad's legs	6000
+12922	Tanzanite fang	5
+24336	Target teleport	
+12846	Target teleport scroll	5
+253	Tarromin	13000
+95	Tarromin potion (unf)	10000
+5293	Tarromin seed	600
+10144	Tarromin tar	7000
+10097	Tatty graahk fur	10000
+10101	Tatty kyatt fur	10000
+10093	Tatty larupia fur	10000
+22593	Te salt	10000
+6912	Teacher wand	70
+8506	Teak armchair	500
+9860	Teak armour case	500
+8582	Teak bed	500
+21521	Teak bird house	250
+9844	Teak cape rack	500
+8592	Teak clock	500
+8568	Teak dining bench	500
+8616	Teak drawers	500
+8602	Teak dresser	500
+9866	Teak fancy dress box	500
+32047	Teak hull parts	100
+8532	Teak kitchen table	500
+6333	Teak logs	13000
+9854	Teak magic wardrobe	500
+8780	Teak plank	13000
+6211	Teak pyre logs	11000
+31970	Teak repair kit	13000
+21477	Teak sapling	200
+21486	Teak seed	200
+9446	Teak stock	10000
+8554	Teak table	500
+9850	Teak toy box	500
+9863	Teak treasure chest	500
+8618	Teak wardrobe	500
+2924	Teal boots	150
+2932	Teal gloves	150
+2930	Teal hat	150
+2928	Teal robe bottoms	150
+2926	Teal robe top	150
+20217	Team cape i	4
+20214	Team cape x	4
+20211	Team cape zero	4
+4315	Team-1 cape	150
+4333	Team-10 cape	150
+4335	Team-11 cape	150
+4337	Team-12 cape	150
+4339	Team-13 cape	150
+4341	Team-14 cape	150
+4343	Team-15 cape	150
+4345	Team-16 cape	150
+4347	Team-17 cape	150
+4349	Team-18 cape	150
+4351	Team-19 cape	150
+4317	Team-2 cape	150
+4353	Team-20 cape	150
+4355	Team-21 cape	150
+4357	Team-22 cape	150
+4359	Team-23 cape	150
+4361	Team-24 cape	150
+4363	Team-25 cape	150
+4365	Team-26 cape	150
+4367	Team-27 cape	150
+4369	Team-28 cape	150
+4371	Team-29 cape	150
+4319	Team-3 cape	150
+4373	Team-30 cape	150
+4375	Team-31 cape	150
+4377	Team-32 cape	150
+4379	Team-33 cape	150
+4381	Team-34 cape	150
+4383	Team-35 cape	150
+4385	Team-36 cape	150
+4387	Team-37 cape	150
+4389	Team-38 cape	150
+4391	Team-39 cape	150
+4321	Team-4 cape	150
+4393	Team-40 cape	150
+4395	Team-41 cape	150
+4397	Team-42 cape	150
+4399	Team-43 cape	150
+4401	Team-44 cape	150
+4403	Team-45 cape	150
+4405	Team-46 cape	150
+4407	Team-47 cape	150
+4409	Team-48 cape	150
+4411	Team-49 cape	150
+4323	Team-5 cape	150
+4413	Team-50 cape	150
+4325	Team-6 cape	150
+4327	Team-7 cape	150
+4329	Team-8 cape	150
+4331	Team-9 cape	150
+10029	Teasing stick	40
+28834	Tecu salamander	125
+29455	Teleport anchoring scroll	5
+13658	Teleport card	500
+31443	Teleport to boat	
+8013	Teleport to house	15000
+27785	Thammaron's sceptre (au)	8
+22552	Thammaron's sceptre (u)	8
+6285	Thatch spar dense	100
+6281	Thatch spar light	100
+6283	Thatch spar med	100
+33038	The dogsword	
+23224	Thieving bag	8
+3363	Thin snail	13000
+3369	Thin snail meat	6000
+8437	Thorny hedge	10000
+1734	Thread	18000
+33041	Thunder khopesh	
+5525	Tiara	10000
+5523	Tiara mould	40
+8837	Timber beam	13000
+438	Tin ore	13000
+590	Tinderbox	40
+2255	Toad batta	6000
+2217	Toad crunchies	6000
+2152	Toad's legs	13000
+2998	Toadflax	13000
+3002	Toadflax potion (unf)	10000
+5296	Toadflax seed	600
+6524	Toktz-ket-xil	70
+6526	Toktz-mej-tal	70
+6523	Toktz-xil-ak	70
+6525	Toktz-xil-ek	70
+6522	Toktz-xil-ul	11000
+1982	Tomato	13000
+5322	Tomato seed	600
+5968	Tomatoes(5)	600
+30066	Tome of Earth (empty)	15
+20716	Tome of Fire (empty)	15
+25576	Tome of Water (empty)	15
+28919	Tonalztics of Ralos (uncharged)	
+29958	Tonameyo white	
+985	Tooth half of key	11000
+12432	Top hat	4
+12434	Top hat & monocle	4
+21114	Topaz amulet	10000
+21105	Topaz amulet (u)	10000
+9188	Topaz bolt tips	11000
+9336	Topaz bolts	11000
+9239	Topaz bolts (e)	11000
+21123	Topaz bracelet	10000
+21961	Topaz dragon bolts	11000
+21938	Topaz dragon bolts (e)	11000
+21096	Topaz necklace	10000
+21087	Topaz ring	10000
+8443	Topiary hedge	10000
+12879	Torag's armour set	8
+4747	Torag's hammers	15
+4962	Torag's hammers 0	15
+4745	Torag's helm	15
+4956	Torag's helm 0	15
+4749	Torag's platebody	15
+4968	Torag's platebody 0	15
+4751	Torag's platelegs	15
+4974	Torag's platelegs 0	15
+19544	Tormented bracelet	8
+23348	Tormented ornament kit	4
+29580	Tormented synapse	5
+21047	Torn prayer scroll	5
+269	Torstol	11000
+111	Torstol potion (unf)	10000
+5304	Torstol seed	200
+7939	Tortoise shell	7500
+20062	Torture ornament kit	4
+31145	Torva armour set	2
+26382	Torva full helm	8
+26376	Torva full helm (damaged)	8
+26384	Torva platebody	8
+26378	Torva platebody (damaged)	8
+26386	Torva platelegs	8
+26380	Torva platelegs (damaged)	8
+12924	Toxic blowpipe (empty)	8
+12902	Toxic staff (uncharged)	8
+7771	Toy cat	150
+7763	Toy doll	150
+7765	Toy doll (wound)	150
+7767	Toy mouse	150
+7769	Toy mouse (wound)	150
+7759	Toy soldier	150
+7761	Toy soldier (wound)	150
+6306	Trading sticks	18000
+25056	Trailblazer banner	5
+25037	Trailblazer boots (t1)	5
+25025	Trailblazer boots (t2)	5
+25010	Trailblazer boots (t3)	5
+25013	Trailblazer cane	5
+25093	Trailblazer globe	5
+25099	Trailblazer graceful ornament kit	6
+25028	Trailblazer hood (t1)	5
+25016	Trailblazer hood (t2)	5
+25001	Trailblazer hood (t3)	5
+25380	Trailblazer relic hunter (t1) armour set	
+25383	Trailblazer relic hunter (t2) armour set	
+25386	Trailblazer relic hunter (t3) armour set	
+28693	Trailblazer reloaded alchemy scroll	
+28702	Trailblazer reloaded banner	
+28690	Trailblazer reloaded blowpipe ornament kit	
+28721	Trailblazer reloaded boots (t1)	
+28733	Trailblazer reloaded boots (t2)	
+28745	Trailblazer reloaded boots (t3)	
+28684	Trailblazer reloaded bulwark ornament kit	4
+28699	Trailblazer reloaded death scroll	5
+28712	Trailblazer reloaded headband (t1)	
+28724	Trailblazer reloaded headband (t2)	
+28736	Trailblazer reloaded headband (t3)	
+28705	Trailblazer reloaded home teleport scroll	5
+28708	Trailblazer reloaded rejuvenation pool scroll	
+28777	Trailblazer reloaded relic hunter (t1) armour set	
+28780	Trailblazer reloaded relic hunter (t2) armour set	
+28783	Trailblazer reloaded relic hunter (t3) armour set	
+28715	Trailblazer reloaded top (t1)	
+28727	Trailblazer reloaded top (t2)	
+28739	Trailblazer reloaded top (t3)	
+28748	Trailblazer reloaded torch	
+28718	Trailblazer reloaded trousers (t1)	
+28730	Trailblazer reloaded trousers (t2)	
+28742	Trailblazer reloaded trousers (t3)	
+28696	Trailblazer reloaded vengeance scroll	
+25096	Trailblazer rug	5
+25087	Trailblazer teleport scroll	5
+25090	Trailblazer tool ornament kit	5
+25031	Trailblazer top (t1)	5
+25019	Trailblazer top (t2)	5
+25004	Trailblazer top (t3)	5
+25034	Trailblazer trousers (t1)	5
+25022	Trailblazer trousers (t2)	5
+25007	Trailblazer trousers (t3)	5
+29277	Trapper's tipple	
+12605	Treasonous ring	8
+6962	Triangle sandwich	6000
+6335	Tribal mask	150
+6337	Tribal mask	150
+6339	Tribal mask	150
+6341	Tribal top	150
+6351	Tribal top	150
+6361	Tribal top	150
+6371	Tribal top	150
+11905	Trident of the Seas (full)	8
+28567	Trinket of advanced weaponry	
+33044	Trinket of avarice	
+28564	Trinket of fairies	
+33050	Trinket of fortuity (active)	
+33047	Trinket of fortuity (inactive)	
+28570	Trinket of undead	
+28561	Trinket of vengeance	
+33431	Trinket of vengeance (1)	
+33428	Trinket of vengeance (2)	
+5036	Trousers	150
+5038	Trousers	150
+5040	Trousers	150
+333	Trout	6000
+24187	Trouver parchment	500
+27277	Tumeken's shadow (uncharged)	8
+361	Tuna	6000
+7068	Tuna and corn	13000
+7060	Tuna potato	13000
+634	Turquoise boots	150
+664	Turquoise hat	150
+654	Turquoise robe bottoms	150
+644	Turquoise robe top	150
+30634	Twinflame staff	8
+24413	Twisted banner	5
+24463	Twisted blueprints	5
+24411	Twisted boots (t1)	5
+24403	Twisted boots (t2)	5
+24393	Twisted boots (t3)	5
+20997	Twisted bow	8
+21000	Twisted buckler	8
+24395	Twisted cane	10
+24407	Twisted coat (t1)	5
+24399	Twisted coat (t2)	5
+24389	Twisted coat (t3)	5
+24405	Twisted hat (t1)	5
+24397	Twisted hat (t2)	5
+24387	Twisted hat (t3)	5
+24466	Twisted horns	5
+24469	Twisted relic hunter (t1) armour set	5
+24472	Twisted relic hunter (t2) armour set	5
+24475	Twisted relic hunter (t3) armour set	5
+24460	Twisted teleport scroll	5
+24409	Twisted trousers (t1)	5
+24401	Twisted trousers (t2)	5
+24391	Twisted trousers (t3)	5
+12603	Tyrannical ring	8
+9629	Tyras helm	150
+6527	Tzhaar-ket-em	70
+6528	Tzhaar-ket-om	70
+23232	Tzhaar-ket-om ornament kit	4
+1877	Ugthanki & onion	11000
+1879	Ugthanki & tomato	11000
+1885	Ugthanki kebab	10000
+1861	Ugthanki meat	11000
+28307	Ultor ring	
+21483	Ultracompost	2000
+31487	Umbral coral	11000
+31515	Umbral frag	200
+31668	Umbral potion (unf)	
+1716	Unblessed symbol	10000
+12900	Uncharged toxic trident	8
+22294	Uncharged toxic trident (e)	8
+11908	Uncharged trident	8
+22290	Uncharged trident (e)	8
+2317	Uncooked apple pie	13000
+2321	Uncooked berry pie	13000
+19656	Uncooked botanical pie	13000
+22789	Uncooked dragonfruit pie	10000
+7076	Uncooked egg	13000
+2319	Uncooked meat pie	13000
+21684	Uncooked mushroom pie	13000
+1617	Uncut diamond	10000
+1631	Uncut dragonstone	10000
+1621	Uncut emerald	10000
+1627	Uncut jade	10000
+6571	Uncut onyx	11000
+1625	Uncut opal	10000
+1629	Uncut red topaz	10000
+1619	Uncut ruby	10000
+1623	Uncut sapphire	10000
+19496	Uncut zenyte	10000
+11876	Unfinished broad bolts	7000
+3406	Unfinished potion	10000
+1791	Unfired bowl	10000
+28193	Unfired cup	
+1789	Unfired pie dish	10000
+5352	Unfired plant pot	10000
+1787	Unfired pot	10000
+4438	Unfired pot lid	100
+20223	Unholy blessing	5
+13151	Unholy book page set	5
+1724	Unholy symbol	125
+237	Unicorn horn	13000
+235	Unicorn horn dust	13000
+7051	Unlit bug lantern	40
+596	Unlit torch	40
+567	Unpowered orb	10000
+1722	Unpowered symbol	10000
+4825	Unstrung comp bow	10000
+1720	Unstrung emblem	10000
+19607	Unstrung heavy ballista	8
+19604	Unstrung light ballista	8
+1714	Unstrung symbol	10000
+23255	Uri's hat	4
+25419	Urium remains	7500
+27657	Ursine chainmace (u)	8
+22597	Urt salt	10000
+3325	Vampyre dust	11000
+29900	Varlamorian kebab	
+8007	Varrock teleport	15000
+2195	Veg ball	6000
+2281	Vegetable batta	6000
+27612	Venator bow (uncharged)	8
+33661	Venator fang	10000
+28310	Venator ring	
+27614	Venator shard	8
+33663	Venator tooth	10000
+12875	Verac's armour set	8
+4757	Verac's brassard	15
+4992	Verac's brassard 0	15
+4755	Verac's flail	15
+4986	Verac's flail 0	15
+4753	Verac's helm	15
+4980	Verac's helm 0	15
+4759	Verac's plateskirt	15
+4998	Verac's plateskirt 0	15
+22616	Vesta's chainbody	10
+22613	Vesta's longsword	10
+22619	Vesta's plateskirt	10
+22610	Vesta's spear	10
+229	Vial	13000
+22446	Vial of blood	13000
+227	Vial of water	13000
+22542	Viggora's chainmace (u)	8
+25769	Vile ashes	3000
+6347	Villager armband	150
+6359	Villager armband	150
+6369	Villager armband	150
+6379	Villager armband	150
+6345	Villager hat	150
+6355	Villager hat	150
+6365	Villager hat	150
+6375	Villager hat	150
+6343	Villager robe	150
+6353	Villager robe	150
+6363	Villager robe	150
+6373	Villager robe	150
+6349	Villager sandals	150
+6357	Villager sandals	150
+6367	Villager sandals	150
+6377	Villager sandals	150
+31148	Virtus armour set	2
+26241	Virtus mask	8
+26245	Virtus robe bottom	8
+26243	Virtus robe top	8
+2015	Vodka	13000
+27690	Voidwaker	70
+27684	Voidwaker blade	8
+27687	Voidwaker gem	8
+27681	Voidwaker hilt	8
+24514	Volatile orb	8
+21622	Volcanic ash	13000
+12771	Volcanic whip mix	4
+30685	Vulnerability charm	
+9636	Vyrewatch legs	150
+9638	Vyrewatch shoes	150
+9634	Vyrewatch top	150
+20232	War blessing	5
+12802	Ward upgrade kit	50
+28583	Warped sceptre (uncharged)	
+3753	Warrior helm	70
+28301	Warrior icon	
+6735	Warrior ring	8
+8012	Watchtower teleport	10000
+1395	Water battlestaff	18000
+571	Water orb	11000
+555	Water rune	50000
+34410	Water sapphire	
+1444	Water talisman	11000
+5531	Water tiara	40
+24953	Waterbirth teleport	10000
+5331	Watering can	40
+5982	Watermelon	11000
+5321	Watermelon seed	200
+5984	Watermelon slice	11000
+1831	Waterskin(0)	10000
+1823	Waterskin(4)	2000
+23387	Watson teleport	10000
+187	Weapon poison	2000
+5937	Weapon poison(+)	2000
+5940	Weapon poison(++)	2000
+27652	Webweaver bow (u)	
+6055	Weeds	600
+19623	West ardougne teleport	10000
+2017	Whisky	13000
+6609	White 2h sword	125
+1005	White apron	150
+6589	White battleaxe	125
+1476	White bead	11000
+2637	White beret	4
+239	White berries	13000
+12313	White boater	4
+6619	White boots	125
+12321	White cavalier	4
+6615	White chainbody	125
+6587	White claws	125
+6591	White dagger	125
+6593	White dagger(p)	125
+6595	White dagger(p+)	125
+6597	White dagger(p++)	125
+12763	White dark bow paint	4
+10420	White elegant blouse	4
+10422	White elegant skirt	4
+10327	White firelighter	250
+2474	White flowers	150
+6623	White full helm	125
+6629	White gloves	125
+6599	White halberd	125
+12299	White headband	4
+6633	White kiteshield	125
+22932	White lily	600
+22887	White lily seed	600
+6607	White longsword	125
+6601	White mace	125
+6603	White magic staff	125
+6621	White med helm	125
+1048	White partyhat	5
+6617	White platebody	125
+6625	White platelegs	125
+6627	White plateskirt	125
+6611	White scimitar	125
+6605	White shortsword	125
+6631	White sq shield	125
+2522	White toy horsey	150
+20269	White unicorn mask	4
+6613	White warhammer	125
+5105	Whiteberry seed	200
+7208	Wild pie	10000
+6002	Wildblood hops	11000
+5311	Wildblood seed	2000
+24251	Wilderness crabs teleport	
+21518	Willow bird house	250
+4600	Willow blackjack	125
+6414	Willow blackjack(d)	125
+6412	Willow blackjack(o)	125
+5933	Willow branch	11000
+10280	Willow comp bow	8
+6024	Willow leaves	
+1519	Willow logs	15000
+847	Willow longbow	18000
+58	Willow longbow (u)	10000
+3442	Willow pyre logs	11000
+6045	Willow roots	11000
+5371	Willow sapling	200
+5313	Willow seed	200
+22254	Willow shield	18000
+849	Willow shortbow	18000
+60	Willow shortbow (u)	10000
+9444	Willow stock	10000
+245	Wine of Zamorak	11000
+2054	Wizard blizzard	2000
+2579	Wizard boots	8
+1017	Wizard hat	125
+1907	Wizard's mind bomb	2000
+1793	Woad leaf	11000
+5099	Woad seed	600
+2859	Wolf bones	13000
+23410	Wolf cloak	4
+23407	Wolf mask	4
+2861	Wolfbone arrowtips	7000
+10055	Wood camo legs	
+28842	Wood camo legs	
+10053	Wood camo top	
+28839	Wood camo top	
+8548	Wood dining table	500
+8576	Wooden bed	500
+8562	Wooden bench	500
+10891	Wooden cat	15
+8498	Wooden chair	500
+32041	Wooden hull parts	100
+1171	Wooden shield	125
+20166	Wooden shield (g)	125
+7433	Wooden spoon	50
+9440	Wooden stock	10000
+1737	Wool	13000
+2253	Worm batta	6000
+2205	Worm crunchies	6000
+2191	Worm hole	6000
+5024	Woven top	150
+5026	Woven top	150
+5028	Woven top	150
+2341	Wrapped oomlie	15
+21880	Wrath rune	25000
+22118	Wrath talisman	11000
+22121	Wrath tiara	40
+22780	Wyrm bones	7500
+28899	Wyrmling bones	3000
+33881	Wyrmscraig boots	
+34017	Wyrmscraig goat fur	
+33857	Wyrmscraig noble skirt	
+33860	Wyrmscraig noble skirt	
+33863	Wyrmscraig noble skirt	
+33866	Wyrmscraig noble skirt	
+33869	Wyrmscraig noble skirt	
+33872	Wyrmscraig noble skirt	
+33875	Wyrmscraig noble skirt	
+33878	Wyrmscraig shoes	
+33908	Wyrmscraig villager robe bottom	
+33911	Wyrmscraig villager robe bottom	
+33914	Wyrmscraig villager robe bottom	
+33917	Wyrmscraig villager robe bottom	
+33920	Wyrmscraig villager robe bottom	
+33923	Wyrmscraig villager robe bottom	
+33926	Wyrmscraig villager robe bottom	
+33929	Wyrmscraig villager robe bottom	
+33932	Wyrmscraig villager robe bottom	
+33935	Wyrmscraig villager robe bottom	
+33938	Wyrmscraig villager robe bottom	
+33941	Wyrmscraig villager robe bottom	
+33944	Wyrmscraig villager robe bottom	
+33947	Wyrmscraig villager robe bottom	
+33884	Wyrmscraig villager robe top	
+33887	Wyrmscraig villager robe top	
+33890	Wyrmscraig villager robe top	
+33893	Wyrmscraig villager robe top	
+33896	Wyrmscraig villager robe top	
+33899	Wyrmscraig villager robe top	
+33902	Wyrmscraig villager robe top	
+33905	Wyrmscraig villager robe top	
+33950	Wyrmscraig villager robe top	
+33953	Wyrmscraig villager robe top	
+33956	Wyrmscraig villager robe top	
+33959	Wyrmscraig villager robe top	
+33962	Wyrmscraig villager robe top	
+33965	Wyrmscraig villager robe top	
+33968	Wyrmscraig villager robe top	
+33971	Wyrmscraig villager skirt	
+33974	Wyrmscraig villager skirt	
+33977	Wyrmscraig villager skirt	
+33980	Wyrmscraig villager skirt	
+33983	Wyrmscraig villager skirt	
+33986	Wyrmscraig villager skirt	
+33989	Wyrmscraig villager skirt	
+33992	Wyrmscraig villager work skirt	
+33995	Wyrmscraig villager work skirt	
+33998	Wyrmscraig villager work skirt	
+34001	Wyrmscraig villager work skirt	
+34004	Wyrmscraig villager work skirt	
+34007	Wyrmscraig villager work skirt	
+34010	Wyrmscraig villager work skirt	
+34013	Wyrmscraig villager work skirt	
+6812	Wyvern bones	7500
+21637	Wyvern visage	5
+13383	Xerician fabric	13000
+13385	Xerician hat	125
+13389	Xerician robe	125
+13387	Xerician top	125
+10818	Yak-hide	13000
+10822	Yak-hide armour	70
+10824	Yak-hide armour	70
+5998	Yanillian hops	11000
+5309	Yanillian seed	2000
+1472	Yellow bead	11000
+2914	Yellow boots	150
+1023	Yellow cape	150
+12761	Yellow dark bow paint	4
+1765	Yellow dye	150
+10090	Yellow feather	8000
+32360	Yellow fin	11000
+2466	Yellow flowers	150
+2922	Yellow gloves	150
+2920	Yellow hat	150
+1040	Yellow partyhat	5
+2918	Yellow robe bottoms	150
+2916	Yellow robe top	150
+32328	Yellowfin	
+22198	Yew bird house	250
+10282	Yew comp bow	8
+6026	Yew leaves	7500
+1515	Yew logs	12000
+855	Yew longbow	18000
+66	Yew longbow (u)	10000
+3446	Yew pyre logs	11000
+6049	Yew roots	11000
+5373	Yew sapling	200
+5315	Yew seed	200
+22260	Yew shield	18000
+857	Yew shortbow	18000
+68	Yew shortbow (u)	10000
+9452	Yew stock	10000
+11240	Young impling jar	18000
+23908	Zalcano shard	50
+13044	Zamorak armour set (lg)	8
+13046	Zamorak armour set (sk)	8
+10368	Zamorak bracers	8
+193	Zamorak brew(1)	2000
+191	Zamorak brew(2)	2000
+189	Zamorak brew(3)	2000
+2450	Zamorak brew(4)	2000
+10372	Zamorak chaps	8
+10450	Zamorak cloak	8
+10374	Zamorak coif	8
+10444	Zamorak crozier	8
+10370	Zamorak d'hide body	8
+19936	Zamorak d'hide boots	8
+23194	Zamorak d'hide shield	8
+13161	Zamorak dragonhide set	8
+2657	Zamorak full helm	8
+11808	Zamorak godsword	8
+20077	Zamorak godsword ornament kit	4
+11816	Zamorak hilt	10000
+2659	Zamorak kiteshield	8
+10456	Zamorak mitre	8
+11523	Zamorak mix(1)	2000
+11521	Zamorak mix(2)	2000
+6764	Zamorak mjolnir	8
+1033	Zamorak monk bottom	15
+1035	Zamorak monk top	15
+3831	Zamorak page 1	5
+3832	Zamorak page 2	5
+3833	Zamorak page 3	5
+3834	Zamorak page 4	5
+2653	Zamorak platebody	8
+2655	Zamorak platelegs	8
+3478	Zamorak plateskirt	8
+10468	Zamorak robe legs	8
+10460	Zamorak robe top	8
+10474	Zamorak stole	8
+20749	Zamorak's grapes	11000
+11889	Zamorakian hasta	8
+11824	Zamorakian spear	8
+26374	Zaryte crossbow	8
+26235	Zaryte vambraces	7
+19493	Zenyte	11000
+19541	Zenyte amulet	8
+19501	Zenyte amulet (u)	10000
+19532	Zenyte bracelet	8
+19535	Zenyte necklace	8
+19538	Zenyte ring	8
+19529	Zenyte shard	11000
+4812	Zogre bones	3000
+28810	Zombie axe	
+19912	Zombie head	4
+30321	Zombie helmet	50
+29449	Zombie pirate key	250
+34727	Zorya's tome (uncharged)	8
+12938	Zul-andra teleport	10000
+12934	Zulrah's scales	30000
+22650	Zuriel's hood	10
+22656	Zuriel's robe bottom	10
+22653	Zuriel's robe top	10
+22647	Zuriel's staff	10

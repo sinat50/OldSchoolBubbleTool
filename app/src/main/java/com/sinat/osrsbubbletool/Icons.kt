@@ -36,6 +36,7 @@ object Icons {
         "xp" to "M4 20v-5h4v5zM10 20V10h4v10zM16 20V4h4v16z",   // three bars, each taller than the last
         "sword" to "M20.5 3.5h-3.8L7.2 13l3.8 3.8 9.5-9.5zM5.2 11l7.8 7.8M8 16l-4 4M2.8 18.8l2.4 2.4",   // blade, crossguard, grip, pommel
         "chart" to "M4 4v16h16M8 15l4-4 3 3 5-6",
+        "coins" to "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5",   // a stack of coins
         "calc" to "M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01",
         "clock" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2",
         "bell" to "M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",

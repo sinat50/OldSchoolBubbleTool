@@ -10,11 +10,21 @@ import android.view.WindowManager
 // The see-through windows the Puzzle Box and Light Box guides draw their outlines in (MoveGuideOverlay,
 // LightBoxGuideOverlay): set up the same way, and lined up the same way once drawn.
 
-// A see-through window over `area` of the screen that taps pass straight through, allowed beside the camera cutout
+// Goes under the keyboard, not over it. Android draws a window that can't take typing (FLAG_NOT_FOCUSABLE, as every
+// window over the game is, so the game keeps the keyboard) above the keyboard: when the game brought its keyboard up
+// (the GE's item search, the bank search, a price), Better GE's prices sat on its keys (the owner's phone, December
+// 2026). With this flag as well, Android treats the window as one that works with the keyboard, and places it behind
+// the keyboard. It still never takes the keyboard. Careful: on a window that CAN take typing, the same flag means the
+// opposite (it can't use the keyboard at all), so a tool window drops it while you type in it (setWindowTakesKeyboard).
+// Not on the long-press menu (it's opened on purpose and should stay usable) or the bar probes (BubbleService).
+const val UNDER_KEYBOARD = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+
+// A see-through window over `area` of the screen that taps pass straight through, allowed beside the camera cutout,
+// under the game's keyboard
 fun guideWindowParams(area: Rect) = WindowManager.LayoutParams(
     area.width(), area.height(),
     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or UNDER_KEYBOARD or
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,

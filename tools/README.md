@@ -81,6 +81,16 @@ cd osrs-dps-calc && git checkout <CalculatorItems.COMMIT>
 
 If you move to a newer version of the repository, update `COMMIT` in `CalculatorItems.kt`, then rebuild `equipment.json`.
 
+## Better GE (`better-ge/`)
+
+`py tools/better-ge/build_items.py` (from the project folder; needs Pillow and numpy) makes `ge/items.tsv` (every
+tradeable item's ID, its name as the game writes it and its buy limit) and `ge/letters.tsv` (each letter of the
+game's bold font as numbers: how far it moves on, and its ink per column in six bands; no font goes into the app).
+It downloads the wiki's price mapping (which items trade, their buy limits), RuneLite's item names (the wiki's
+names differ from the game's, like "(tablet)" added) and RuneLite's copy of the bold font, none of them kept.
+Add `--check` to draw every name the way a phone shows it at three sizes and read it back (about 2 minutes): it
+must say 0 misread. `GeReaderTest` checks the reader on the owner's screenshots (`Documents\Androiddev\ge_shots`).
+
 ## Mastering Mixology (`mixology/`)
 
 `python tools/mixology/build_name_shapes.py` (from the project folder; needs Pillow and numpy) makes

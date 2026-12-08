@@ -43,9 +43,11 @@ class BubbleService : Service() {
         const val XP_CALCULATOR_URL = "https://oldschool.tools/calculators/skill"
         const val DPS_CALCULATOR_URL = "https://tools.runescape.wiki/osrs-dps/"
         // Tool windows: touches outside reach the game (and the window hears of them, ACTION_OUTSIDE); the game keeps
-        // the keyboard, and a window takes it only while you type in it (setWindowTakesKeyboard)
+        // the keyboard, and a window takes it only while you type in it (setWindowTakesKeyboard); the rest of the time
+        // it sits under the game's keyboard (UNDER_KEYBOARD, GuideWindow.kt)
         const val WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            UNDER_KEYBOARD
         const val DPS_WIDTH_FRACTION = 0.6f  // DPS Calculator window: 60% of the screen width in landscape
         const val DPS_ZOOM_PERCENT = 100     // DPS Calculator text size
         const val TEXT_SIZE_WAIT_MS = 700L   // Tool text size: the tools are built again this long after the last − or + tap
@@ -255,6 +257,7 @@ class BubbleService : Service() {
         XP_CALCULATOR("XP Calculator", ToolGroup.CALCULATORS, "xp"),
         DPS_CALCULATOR("DPS Calculator", ToolGroup.CALCULATORS, "sword"),
         PRICES("GE Prices", ToolGroup.CALCULATORS, "chart"),
+        BETTER_GE("Better GE", ToolGroup.CALCULATORS, "coins"),   // live prices drawn in the game's GE window
         CALCULATOR("Calculator", ToolGroup.CALCULATORS, "calc"),
         FARMING("Timers", ToolGroup.TRACKERS, "clock"),
         IDLE_NOTIFIER("Idle Notifier", ToolGroup.TRACKERS, "bell"),   // buzzes when your character stops working
@@ -408,7 +411,7 @@ class BubbleService : Service() {
         bubbleParams = WindowManager.LayoutParams(
             bubbleSize(), bubbleSize(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or UNDER_KEYBOARD,   // (under the game's keyboard)
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -1190,6 +1193,10 @@ class BubbleService : Service() {
         Tool.SHOOTING_STARS -> webPage(SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
         Tool.TEARS_OF_GUTHIX -> webPage(TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
         Tool.PRICES -> webPage(PRICES_URL, PRICES_ZOOM_PERCENT)
+        // (closing the window keeps it watching; tap the bubble to look an item up, or to stop)
+        Tool.BETTER_GE -> BetterGeTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+            ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
+        }
         Tool.DPS_CALCULATOR -> DpsTool(toolContext, capture, ::setOverlaysVisible).let { t ->
             var web: WebView? = null
             ToolParts(
@@ -1394,8 +1401,9 @@ class BubbleService : Service() {
         keyboardJustTaken = on
         if (!on) inputMethods.hideSoftInputFromWindow(window.windowToken, 0)   // the tool's keyboard goes away
         if (!on) { lowerAfterTyping(); narrowNotes() }
-        params.flags = if (on) params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                       else params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        // (UNDER_KEYBOARD goes with it: on a window that takes typing it would stop the keyboard working)
+        val both = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or UNDER_KEYBOARD
+        params.flags = if (on) params.flags and both.inv() else params.flags or both
         windowManager.updateViewLayout(window, params)
     }
 

@@ -631,6 +631,11 @@ class MainActivity : Activity() {
             "(gnu.org/licenses/gpl-3.0). That list is itself made from the OSRS Wiki. Gear is recognised from short colour " +
             "summaries of each item, worked out from RuneLite's item icons (static.runelite.net), which are (c) Jagex Ltd.", size = 11f)
 
+        section("OSRS Wiki Real-time Prices",
+            "Better GE's prices, how many were traded and the buy limits come from the OSRS Wiki's Real-time Prices " +
+            "service (prices.runescape.wiki), run by the OSRS Wiki; its prices come from Jagex. The app asks for one " +
+            "item at a time, only while you look at it, and says it's Old School Bubble Tool.", size = 11f)
+
         section("Websites",
             "The OSRS Wiki, Real-time Prices, the DPS calculator, the XP calculator (oldschool.tools), the Shooting Star Tracker (07.gg) and " +
             "Tears of Guthix Worlds (togcrowdsourcing.com, crowdsourced with the ToG Crowdsourcing RuneLite plugin) " +
@@ -638,7 +643,7 @@ class MainActivity : Activity() {
 
         section("RuneLite",
             "Farming growth times based on RuneLite's Time Tracking plugin. Teleport Finder: newer teleport destinations " +
-            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
+            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Better GE: every item's in-game name, from RuneLite's item name list, and the names are read off the screen by their shapes, worked out on a computer from the game font in RuneLite (the font isn't included). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
             "Copyright (c) 2016-2017, Adam <Adam@sigterm.info>\nCopyright (c) 2018-2019, Abex\n" +
             "Copyright (c) 2018, NotFoxtrot <https://github.com/NotFoxtrot>\nCopyright (c) 2018, Morgan Lewis <https://github.com/MESLewis>\n" +
             "Copyright (c) 2020, Arman S <https://github.com/Rman887>\n" +
