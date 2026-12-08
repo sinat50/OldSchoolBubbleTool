@@ -76,4 +76,20 @@ class GePricesTest {
     fun saysWhoIsAsking() {
         assertEquals("OldSchoolBubbleTool/1.3.0 Better GE (github.com/sinat50/OldSchoolBubbleTool)", GePrices.userAgent("1.3.0"))
     }
+
+    @Test
+    fun waitsWhenTheWikiIsBusy() {
+        // a normal answer or a plain failure: no pause
+        assertEquals(null, GePrices.busyWait(200, null))
+        assertEquals(null, GePrices.busyWait(404, "600"))
+        // "too many requests": 5 minutes, or as long as the wiki says (at least 1 minute, at most 30)
+        assertEquals(300_000L, GePrices.busyWait(429, null))
+        assertEquals(120_000L, GePrices.busyWait(429, " 120 "))
+        assertEquals(60_000L, GePrices.busyWait(429, "5"))
+        assertEquals(1_800_000L, GePrices.busyWait(429, "99999"))
+        assertEquals(300_000L, GePrices.busyWait(429, "Wed, 21 Oct 2026 07:28:00 GMT"))   // (a date isn't read)
+        // the wiki having trouble: 2 minutes
+        assertEquals(120_000L, GePrices.busyWait(503, null))
+        assertEquals(120_000L, GePrices.busyWait(500, ""))
+    }
 }

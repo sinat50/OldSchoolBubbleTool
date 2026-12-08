@@ -38,7 +38,10 @@ class BetterGeTool(
         const val RETRY_MS = 100L          // no fresh picture just after waking: try again this much later,
         const val RETRIES = 3              // at most this many times
         const val GONE_MS = 1_500L         // the window not seen for this long: the prices go (one odd look keeps them)
-        const val FRESH_MS = 60_000L       // prices are asked for again after a minute (the wiki's own pages: the same)
+        const val FRESH_MS = GePrices.LATEST_KEEP_MS   // prices are asked for again after a minute
+        const val FAILED_WAIT_MS = 60_000L // a request that didn't work isn't tried again for a minute
+        const val MAX_KEEP_MS = 60 * 60_000L   // the longest any answer is kept
+        const val CANT_REACH = "Couldn't reach the wiki's prices."
         const val MOVED_PX = 3.0           // the window moved more than this: the prices are placed again
         // The big graph's place, in game pixels: over the chat (top left on the phone), from the mock-up
         // (250, 14, 930 x 316 screen pixels on the owner's phone), and never down over the GE window
@@ -82,37 +85,57 @@ class BetterGeTool(
         capture.addStopListener(captureStopped)
     }
 
-    // ---------------- Prices (asked for on the `net` thread, kept for a minute) ----------------
+    // ---------------- Prices (asked for on the `net` thread, each answer kept for a while) ----------------
+    // Kind to the wiki: an answer is kept (a minute for the latest prices, longer for graphs, `GePrices.Span.keepMs`),
+    // the same thing is never asked for twice at once (a name that flickers while the phone's connection is slow
+    // once could have queued up the same request again and again), a request that failed isn't tried again for a
+    // minute, and when the wiki says it's busy nothing at all is asked for until it says to (`GePrices.Busy`).
+    // (Everything here is on the main thread only.)
 
     private class Kept(val at: Long, val value: Any)
-    private val kept = HashMap<String, Kept>()   // main thread only
+    private val kept = HashMap<String, Kept>()
+    private val waiting = HashMap<String, MutableList<(Any?, String?) -> Unit>>()   // asked, no answer yet
+    private val failedAt = HashMap<String, Long>()                                  // asked, and it didn't work
+    private var quietUntil = 0L                                                     // the wiki said to wait
 
-    // Gets something from the wiki (or from what was kept, if it's under a minute old), then `done` on the main
+    // Gets something from the wiki (or from what was kept, if it's under `keepMs` old), then `done` on the main
     // thread with it, or with null and a message if it couldn't be had
-    private fun <T : Any> ask(key: String, fetch: () -> T, done: (T?, String?) -> Unit) {
+    private fun <T : Any> ask(key: String, keepMs: Long, fetch: () -> T, done: (T?, String?) -> Unit) {
         val now = SystemClock.uptimeMillis()
         kept[key]?.let { k ->
-            if (now - k.at < FRESH_MS) {
+            if (now - k.at < keepMs) {
                 @Suppress("UNCHECKED_CAST")
                 done(k.value as T, null); return
             }
         }
-        if (kept.size > 60) kept.clear()   // (only a few items are looked at a time)
+        if (now < quietUntil || failedAt[key]?.let { now - it < FAILED_WAIT_MS } == true) {
+            done(null, CANT_REACH); return
+        }
+        @Suppress("UNCHECKED_CAST")
+        val answer = done as (Any?, String?) -> Unit
+        waiting[key]?.let { it.add(answer); return }   // already asked: it gets the same answer
+        waiting[key] = mutableListOf(answer)
+        // (old answers go: nothing is kept longer than an hour)
+        kept.values.removeAll { now - it.at > MAX_KEEP_MS }
+        failedAt.values.removeAll { now - it > FAILED_WAIT_MS }
         net.execute {
-            val got = try { fetch() } catch (e: Exception) { null }
+            var wait = 0L
+            val got: T? = try { fetch() } catch (e: GePrices.Busy) { wait = e.waitMs; null } catch (e: Exception) { null }
             handler.post {
                 if (destroyed) return@post
-                if (got != null) kept[key] = Kept(SystemClock.uptimeMillis(), got)
-                done(got, if (got == null) "Couldn't reach the wiki's prices." else null)
+                val at = SystemClock.uptimeMillis()
+                if (got != null) { kept[key] = Kept(at, got); failedAt.remove(key) } else failedAt[key] = at
+                if (wait > 0) quietUntil = maxOf(quietUntil, at + wait)
+                waiting.remove(key)?.forEach { it(got, if (got == null) CANT_REACH else null) }
             }
         }
     }
 
     private fun latestOf(id: Int, done: (GePrices.Latest?, String?) -> Unit) =
-        ask("latest $id", { GePrices.latest(id, agent) }, done)
+        ask("latest $id", GePrices.LATEST_KEEP_MS, { GePrices.latest(id, agent) }, done)
 
     private fun seriesOf(id: Int, span: GePrices.Span, done: (List<GePrices.Point>?, String?) -> Unit) =
-        ask("series $id ${span.name}", { GePrices.series(id, span, agent) }, done)
+        ask("series $id ${span.name}", span.keepMs, { GePrices.series(id, span, agent) }, done)
 
     // ---------------- Window contents ----------------
     // Just Start or Stop, and what it's doing (no search box: the owner's choice, December 2026)

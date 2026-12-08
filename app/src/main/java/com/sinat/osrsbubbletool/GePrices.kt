@@ -8,7 +8,8 @@ import kotlin.math.roundToLong
 // Better GE's prices, from the OSRS Wiki's real-time prices service (prices.runescape.wiki; since 30 September 2026
 // its prices come from Jagex and cover every game client, mobile too). Its one rule: say who's asking (USER_AGENT,
 // the owner's choice: the app, its version and its GitHub page; nothing about the player). One item at a time, only
-// when it's looked at, and each answer kept for a minute.
+// when it's looked at, each answer kept for a while (a minute for the latest prices, longer for graphs), never two
+// requests for the same thing at once, and a pause for everything when the wiki says it's busy (`Busy`).
 //
 // The reading of the answers has no Android parts, so it's tested on a computer (GePricesTest).
 object GePrices {
@@ -25,9 +26,26 @@ object GePrices {
     // that way in it) and how many were bought and sold
     class Point(val time: Long, val buy: Double?, val sell: Double?, val bought: Long, val sold: Long)
 
-    // The graph's time spans (the service's "lookback")
-    enum class Span(val label: String, val lookback: String) {
-        DAY("1D", "24h"), WEEK("1W", "7d"), MONTH("1M", "30d"), YEAR("1Y", "1y")
+    // How long the latest prices are kept before they're asked for again (the wiki's own pages: the same)
+    const val LATEST_KEEP_MS = 60_000L
+
+    // The graph's time spans (the service's "lookback"), and how long each is kept: about as long as one of its
+    // steps (the day's are 5 minutes, the week's an hour), as asking sooner would only get the same graph back
+    enum class Span(val label: String, val lookback: String, val keepMs: Long) {
+        DAY("1D", "24h", 5 * 60_000L), WEEK("1W", "7d", 30 * 60_000L),
+        MONTH("1M", "30d", 60 * 60_000L), YEAR("1Y", "1y", 60 * 60_000L)
+    }
+
+    // The wiki said "too many requests" (429) or is having trouble (500 and up): nothing more is asked for until
+    // `waitMs` has passed, for every item, so the app never adds to the wiki's trouble
+    class Busy(val waitMs: Long) : java.io.IOException("The wiki's prices asked us to wait")
+
+    // How long to wait after an answer like that: as long as the wiki says (Retry-After, in seconds), else 5 minutes
+    // after "too many requests" and 2 after trouble, never more than 30 minutes; null = not that kind of answer
+    fun busyWait(code: Int, retryAfter: String?): Long? {
+        if (code != 429 && code < 500) return null
+        val said = retryAfter?.trim()?.toLongOrNull()?.times(1000)
+        return (said ?: if (code == 429) 5 * 60_000L else 2 * 60_000L).coerceIn(60_000L, 30 * 60_000L)
     }
 
     // ---------------- Asking (on a background thread) ----------------
@@ -43,7 +61,9 @@ object GePrices {
         c.connectTimeout = 10_000
         c.readTimeout = 15_000
         try {
-            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            val code = c.responseCode
+            busyWait(code, c.getHeaderField("Retry-After"))?.let { throw Busy(it) }
+            if (code != 200) throw java.io.IOException("HTTP $code")
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally { c.disconnect() }
     }
