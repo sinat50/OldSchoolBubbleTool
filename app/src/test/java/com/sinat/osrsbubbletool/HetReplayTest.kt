@@ -45,7 +45,7 @@ class HetReplayTest {
         val names = listOf("NE", "SE", "SW", "NW")
         for (f in dir.listFiles()!!.filter { it.name.endsWith(".png") }.sortedBy { it.name }) {
             val shot = Shot(f, !System.getenv("HET_REPLAY_BOTTOM").isNullOrEmpty(), m.room >= 0)
-            val w = HetReader.watchLook(shot, m.room, m.camera, m.locked, m.lostLooks, m.zoom, m.seal)
+            val w = HetReader.watchLook(shot, m.lookFrom())
             val look = w.reading
             val outcome = m.use(w)
             println("${f.name}: $outcome seal ${w.seal?.let { "%.2f".format(it) }} room ${look?.let { it.room + 1 }} " +

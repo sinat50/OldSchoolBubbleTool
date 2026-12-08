@@ -2,13 +2,11 @@ package com.sinat.osrsbubbletool
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 // The item list (assets/items/items.tsv: Import my gear and older Gear Loadouts' item lists), on the PC. Expected answers are from the game
-// and the OSRS Wiki, not from the code: item IDs as RuneLite uses them, and the pictures coins show in the game
-// (1, 2, 3, 4, 5, 25, 100, 250, 1,000 and 10,000 coins each look fuller).
+// and the OSRS Wiki, not from the code: item IDs as RuneLite uses them.
 class ItemDataTest {
 
     // The real file the app comes with (tests run from the app folder)
@@ -38,44 +36,24 @@ class ItemDataTest {
     }
 
     @Test
-    fun coinsLookFullerAsTheStackGrows() {
-        val coins = items[995]!!
-        assertEquals("Coins 1.png", coins.picture(1))
-        assertEquals("Coins 4.png", coins.picture(4))
-        assertEquals("Coins 5.png", coins.picture(24))
-        assertEquals("Coins 25.png", coins.picture(25))
-        assertEquals("Coins 250.png", coins.picture(999))
-        assertEquals("Coins 10000.png", coins.picture(2_000_000))
-        assertEquals("Coins 1.png", coins.picture(0))   // less than any stack: the smallest picture
-    }
-
-    @Test
-    fun oneDrawingItemsAlwaysUseIt() {
-        assertEquals("Shark.png", items[385]?.picture(1))
-        assertEquals("Shark.png", items[385]?.picture(27))
-    }
-
-    @Test
     fun aMadeUpListIsReadAsWritten() {
         val list = ItemData("# a note\n1\tThing\t\tThing.png\n2\tArrows\tammo\tArrows 1.png|Arrows 5.png\nbroken line\n")
         assertEquals(2, list.all.size)
         assertNull(list[1]?.slot)
-        assertEquals("Arrows 1.png", list[2]?.picture(3))
-        assertEquals("Arrows 5.png", list[2]?.picture(80))
+        assertEquals("ammo", list[2]?.slot)
+        assertEquals(listOf("Arrows 1.png", "Arrows 5.png"), list[2]?.pictures)
     }
 
     @Test
     fun notedItemsHaveTheirOwnIds() {
         // the noted IDs as the game has them (a shark is 385, a noted shark 386)
-        assertEquals(386, items.notedOf(385))
         assertEquals(385, items.plainOf(386))
-        assertEquals(5355, items.notedOf(5354))   // Filled plant pot
-        assertNull(items.notedOf(4151 + 1000000))
+        assertEquals(5354, items.plainOf(5355))   // Filled plant pot
+        assertNull(items.plainOf(4151 + 1000000))
         assertNull(items.plainOf(385))            // a shark isn't noted
         assertEquals("Shark", items.shown(386)?.first?.name)
         assertEquals(true, items.shown(386)?.second)
         assertEquals(false, items.shown(385)?.second)
-        assertNull(items.notedOf(12791))          // a rune pouch can't be noted
     }
 
     @Test

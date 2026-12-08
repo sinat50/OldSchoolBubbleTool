@@ -9,20 +9,12 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 import android.view.WindowManager
-import androidx.core.graphics.toColorInt
 
 // Drawn on top of the light box in the game: instructions in its title bar,
 // and outlines around the buttons to press. Taps pass straight through to the game.
-class LightBoxGuideOverlay(private val context: Context, private val windowManager: WindowManager) {
+class LightBoxGuideOverlay(private val context: Context, windowManager: WindowManager) {
 
-    companion object {
-        val GREEN = "#3DDC5A".toColorInt()
-        val YELLOW = "#FFD60A".toColorInt()
-        private val BANNER_BG = "#E6201A10".toColorInt()
-    }
-
-    private var view: GuideView? = null
-    private var params: WindowManager.LayoutParams? = null
+    private val slot = GuideWindowSlot(windowManager)
     private var layout: LightBoxReader.Layout? = null
     private var area = Rect()
     private var buttonBoxes: List<RectF> = emptyList()   // the 8 buttons, in overlay pixels
@@ -31,9 +23,9 @@ class LightBoxGuideOverlay(private val context: Context, private val windowManag
     private var message = ""
     private var messageColor = Color.WHITE
     private var buttons: List<Int> = emptyList()
-    private var buttonColor = GREEN
+    private var buttonColor = GuideColours.GREEN
 
-    val isShowing: Boolean get() = view != null
+    val isShowing: Boolean get() = slot.isShowing
 
     // Covers the light box window. Positions are in screenshot pixels.
     fun show(layout: LightBoxReader.Layout) {
@@ -43,11 +35,7 @@ class LightBoxGuideOverlay(private val context: Context, private val windowManag
         // where the buttons and the title bar are inside the overlay, worked out once rather than on every redraw
         buttonBoxes = List(8) { RectF(layout.buttonRect(it)).apply { offset(-area.left.toFloat(), -area.top.toFloat()) } }
         titleBox = RectF(layout.titleRect()).apply { offset(-area.left.toFloat(), -area.top.toFloat()) }
-        val p = guideWindowParams(area)
-        val v = GuideView()
-        windowManager.addView(v, p)
-        view = v
-        params = p
+        slot.show(GuideView(), area)
     }
 
     // What to show: a message in the title bar, and which buttons (0-7 = A-H) to outline
@@ -56,31 +44,20 @@ class LightBoxGuideOverlay(private val context: Context, private val windowManag
         this.messageColor = messageColor
         this.buttons = buttons
         this.buttonColor = buttonColor
-        view?.invalidate()
+        slot.redraw()
     }
 
-    fun hide() {
-        view?.let { windowManager.removeView(it) }
-        view = null
-        params = null
-    }
+    fun hide() = slot.hide()
 
     @SuppressLint("ViewConstructor")
     private inner class GuideView : View(context) {
         private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        private var aligned = false
+        private val text = guideTextPaint()
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            if (!aligned) {
-                aligned = true
-                params?.let { lineUpGuide(this, it, area, windowManager) }
-            }
+            slot.lineUpOnce()
             val l = layout ?: return
 
             // button outlines
@@ -95,13 +72,7 @@ class LightBoxGuideOverlay(private val context: Context, private val windowManag
 
             // message in the title bar
             if (message.isNotEmpty()) {
-                val t = titleBox
-                fill.color = BANNER_BG
-                canvas.drawRoundRect(t, l.spacing * 0.08f, l.spacing * 0.08f, fill)
-                text.color = messageColor
-                text.textSize = t.height() * 0.55f
-                val y = t.centerY() - (text.descent() + text.ascent()) / 2
-                canvas.drawText(message, t.centerX(), y, text)
+                drawGuideBanner(canvas, titleBox, l.spacing * 0.08f, 0.55f, message, messageColor, fill, text)
             }
         }
     }

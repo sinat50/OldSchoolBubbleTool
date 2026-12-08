@@ -18,11 +18,8 @@ object PanelFinder {
 
     private class Line(val at: Int, val start: Int, val length: Int)
 
-    // The side panel (inventory, equipment, spellbook...): a bit taller than wide
-    fun find(p: LightBoxReader.PixelSource): Rect? = findPanel(p)?.toRect()
-
-    // (only a box with the column of tab buttons beside it: in a dark scene, the floor can outline a bigger box of the
-    // same shape)
+    // The side panel (inventory, equipment, spellbook...): a bit taller than wide (only a box with the column of tab
+    // buttons beside it: in a dark scene, the floor can outline a bigger box of the same shape)
     fun findPanel(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 1.15f, 1.6f) { hasTabButtons(p, it) }
 
     // A tab button's box: they're in two columns right of the panel, 7 rows (the panel and the 7 rows are as tall)
@@ -81,14 +78,6 @@ object PanelFinder {
 
     // An open rune pouch's window (it's almost square), or null if none is open
     fun runePouchWindow(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 0.85f, 1.0f)
-
-    // The runes inside that window: the "Pouch" box near its top
-    fun runePouchBox(window: Box): Box {
-        val w = window.width
-        val h = window.height
-        return Box(window.left + (w * 0.196f).toInt(), window.top + (h * 0.124f).toInt(),
-            window.left + (w * 0.802f).toInt(), window.top + (h * 0.306f).toInt())
-    }
 
     // The biggest window outlined in black whose height / width is between minAspect and maxAspect, and that `accept`
     // agrees is the window looked for

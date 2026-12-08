@@ -30,9 +30,7 @@
 package com.sinat.osrsbubbletool
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -47,17 +45,6 @@ import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.isEmpty
-import com.sinat.osrsbubbletool.Palette.BLUE
-import com.sinat.osrsbubbletool.Palette.BUTTON_BROWN
-import com.sinat.osrsbubbletool.Palette.CURRENT
-import com.sinat.osrsbubbletool.Palette.DARK_BROWN
-import com.sinat.osrsbubbletool.Palette.FADED
-import com.sinat.osrsbubbletool.Palette.GO_GREEN
-import com.sinat.osrsbubbletool.Palette.ORANGE
-import com.sinat.osrsbubbletool.Palette.PARCHMENT
-import com.sinat.osrsbubbletool.Palette.RED
-import com.sinat.osrsbubbletool.Palette.ROW_BROWN
-import com.sinat.osrsbubbletool.Palette.SELECTED_BROWN
 import com.sinat.osrsbubbletool.QuestBook.Met
 import com.sinat.osrsbubbletool.QuestBook.Req
 import com.sinat.osrsbubbletool.QuestBook.Status
@@ -72,6 +59,7 @@ class QuestHelperTool(
 ) {
     companion object {
         private const val MAX_DEPTH = 8
+        const val PREFS = "quest_helper"   // the saved settings, places and puzzle answers (shared with QuestSolverViews)
     }
 
     // ---------------- Quest guides ----------------
@@ -106,112 +94,23 @@ class QuestHelperTool(
         val sections: List<Section>
     ) {
         val steps: List<Step> = sections.flatMap { it.steps }
+        val stepTexts: List<String> = steps.map { it.text }   // what finds your place again (QuestProgress)
+
+        // The section a step belongs to
+        fun sectionAt(stepIndex: Int): Section {
+            var start = 0
+            for (section in sections) {
+                if (stepIndex < start + section.steps.size) return section
+                start += section.steps.size
+            }
+            return sections.last()
+        }
     }
 
-    private val guides = listOf(
-        Quest(
-            key = "scrambled",
-            name = "Scrambled!",
-            wikiPage = "https://oldschool.runescape.wiki/w/Scrambled%21/Quick_guide",
-            items = listOf("Hammer, saw, 6 nails, 2 planks (all found during the quest)",
-                "An empty bowl (found during the quest)", "Combat gear"),
-            recommended = listOf("Antifire shield (for the red dragon)", "40 Agility (for a shortcut to the dragon cave)"),
-            enemies = listOf("Large chicken (level 16)", "Black jaguar (level 88)", "Red dragon (level 106, can be safespotted)"),
-            rewards = listOf("1 Quest point", "5,000 Construction, Cooking and Smithing XP", "Your very own egg"),
-            sections = listOf(
-                Section("Humphrey Dumphrey sat on a wall", listOf(
-                    Step("Talk to Alan in Tal Teok Temple, north of Tal Teklan, to start the quest.",
-                        say = listOf("Yes.", "Of course!"))
-                ), items = listOf("Nothing"),
-                    travel = "Get to Tal Teok Temple, north of Tal Teklan, e.g. with a quetzal whistle."),
-                Section("Wumty Scrumpty had a great fall", listOf(
-                    Step("Inspect the egg in front of you."),
-                    Step("Head south into Tal Teklan and talk to King in the pub.",
-                        say = listOf("Are you the king?", "…fell off a wall!"))
-                ), items = listOf("Nothing"), travel = "Walk: Tal Teklan is just south of the temple."),
-                Section("All the king's horses and all the king's men…", listOf(
-                    Step("Get an empty bowl from the Tal Teklan pub. You'll need it later.",
-                        tip = "If it's not there, hop worlds or wait for it to respawn."),
-                    // Acatzin
-                    Step("Talk to Acatzin inside the Tal Teklan pub.",
-                        say = listOf("I can talk to the blacksmith.")),
-                    Step("Talk to the Blacksmith, west of the Tal Teklan pub."),
-                    Step("Take the hammer from the table in the blacksmith's.",
-                        tip = "If it's not there, hop worlds or wait for it to respawn."),
-                    Step("Get some nails from the blacksmith's workbench. You'll need them later.",
-                        say = listOf("Take the nails.")),
-                    Step("Fix the whetstone.", say = listOf("Yes."), items = listOf("Hammer")),
-                    Step("Talk to the Blacksmith again to get a damaged axe."),
-                    Step("Repair the axe on the whetstone.", say = listOf("Yes."),
-                        items = listOf("Acatzin's damaged axe")),
-                    Step("Get the saw from the house to the south. You'll need it later.",
-                        tip = "If it's not there, hop worlds or wait for it to respawn."),
-                    Step("Return the repaired axe to Acatzin in the Tal Teklan pub."),
-                    // Kauayotl
-                    Step("Pick the damiana bush at the east entrance of Tal Teklan for damiana leaves. You'll need them later."),
-                    Step("Pick up two planks beside the lake, south-west of Kauayotl.",
-                        tip = "If they're not there, hop worlds or wait for them to respawn."),
-                    Step("Talk to Kauayotl at the east entrance of Tal Teklan.",
-                        say = listOf("I see. Well, maybe I can help out with that?"),
-                        items = listOf("Hammer", "Saw", "6 nails", "2 planks")),
-                    Step("Repair Kauayotl's cart.", say = listOf("Yes."),
-                        items = listOf("Hammer", "Saw", "6 nails", "2 planks")),
-                    Step("Talk to Kauayotl again."),
-                    // Nezketi
-                    Step("Talk to Nezketi in the Tal Teklan temple. He gives you an empty cup.",
-                        say = listOf("I can get you some tea.")),
-                    Step("Fill your empty bowl with water at the water pump near the east entrance of Tal Teklan.",
-                        items = listOf("Empty bowl")),
-                    Step("Use the damiana leaves on the bowl of water.",
-                        items = listOf("Damiana leaves", "Bowl of water")),
-                    Step("Use the damiana water on the stove in the east part of Tal Teklan to boil it.",
-                        items = listOf("Damiana water")),
-                    Step("Pour the damiana tea from the bowl into the empty cup.",
-                        items = listOf("Damiana tea", "Empty cup")),
-                    Step("Give the cup of damiana tea to Nezketi in the Tal Teklan temple.",
-                        items = listOf("Cup of damiana tea")),
-                    Step("Return to Tal Teok Temple, north of Tal Teklan, and talk to one of King's men.")
-                ), items = listOf("Nothing to bring. You pick up a bowl, hammer, nails, saw and planks along the way"),
-                    travel = "Everything is in and around Tal Teklan, so walk."),
-                Section("Couldn't put Bumpty Numpty back together again…", listOf(
-                    Step("Search the Eggs in the chicken coop south of the large temple. A level 16 large chicken " +
-                        "appears: kill it, then search the Eggs again for a Large egg.",
-                        items = listOf("Combat gear")),
-                    Step("Cross the log balance towards the dragon cave.",
-                        tip = "Needs 40 Agility. Without it, walk round to the cave entrance.", optional = true),
-                    Step("Enter the dragon cave, south-east of the large temple across the river.",
-                        items = listOf("Combat gear", "Antifire shield (recommended)")),
-                    Step("Search the Eggs in the dragon cave. Kill the red dragon that appears, then search the " +
-                        "Eggs again for a Dragon egg.",
-                        tip = "Safespot: stand just south-east of the Eggs."),
-                    Step("Leave the dragon cave."),
-                    Step("Search the Eggs at the camp east of the dragon cave. Kill the black jaguar that appears, " +
-                        "then search the Eggs again for a Jaguar egg.",
-                        tip = "Safespot: stand just north-east of the camp."),
-                    Step("Return to Tal Teok Temple. Give Kauayotl the Dragon egg, Nezketi the Jaguar egg and " +
-                        "Acatzin the Large egg.",
-                        items = listOf("Large egg", "Dragon egg", "Jaguar egg")),
-                    Step("Talk to one of King's men to judge the replacement eggs."),
-                    Step("Talk to one of King's men again to work out how to fix the broken egg."),
-                    Step("Inspect the broken egg and put it back together.",
-                        tip = "It's a jigsaw of 26 pieces. Tap a piece to turn it: it only fits once it's the " +
-                            "right way up. Then drag it into place. Hover over (or press and hold) the puzzle-piece icon to see the finished egg."),
-                    Step("Talk to one of King's men to finish the quest!")
-                ), items = listOf("Combat gear and food", "Antifire shield (recommended, for the red dragon)"),
-                    combat = true,
-                    travel = "Walk: the chicken coop is just south of Tal Teok Temple, the dragon cave is to the " +
-                        "east, and the jaguar camp is further east of the dragon cave.",
-                    enemies = listOf("Large chicken (level 16)", "Red dragon (level 106, can be safespotted)",
-                        "Black jaguar (level 88, can be safespotted)"))
-            )
-        )
-    )
-
-    // The hand-written guide if there is one, otherwise the one from the plugin (read when first needed)
+    // Each guide is read from QuestGuides the first time it's opened
     private val loadedGuides = HashMap<String, Quest?>()
 
     private fun guideFor(name: String): Quest? {
-        guides.firstOrNull { it.name == name }?.let { return it }
         if (name !in QuestGuides.names) return null
         return loadedGuides.getOrPut(name) {
             try { parseGuide(name, org.json.JSONObject(QuestGuides.json(name) ?: return@getOrPut null)) }
@@ -225,7 +124,7 @@ class QuestHelperTool(
         return Quest(
             key = "guide_$name",
             name = name,
-            wikiPage = QuestBook.wikiUrl(if (QuestBook.quest(name)?.miniquest == true) name else "$name/Quick_guide"),
+            wikiPage = QuestBook.guideUrl(name),
             items = strings(o.optJSONArray("items")),
             recommended = strings(o.optJSONArray("rec")),
             enemies = strings(o.optJSONArray("enemies")),
@@ -237,7 +136,8 @@ class QuestHelperTool(
                     title = sec.getString("n"),
                     steps = List(st.length()) { j ->
                         val step = st.getJSONObject(j)
-                        Step(step.getString("t"), strings(step.optJSONArray("s")), strings(step.optJSONArray("i")))
+                        Step(step.getString("t"), strings(step.optJSONArray("s")), strings(step.optJSONArray("i")),
+                            tip = step.optString("tip").takeIf { it.isNotEmpty() }, optional = step.optInt("o") == 1)
                     },
                     items = strings(sec.optJSONArray("i")),
                     combat = if (sec.has("c")) sec.getInt("c") == 1 else null,
@@ -251,12 +151,57 @@ class QuestHelperTool(
 
     // ---------------- State ----------------
 
-    private val prefs = context.getSharedPreferences("quest_helper", Context.MODE_PRIVATE)
-    private fun position(q: Quest) = prefs.getInt(q.key, 0).coerceIn(0, q.steps.size)
-    private fun setPosition(q: Quest, i: Int) = prefs.edit { putInt(q.key, i.coerceIn(0, q.steps.size)) }
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    init { moveOldPlaces() }
+
+    // Your place in a guide: the step number, and that step's wording so an update that changes the guide can't lose it
+    private fun wordingKey(q: Quest) = "wording_${q.key}"
+
+    private fun position(q: Quest): Int {
+        val saved = prefs.getInt(q.key, 0)
+        val wording = prefs.getString(wordingKey(q), null)
+        val at = QuestProgress.find(q.stepTexts, saved, wording)
+        if (at != saved || wording == null) setPosition(q, at)
+        return at
+    }
+
+    private fun setPosition(q: Quest, i: Int) {
+        val at = i.coerceIn(0, q.steps.size)
+        prefs.edit {
+            putInt(q.key, at)
+            putString(wordingKey(q), QuestProgress.wordingAt(q.stepTexts, at))
+        }
+    }
+
+    // Once, after updating from v1.2.3 or older: those versions saved only a step number, so move each saved place
+    // to where that step is now. The table is only read if there's a place to move.
+    private fun moveOldPlaces() {
+        // Scrambled! used to be saved under its own name. Its steps haven't moved, so only the name changes.
+        if (prefs.contains("scrambled")) prefs.edit {
+            putInt("guide_Scrambled!", prefs.getInt("scrambled", 0))
+            putString("wording_guide_Scrambled!", prefs.getString("wording_scrambled", null))
+            remove("scrambled")
+            remove("wording_scrambled")
+        }
+        if (prefs.getBoolean("places_moved", false)) return
+        val saved = prefs.all.filter { it.key.startsWith("guide_") && it.value is Int }
+        try {
+            val table = if (saved.isEmpty()) emptyMap() else context.assets.open("quest_step_moves.tsv")
+                .bufferedReader().useLines { QuestProgress.readTable(it) }
+            prefs.edit {
+                for ((key, place) in saved) {
+                    val moves = table[key.removePrefix("guide_")] ?: continue
+                    putInt(key, QuestProgress.moved(place as Int, moves))
+                }
+                putBoolean("places_moved", true)
+            }
+        } catch (e: java.io.IOException) {
+            // The table couldn't be read: places stay as they are, and it's tried again next time
+        }
+    }
 
     private val sync = AccountSync(context)
-    private var shownSyncState: String? = null   // what the ✓/✗ tag showed last redraw
+    private var shownSyncState: String? = null   // what the Synced / Not synced tag showed last redraw
 
     private enum class Tab { QUESTS, DIARIES }
     private var tab = Tab.QUESTS
@@ -276,22 +221,26 @@ class QuestHelperTool(
     private var openPuzzle: QuestPuzzles.Puzzle? = null   // a puzzle solution, opened from a quest
     private val solverViews = QuestSolverViews(context) { show() }
     private var showPuzzles = false
+
+    // The finished steps in a guide, folded away (false) or listed, struck through (true)
+    private var showFinished = false
     private var showHelp = false                 // the "Help improve this quest guide" page
     private val expanded = HashSet<String>()   // requirement rows opened to show their own requirements
 
     private lateinit var holder: FrameLayout
 
-    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
+    private val ui = Ui(context)
+    private fun dp(value: Int) = ui.dp(value)
 
     // ---------------- Screens ----------------
 
     fun buildView(): View {
-        holder = FrameLayout(context).apply { setBackgroundColor(PARCHMENT) }
+        holder = FrameLayout(context).apply { setBackgroundColor(Palette.SURFACE) }
         show()
         // back from the Bubble Sync tool with a newly scanned account: redraw with it
         holder.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                if (syncState() != shownSyncState) show()
+                if (sync.state != shownSyncState) show()
             }
             override fun onViewDetachedFromWindow(v: View) {}
         })
@@ -299,6 +248,8 @@ class QuestHelperTool(
     }
 
     // The window's ◀ button: back to the list
+    fun canGoBack() = showHelp || openPuzzle != null || openQuest != null || openDiary != null
+
     fun goBack() {
         if (showHelp) { showHelp = false; show(keepScroll = false); return }
         if (openPuzzle != null) { openPuzzle = null; show(keepScroll = false); return }
@@ -308,13 +259,26 @@ class QuestHelperTool(
         }
     }
 
-    private fun syncState() = sync.state
+    private var loading = false   // the quest list is being read on a worker thread
 
     // Rebuilds the window. keepScroll keeps your place when something on the same page changes.
     private fun show(keepScroll: Boolean = true) {
         val oldScroll = (holder.getChildAt(0) as? ScrollView)?.scrollY ?: 0
         holder.removeAllViews()
-        shownSyncState = syncState()
+        shownSyncState = sync.state
+        // The first time, every quest's requirements are read on a worker thread (about 400 KB, which would make the
+        // window stutter as it opens), with "Loading…" shown meanwhile; the page is drawn once they're in
+        if (!QuestBook.isLoaded) {
+            holder.addView(page { addView(label("Loading the quests…", 13f).apply { setTextColor(Palette.MUTED) }) })
+            if (!loading) {
+                loading = true
+                Thread {
+                    QuestBook.readNow()
+                    holder.post { loading = false; show(keepScroll = false) }
+                }.start()
+            }
+            return
+        }
         val quest = openQuest
         val diary = openDiary
         val puzzle = openPuzzle
@@ -339,23 +303,18 @@ class QuestHelperTool(
         showDetails = false; showItems = false; showPuzzles = false; expanded.clear()
     }
 
-    // A ▾ button that opens a section underneath it; the same button (now ▴) closes it again
+    // A button that opens a section underneath it; the same button closes it again
     private fun LinearLayout.foldOut(open: Boolean, closedText: String, openText: String, flip: () -> Unit, section: () -> View) {
-        addView(smallButton(if (open) openText else closedText) { flip(); show() }, full(6))
+        addView(foldButton(if (open) openText else closedText, open) { flip(); show() }, full(6))
         if (open) addView(section(), full(4))
     }
 
     // ---------------- The main list: quests or diaries ----------------
 
     private fun listScreen(): View = page {
-        addView(syncBadge())
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(tabButton("Quests", tab == Tab.QUESTS) { tab = Tab.QUESTS; show(keepScroll = false) },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(3) })
-            addView(tabButton("Diaries", tab == Tab.DIARIES) { tab = Tab.DIARIES; show(keepScroll = false) },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(3) })
-        }, full(8))
+        addView(syncBadge(ui.choices(listOf(Tab.QUESTS to "Quests", Tab.DIARIES to "Diaries"), tab) {
+            tab = it; show(keepScroll = false)
+        }))
         if (tab == Tab.QUESTS) questList(this) else diaryList(this)
     }
 
@@ -368,18 +327,15 @@ class QuestHelperTool(
                 "   ·   Miniquests: ${miniquests.done} of ${miniquests.total}", 12f, bold = true), full(8))
         }
 
-        val field = EditText(context).apply {
-            setTextColor(DARK_BROWN)
-            setHintTextColor(FADED)
+        val field = ui.textBox("Search quests").apply {
             setText(search)
-            hint = "Search quests"
             textSize = 13f
             setSingleLine()
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
         column.addView(field, full(4))
         if (data != null) {
-            column.addView(smallButton(if (hideFinished) "☑ Hide finished quests" else "☐ Hide finished quests") {
+            column.addView(toggle("Hide finished quests", hideFinished) {
                 hideFinished = !hideFinished
                 show()
             }, full(2))
@@ -413,8 +369,10 @@ class QuestHelperTool(
 
         fun group(title: String, quests: List<QuestBook.QuestInfo>) {
             if (quests.isEmpty()) return
-            list.addView(label("$title (${quests.size})", 13f, bold = true), full(10))
-            quests.forEach { q -> standing.getValue(q).let { (status, missing) -> list.addView(questRow(q, status, missing), full(3)) } }
+            // each group is a ruled table under a charcoal header bar
+            val table = ui.table("$title (${quests.size})")
+            quests.forEach { q -> standing.getValue(q).let { (status, missing) -> table.addView(questRow(q, status, missing)) } }
+            list.addView(table, full(10))
         }
 
         if (data == null) {
@@ -432,27 +390,29 @@ class QuestHelperTool(
     }
 
     private fun questRow(q: QuestBook.QuestInfo, status: Status, missing: Int): View {
+        // a drawn mark: done (tick), started or ready (dot, orange or green), missing something (cross), not known
         val (mark, color) = when (status) {
-            Status.DONE -> "✓" to GO_GREEN
-            Status.STARTED -> "◐" to ORANGE
-            Status.READY -> "●" to GO_GREEN
-            Status.MISSING -> "✗" to RED
-            Status.UNKNOWN -> "•" to DARK_BROWN
+            Status.DONE -> "check" to Palette.OK
+            Status.STARTED -> "dot" to Palette.CAUTION
+            Status.READY -> "dot" to Palette.OK
+            Status.MISSING -> "close" to Palette.BAD
+            Status.UNKNOWN -> "dot" to Palette.MUTED
         }
         val note = when {
             status == Status.MISSING -> "$missing missing"
             q.miniquest -> "Miniquest"
             else -> ""
         }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = GradientDrawable().apply { setColor(ROW_BROWN); cornerRadius = dp(5).toFloat() }
-            addView(label(mark, 13f, bold = true).apply { setTextColor(color); minWidth = dp(20) })
-            addView(label(q.name, 13f).apply { if (status == Status.DONE) setTextColor(FADED) },
+        return tapRow().apply {
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            addView(ui.mark(mark, color).apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8) })
+            addView(label(q.name, 13f).apply { if (status == Status.DONE) setTextColor(Palette.MUTED) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (note.isNotEmpty()) addView(label(note, 10f).apply { setTextColor(if (status == Status.MISSING) RED else FADED) })
+            if (note.isNotEmpty()) addView(label(note, 12f).apply { setTextColor(if (status == Status.MISSING) Palette.BAD else Palette.MUTED) })
+            // an arrow at the end, so the row reads as something to tap
+            addView(ui.icon("next", Palette.MUTED, 16).apply {
+                (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(4)
+            })
             setOnClickListener { openQuestPage(q.name) }
         }
     }
@@ -462,62 +422,58 @@ class QuestHelperTool(
     private fun questInfoScreen(name: String): View = page {
         val info = QuestBook.quest(name)
         val data = sync.cached
-        // miniquests don't have quick guides, so open their main page
-        addView(titleRow(name, "Wiki guide") {
-            openWiki(QuestBook.wikiUrl(if (info?.miniquest == true) name else "$name/Quick_guide"))
-        })
+        addView(titleRow(name, "Wiki guide") { openWiki(QuestBook.guideUrl(name)) })
         if (info == null) return@page
         helpButton(name)?.let { addView(it, full(6)) }
-        addView(questFacts(info), full(2))
-        addView(syncBadge(), full(6))
+        addView(syncBadge(questFacts(info)), full(2))
         addView(summary(name, info.requirements), full(6))
-        addView(card(ROW_BROWN) {
+        addView(card() {
             addView(label("Requirements", 12f, bold = true))
             if (info.requirements.isEmpty()) addView(label("None", 12f), full(2))
             reqRows(this, info.requirements, data, 0, name)
             if (info.requirements.any { it is Req.QuestDone }) {
-                addView(label("Tap a quest with ▸ to see what it needs.", 10f).apply { setTextColor(FADED) }, full(6))
+                addView(label("Tap a quest with ▸ to see what it needs.", 12f).apply { setTextColor(Palette.MUTED) }, full(6))
             }
             if (info.enemies.isNotEmpty()) {
-                addView(label("⚔ Enemies", 12f, bold = true).apply { setTextColor(RED) }, full(10))
+                addView(label("Enemies", 12f, bold = true).apply { setTextColor(Palette.BAD) }, full(10))
                 info.enemies.forEach { addView(label("• $it", 12f), full(1)) }
             } else {
-                addView(label("No required fights listed", 11f).apply { setTextColor(GO_GREEN) }, full(10))
+                addView(label("No required fights listed", 12f).apply { setTextColor(Palette.OK) }, full(10))
             }
         }, full(8))
         QuestPuzzles.forQuest(name).takeIf { it.isNotEmpty() }?.let { puzzles ->
-            addView(label("🧩 Puzzle solutions", 13f, bold = true), full(10))
-            puzzles.forEach { addView(smallButton("🧩 ${it.title}") { openPuzzleScreen(it) }, full(4)) }
+            addView(label("Puzzle solutions", 13f, bold = true), full(10))
+            puzzles.forEach { addView(smallButton(it.title) { openPuzzleScreen(it) }, full(4)) }
         }
         addView(label("There's no step-by-step guide for this quest in the app. The Wiki guide button " +
-            "opens the wiki's guide.", 11f).apply { setTextColor(FADED) }, full(10))
+            "opens the wiki's guide.", 11f).apply { setTextColor(Palette.MUTED) }, full(10))
     }
 
     // ---------------- Help improve this quest guide ----------------
 
     private fun helpButton(quest: String): View? {
         if (QuestPuzzles.HELP_WANTED[quest].isNullOrEmpty()) return null
-        return button("📷 Help improve this quest guide", BLUE) { showHelp = true; show(keepScroll = false) }
+        return button("Help improve this quest guide") { showHelp = true; show(keepScroll = false) }
             .apply { textSize = 12f }
     }
 
     private fun helpScreen(quest: String): View = page {
         val requests = QuestPuzzles.HELP_WANTED[quest].orEmpty()
-        addView(titleRow("📷 Help improve this guide", "◀ Guide") { showHelp = false; show(keepScroll = false) })
-        addView(label(quest, 11f).apply { setTextColor(FADED) }, full(1))
+        addView(titleRow("Help improve this guide", "Guide") { showHelp = false; show(keepScroll = false) })
+        addView(label(quest, 12f).apply { setTextColor(Palette.MUTED) }, full(1))
         addView(label("With a few screenshots from a phone, the app could read this puzzle from your screen and show " +
             "you what to do, like the Puzzle Box and Light Box Solvers. If you're doing this quest, you can help!", 13f), full(8))
 
         requests.forEach { r ->
-            addView(card(ROW_BROWN) {
-                addView(label("🧩 ${r.puzzle}", 13f, bold = true))
-                addView(label(r.better, 12f).apply { setTypeface(typeface, Typeface.ITALIC) }, full(3))
+            addView(card() {
+                addView(label(r.puzzle, 13f, bold = true))
+                addView(label(r.better, 12f).apply { setTypeface(Typeface.create(typeface, Typeface.ITALIC)) }, full(3))
                 addView(label("Screenshots needed:", 12f, bold = true), full(6))
                 r.needed.forEach { addView(label("• $it", 12f), full(2)) }
             }, full(8))
         }
 
-        addView(card(CURRENT) {
+        addView(card(current = true) {
             addView(label("How to take them", 13f, bold = true))
             listOf(
                 "Use your phone's normal screenshot (not a photo of the screen or a video).",
@@ -527,7 +483,7 @@ class QuestHelperTool(
             ).forEach { addView(label("• $it", 12f), full(2)) }
         }, full(8))
 
-        addView(card(CURRENT) {
+        addView(card(current = true) {
             addView(label("How to send them", 13f, bold = true))
             listOf(
                 "Tap the button below. It opens the app's GitHub page in your browser, with a form already filled in.",
@@ -537,11 +493,14 @@ class QuestHelperTool(
             ).forEachIndexed { i, t -> addView(label("${i + 1}. $t", 12f), full(3)) }
         }, full(8))
 
-        addView(button("Open GitHub to send screenshots", GO_GREEN) {
+        addView(button("Open GitHub to send screenshots", GOLD) {
             openInBrowser(QuestPuzzles.helpIssueUrl(quest, appVersion()))
         }, full(10))
-        addView(label("Thank you! Screenshots are only used to build the solver: they're never put in the app.", 11f)
-            .apply { setTextColor(FADED) }, full(8))
+        // for players without a GitHub account
+        addView(label("No GitHub account? Post them in the app's Discord instead, and say which quest and puzzle they're for.", 12f), full(10))
+        addView(button("Open Discord to send screenshots") { openInBrowser(MainActivity.DISCORD_INVITE) }, full(6))
+        addView(label("Thank you! Screenshots are only used to build the solver: they're never put in the app.", 12f)
+            .apply { setTextColor(Palette.MUTED) }, full(8))
     }
 
     private fun appVersion(): String = try {
@@ -570,17 +529,17 @@ class QuestHelperTool(
         val at = prefs.getInt(p.key, 0).coerceIn(0, p.steps.size)
         fun go(i: Int) { prefs.edit { putInt(p.key, i.coerceIn(0, p.steps.size)) }; show() }
 
-        addView(titleRow("🧩 ${p.title}", "◀ Guide") { openPuzzle = null; show(keepScroll = false) })
-        addView(label(p.quest, 11f).apply { setTextColor(FADED) }, full(1))
+        addView(titleRow(p.title, "Guide") { openPuzzle = null; show(keepScroll = false) })
+        addView(label(p.quest, 12f).apply { setTextColor(Palette.MUTED) }, full(1))
         if (p.intro.isNotEmpty()) addView(label(p.intro, 13f), full(8))
         p.solver?.let { solverViews.build(it, this) }
         p.link?.let { (text, url) ->
-            addView(button("🔗 $text", BLUE) { openWiki(url) }, full(8))
-            addView(label("Opens in the Wiki window. Tap ◀ there to come back here.", 10f).apply { setTextColor(FADED) }, full(2))
+            addView(button(text) { openWiki(url) }, full(8))
+            addView(label("Opens in the Wiki window. Tap ◀ there to come back here.", 12f).apply { setTextColor(Palette.MUTED) }, full(2))
         }
 
         if (p.table.isNotEmpty()) {
-            addView(card(ROW_BROWN) {
+            addView(card() {
                 p.tableHeader?.let { (a, b) -> addView(tableRow(a, b, bold = true)) }
                 p.table.forEach { (a, b) -> addView(tableRow(a, b, bold = false), full(3)) }
             }, full(8))
@@ -594,36 +553,25 @@ class QuestHelperTool(
 
         if (p.steps.isNotEmpty()) {
             if (at >= p.steps.size) {
-                addView(card(CURRENT) {
-                    addView(label("Done! ✓", 15f, bold = true).apply { setTextColor(GO_GREEN) })
+                addView(card(current = true) {
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ui.mark("check", Palette.OK, 18))
+                        addView(label("Done!", 15f, bold = true).apply { setTextColor(Palette.OK); setPadding(dp(6), 0, 0, 0) })
+                    })
                     p.outro?.let { addView(label(it, 13f), full(4)) }
                     addView(button("Start over") { go(0) }, full(6))
                 }, full(8))
             } else {
-                addView(card(CURRENT) {
-                    addView(label("Step ${at + 1} of ${p.steps.size}", 11f))
+                addView(card(current = true) {
+                    addView(label("Step ${at + 1} of ${p.steps.size}", 12f, bold = true).apply { setTextColor(Palette.ACCENT) })
                     addView(label(p.steps[at], 14f, bold = true), full(2))
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        addView(button("◀ Back") { go(at - 1) }.apply { alpha = if (at == 0) 0.4f else 1f },
-                            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) })
-                        addView(button("Done ✓", GO_GREEN) { go(at + 1) },
-                            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply { leftMargin = dp(4) })
-                    }, full(8))
+                    addView(backAndDone(first = at == 0, back = { go(at - 1) }, done = { go(at + 1) }), full(8))
                 }, full(8))
             }
             p.steps.forEachIndexed { i, text ->
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(dp(4), dp(3), dp(4), dp(3))
-                    if (i == at) background = GradientDrawable().apply { setColor(ROW_BROWN); cornerRadius = dp(4).toFloat() }
-                    addView(label(if (i < at) "✓" else "${i + 1}.", 12f, bold = i == at).apply {
-                        setTextColor(if (i < at) GO_GREEN else DARK_BROWN); minWidth = dp(24)
-                    })
-                    addView(label(text, 12f).apply { if (i < at) setTextColor(FADED) },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    setOnClickListener { go(i) }
-                }, full(2))
+                addView(stepRow(i, text, done = i < at, current = i == at) { go(i) }, full(2))
             }
         } else {
             p.outro?.let { addView(label(it, 13f), full(8)) }
@@ -633,7 +581,7 @@ class QuestHelperTool(
     private fun tableRow(a: String, b: String, bold: Boolean): View = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         addView(label(a, 12f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-        addView(label(b, 12f, bold = bold).apply { if (!bold) setTextColor(BLUE) },
+        addView(label(b, 12f, bold = bold).apply { if (!bold) setTextColor(Palette.ACCENT) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f))
     }
 
@@ -641,7 +589,7 @@ class QuestHelperTool(
     private fun questFacts(info: QuestBook.QuestInfo): View =
         label(listOfNotNull(if (info.miniquest) "Miniquest" else if (info.members) "Members" else "Free to play",
             info.difficulty, if (info.questPoints > 0) "${info.questPoints} Quest point" + (if (info.questPoints > 1) "s" else "") else null)
-            .filter { it.isNotEmpty() }.joinToString("  ·  "), 11f).apply { setTextColor(FADED) }
+            .filter { it.isNotEmpty() }.joinToString("  ·  "), 12f).apply { setTextColor(Palette.MUTED) }
 
     // ---------------- A quest with a step-by-step guide ----------------
 
@@ -655,109 +603,132 @@ class QuestHelperTool(
             setPadding(dp(8), dp(6), dp(8), dp(12))
         }
 
-        column.addView(titleRow(q.name, "Wiki guide") { openWiki(q.wikiPage) })
+        // One row on top: the quest's name, then two small buttons, "Details" (requirements and rewards, folded
+        // away so the step you're on comes first) and "Wiki" (the wiki's guide). One row rather than three, so the
+        // step after this one fits on a sideways screen.
+        column.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(q.name, 15f, bold = true).apply { setTextColor(Palette.ACCENT) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(foldButton("Details", showDetails) { showDetails = !showDetails; show() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
+            addView(smallButton("Wiki") { openWiki(q.wikiPage) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
+        })
+        if (showDetails) column.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // (the sync tag at the end of the quest's facts, or on its own if there are none)
+            val facts = QuestBook.quest(q.name)?.let { questFacts(it) } ?: android.view.View(context)
+            addView(syncBadge(facts), full(2))
+            addView(summary(q.name, requirements), full(6))
+            addView(detailsCard(q, requirements), full(6))
+        }, full(4))
         helpButton(q.name)?.let { column.addView(it, full(6)) }
-        QuestBook.quest(q.name)?.let { column.addView(questFacts(it), full(2)) }
-        column.addView(syncBadge(), full(6))
-        column.addView(summary(q.name, requirements), full(6))
-
-        // Before you start
-        column.foldOut(showDetails, "Requirements & rewards ▾", "Hide requirements ▴", { showDetails = !showDetails }) {
-            detailsCard(q, requirements)
-        }
         val puzzles = QuestPuzzles.forQuest(q.name)
         if (puzzles.isNotEmpty()) {
-            column.addView(smallButton("🧩 Puzzle solutions (${puzzles.size}) " + if (showPuzzles) "▴" else "▾") {
+            column.addView(foldButton("Puzzle solutions (${puzzles.size})", showPuzzles) {
                 showPuzzles = !showPuzzles
                 show()
             }, full(6))
             if (showPuzzles) puzzles.forEach { p ->
-                column.addView(smallButton("🧩 ${p.title}") { openPuzzleScreen(p) }.apply { alpha = 0.9f }, full(3))
+                column.addView(smallButton(p.title) { openPuzzleScreen(p) }, full(3))
             }
         }
 
-        // The current step, big
+        // The finished steps fold away behind a small "2 done" at the right of the box's header: tap it to list
+        // them under the box (in the header rather than a row of its own, so more of what's next fits)
+        val finished = at.coerceAtMost(steps.size)
+        val done = if (finished == 0) null else LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(36)
+            setPadding(dp(10), 0, dp(8), 0)
+            ui.press(this, null, Ui.CORNER)
+            addView(ui.mark("check", Palette.OK, 12))
+            addView(ui.text("$finished done", 12f, Palette.TEXT, 700).apply { setPadding(dp(4), 0, dp(2), 0) })
+            addView(ui.icon("down", Palette.MUTED, 14).apply { rotation = if (showFinished) 180f else 0f })
+            contentDescription = "$finished finished steps, " + if (showFinished) "shown" else "hidden"
+            setOnClickListener { showFinished = !showFinished; show() }
+            // It looks 36 dp tall, but a finger gets 44: once it's laid out, the box it sits in passes it taps from
+            // a little further down too (into the top of the box's writing, which isn't tappable itself)
+            post {
+                val box = parent?.parent as? ViewGroup ?: return@post
+                val area = android.graphics.Rect(0, 0, width, height)
+                box.offsetDescendantRectToMyCoords(this, area)
+                area.bottom = area.top + dp(Ui.TAP_SIZE)
+                box.touchDelegate = android.view.TouchDelegate(area, this)
+            }
+        }
+
+        // The current step, in the yellow "do this now" box: its section and number in the box's header row
         if (at >= steps.size) {
-            column.addView(card(CURRENT) {
-                addView(label("Quest complete! ✓", 15f, bold = true).apply { setTextColor(GO_GREEN) })
+            column.addView(ui.tipBox("Quest complete", done) {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ui.mark("check", Palette.OK, 18))
+                    addView(label("All ${steps.size} steps done.", 14f, bold = true).apply { setPadding(dp(6), 0, 0, 0) })
+                })
                 addView(button("Start over") { setPosition(q, 0); show() }, full(6))
             }, full(8))
         } else {
             val step = steps[at]
-            val section = sectionOf(q, at)
-            column.addView(card(CURRENT) {
-                addView(label(section.title, 11f, bold = true).apply { setTextColor(FADED) })
-                addView(sectionInfo(section), full(2))
-                addView(label("Step ${at + 1} of ${steps.size}" + (if (step.optional) " (optional)" else ""), 11f), full(6))
-                addView(stepBody(step), full(2))
+            val section = q.sectionAt(at)
+            column.addView(ui.tipBox("${section.title} · Step ${at + 1} of ${steps.size}" + (if (step.optional) " (optional)" else ""), done) {
+                addView(stepBody(step))
                 QuestPuzzles.forStep(q.name, section.title, step.text).forEach { p ->
-                    addView(button("🧩 Solution: ${p.title}", BLUE) { openPuzzleScreen(p) }, full(6))
+                    addView(button("Solution: ${p.title}") { openPuzzleScreen(p) }, full(6))
                 }
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    addView(button("◀ Back") { setPosition(q, at - 1); show() }.apply { alpha = if (at == 0) 0.4f else 1f },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) })
-                    addView(button("Done ✓", GO_GREEN) { setPosition(q, at + 1); show() },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply { leftMargin = dp(4) })
-                }, full(8))
+                addView(backAndDone(first = at == 0, back = { setPosition(q, at - 1); show() },
+                    done = { setPosition(q, at + 1); show() }), full(6))
             }, full(8))
         }
 
-        // Every step, by section. Tap one to jump there.
+        // Each section as a ruled table: a charcoal header bar, what it needs, then its steps. Tap a step to jump there.
+        // (The step you're on is in the box above, so it isn't listed again; nor is its section's name, which the
+        // box's header already says: the section you're in goes straight under the box with no header bar, and only
+        // if it has steps still to list, as what it needs is about the step in the box, which says what to bring.)
         var index = 0
         for (section in q.sections) {
-            column.addView(label(section.title, 13f, bold = true), full(14))
-            column.addView(sectionInfo(section), full(2))
-            for (step in section.steps) {
-                val i = index++
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(dp(4), dp(4), dp(4), dp(4))
-                    if (i == at) background = GradientDrawable().apply { setColor(ROW_BROWN); cornerRadius = dp(4).toFloat() }
-                    addView(label(if (i < at) "✓" else "${i + 1}.", 12f, bold = i == at).apply {
-                        setTextColor(if (i < at) GO_GREEN else DARK_BROWN)
-                        minWidth = dp(24)
-                    })
-                    addView(label(step.text, 12f).apply { if (i < at) setTextColor(FADED) },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    setOnClickListener { setPosition(q, i); show() }
-                }
-                column.addView(row, full(2))
+            val first = index
+            index += section.steps.size
+            val shown = (first until index).filter { i -> i != at && (i > at || showFinished) }
+            val isCurrent = at in first until index
+            if (shown.isEmpty()) continue
+            val table = ui.table(if (isCurrent) null else section.title)
+            sectionInfo(section, table)
+            for (i in shown) {
+                val step = steps[i]
+                table.addView(stepRow(i, step.text + if (step.optional) " (optional)" else "", done = i < at, current = false) {
+                    setPosition(q, i); show()
+                })
             }
+            column.addView(table, full(8))
         }
 
         scroll.addView(column)
         return scroll
     }
 
-    // The section a step belongs to
-    private fun sectionOf(q: Quest, stepIndex: Int): Section {
-        var start = 0
-        for (section in q.sections) {
-            if (stepIndex < start + section.steps.size) return section
-            start += section.steps.size
-        }
-        return q.sections.last()
-    }
-
-    // What a section needs: its items, how to get there, and whether there's fighting (and against what)
-    private fun sectionInfo(section: Section): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        if (section.items.isNotEmpty()) {
-            addView(label("Items: " + section.items.joinToString(", "), 11f))
-        }
-        if (section.recommended.isNotEmpty()) {
-            addView(label("Recommended: " + section.recommended.joinToString(", "), 11f).apply { setTextColor(FADED) }, full(1))
-        }
-        section.travel?.let { addView(label("Travel: $it", 11f).apply { setTextColor(BLUE) }, full(1)) }
+    // What a section needs, as rows of a ruled table (a shaded name cell, then its value): its items, what's
+    // recommended, how to get there, and whether there's fighting (and against what)
+    private fun sectionInfo(section: Section, table: LinearLayout) {
+        fun fact(name: String, value: String, colour: Int = Palette.TEXT, bold: Boolean = false) = table.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(ui.text(name, 11f, Palette.MUTED, 700).apply {
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+                setBackgroundColor(Palette.RAISED)
+            }, LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(label(value, 12f, bold).apply { setTextColor(colour); setPadding(dp(6), dp(4), dp(6), dp(4)) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        })
+        if (section.items.isNotEmpty()) fact("Items", section.items.joinToString(", "))
+        if (section.recommended.isNotEmpty()) fact("Recommended", section.recommended.joinToString(", "), Palette.MUTED)
+        section.travel?.let { fact("Travel", it) }
         if (section.combat == true) {
-            addView(label("⚔ Combat: bring combat gear", 11f, bold = true).apply { setTextColor(RED) }, full(1))
-            if (section.enemies.isNotEmpty()) {
-                addView(label("Enemies: " + section.enemies.joinToString(", "), 11f).apply { setTextColor(RED) }, full(1))
-            }
-        } else if (section.combat == false) {
-            addView(label("No combat", 11f).apply { setTextColor(GO_GREEN) }, full(1))
-        }
+            fact("Combat", if (section.enemies.isNotEmpty()) section.enemies.joinToString(", ") else "Bring combat gear", Palette.BAD, bold = true)
+        } else if (section.combat == false) fact("Combat", "None", Palette.OK)
     }
 
     // A step's instructions, what to say, what to bring, and any tip
@@ -765,9 +736,9 @@ class QuestHelperTool(
         orientation = LinearLayout.VERTICAL
         addView(label(step.text, 14f, bold = true))
         if (step.say.isNotEmpty()) {
-            addView(label("Choose:", 11f, bold = true), full(6))
+            addView(label("Choose:", 12f, bold = true), full(6))
             step.say.forEachIndexed { n, option ->
-                addView(label("${n + 1}. “$option”", 13f).apply { setTextColor(BLUE) }, full(1))
+                addView(label("${n + 1}. “$option”", 13f).apply { setTextColor(Palette.ACCENT) }, full(1))
             }
         }
         // leave out anything the step already mentions ("Take the hammer" doesn't need "Bring: Hammer")
@@ -776,12 +747,12 @@ class QuestHelperTool(
             !step.text.lowercase().contains(name)
         }
         if (bring.isNotEmpty()) {
-            addView(label("Bring: " + bring.joinToString(", "), 11f), full(6))
+            addView(label("Bring: " + bring.joinToString(", "), 12f), full(6))
         }
-        step.tip?.let { addView(label("Tip: $it", 11f).apply { setTypeface(typeface, Typeface.ITALIC) }, full(6)) }
+        step.tip?.let { addView(label("Tip: $it", 12f).apply { setTypeface(Typeface.create(typeface, Typeface.ITALIC)) }, full(6)) }
     }
 
-    private fun detailsCard(q: Quest, requirements: List<Req>): View = card(ROW_BROWN) {
+    private fun detailsCard(q: Quest, requirements: List<Req>): View = card() {
         fun group(title: String, lines: List<String>) {
             if (lines.isEmpty()) return
             addView(label(title, 12f, bold = true), full(6))
@@ -805,10 +776,10 @@ class QuestHelperTool(
             column.addView(label("Scan your account (Bubble Sync) to see which tasks you've done.", 12f, bold = true), full(8))
         }
         for (diary in QuestBook.diaries) {
-            column.addView(LinearLayout(context).apply {
+            column.addView(tapRow().apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(8), dp(7), dp(8), dp(7))
-                background = GradientDrawable().apply { setColor(ROW_BROWN); cornerRadius = dp(5).toFloat() }
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dp(8), dp(6), dp(8), dp(6))
                 addView(label(diary.region, 13f, bold = true))
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -821,12 +792,12 @@ class QuestHelperTool(
                             count >= total -> "${tierShort[tier.tier]} ✓"
                             else -> "${tierShort[tier.tier]} $count/$total"
                         }
-                        addView(label(text, 11f, bold = done != null && count >= total).apply {
+                        addView(label(text, 12f, bold = done != null && count >= total).apply {
                             setTextColor(when {
-                                done == null -> FADED
-                                count >= total -> GO_GREEN
-                                count > 0 -> ORANGE
-                                else -> DARK_BROWN
+                                done == null -> Palette.MUTED
+                                count >= total -> Palette.OK
+                                count > 0 -> Palette.CAUTION
+                                else -> Palette.TEXT
                             })
                         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     }
@@ -842,44 +813,34 @@ class QuestHelperTool(
                 }
             }, full(4))
         }
-        column.addView(label("E = Easy, M = Medium, H = Hard, El = Elite", 10f).apply { setTextColor(FADED) }, full(8))
+        column.addView(label("E = Easy, M = Medium, H = Hard, El = Elite", 12f).apply { setTextColor(Palette.MUTED) }, full(8))
     }
 
     private fun diaryScreen(region: String): View = page {
         val diary = QuestBook.diaries.firstOrNull { it.region == region } ?: return@page
         val data = sync.cached
         addView(titleRow("$region Diary", "Wiki page") { openWiki(QuestBook.wikiUrl("${region}_Diary")) })
-        addView(syncBadge(), full(6))
 
         // Tier buttons
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            diary.tiers.forEachIndexed { i, tier ->
-                val done = data?.diaryTasks(region, tier.tier)
-                val finished = done != null && done.count { it } >= tier.tasks.size
-                addView(tabButton(tier.tier + if (finished) " ✓" else "", i == openTier) {
-                    openTier = i; closeSections(); show(keepScroll = false)
-                }.apply { textSize = 11f },
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (i > 0) leftMargin = dp(2); if (i < diary.tiers.size - 1) rightMargin = dp(2)
-                    })
-            }
+        // (just the gold frame on the picked tier, no ticks: the list and each tier's "diary complete ✓" say what's done)
+        addView(ui.choices(diary.tiers.mapIndexed { i, tier -> i to tier.tier }, openTier, tick = false) {
+            openTier = it; closeSections(); show(keepScroll = false)
         }, full(8))
 
         val tier = diary.tiers[openTier.coerceIn(0, diary.tiers.size - 1)]
         val done = data?.diaryTasks(region, tier.tier)
         val count = done?.count { it } ?: 0
-        addView(label(when {
+        addView(syncBadge(label(when {
             done == null -> "${tier.tasks.size} tasks"
             count >= tier.tasks.size -> "${tier.tier} diary complete ✓"
             else -> "$count of ${tier.tasks.size} tasks done"
         }, 13f, bold = true).apply {
-            setTextColor(if (done != null && count >= tier.tasks.size) GO_GREEN else DARK_BROWN)
-        }, full(8))
+            setTextColor(if (done != null && count >= tier.tasks.size) Palette.OK else Palette.TEXT)
+        }), full(8))
 
         // Everything the tier needs, and its rewards
-        foldOut(showDetails, "All requirements & rewards ▾", "Hide requirements ▴", { showDetails = !showDetails }) {
-            card(ROW_BROWN) {
+        foldOut(showDetails, "All requirements & rewards", "Hide requirements", { showDetails = !showDetails }) {
+            card() {
                 addView(label("To do every ${tier.tier} task you need", 12f, bold = true))
                 if (tier.requirements.isEmpty()) addView(label("Nothing special", 12f), full(2))
                 reqRows(this, tier.requirements, data, 0, "$region/${tier.tier}")
@@ -895,8 +856,8 @@ class QuestHelperTool(
         val items = QuestBook.itemsStillNeeded(tier, done)
         if (items.isNotEmpty()) {
             val title = if (done == null) "Items for every task" else "Items you still need"
-            foldOut(showItems, "$title (${items.size}) ▾", "Hide items ▴", { showItems = !showItems }) {
-                card(ROW_BROWN) {
+            foldOut(showItems, "$title (${items.size})", "Hide items", { showItems = !showItems }) {
+                card() {
                     addView(label(title, 12f, bold = true))
                     items.forEach { addView(label("• $it", 12f), full(1)) }
                 }
@@ -904,7 +865,7 @@ class QuestHelperTool(
         }
 
         if (done != null) {
-            addView(smallButton(if (hideDoneTasks) "☑ Hide finished tasks" else "☐ Hide finished tasks") {
+            addView(toggle("Hide finished tasks", hideDoneTasks) {
                 hideDoneTasks = !hideDoneTasks
                 show()
             }, full(6))
@@ -913,24 +874,24 @@ class QuestHelperTool(
         tier.tasks.forEachIndexed { i, task ->
             val isDone = done?.getOrNull(i) == true
             if (isDone && hideDoneTasks) return@forEachIndexed
-            addView(card(if (isDone) ROW_BROWN else CURRENT) {
+            addView(card(current = !isDone) {
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     addView(label(if (isDone) "✓" else "${i + 1}.", 13f, bold = true).apply {
-                        setTextColor(if (isDone) GO_GREEN else DARK_BROWN)
+                        setTextColor(if (isDone) Palette.OK else Palette.TEXT)
                         minWidth = dp(24)
                     })
-                    addView(label(task.name, 13f, bold = true).apply { if (isDone) setTextColor(FADED) },
+                    addView(label(task.name, 13f, bold = true).apply { if (isDone) setTextColor(Palette.MUTED) },
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 })
                 if (!isDone) {
                     task.steps.forEach { addView(label(it, 12f), full(3)) }
                     if (task.requirements.isNotEmpty()) {
-                        addView(label("Needs:", 11f, bold = true), full(6))
+                        addView(label("Needs:", 12f, bold = true), full(6))
                         reqRows(this, task.requirements, data, 0, "$region/${tier.tier}/$i")
                     }
                     if (task.items.isNotEmpty()) {
-                        addView(label("Bring: " + task.items.joinToString(", "), 11f), full(6))
+                        addView(label("Bring: " + task.items.joinToString(", "), 12f), full(6))
                     }
                 }
             }, full(5))
@@ -945,10 +906,10 @@ class QuestHelperTool(
         for (req in reqs) {
             val c = QuestBook.check(req, data)
             val (mark, color) = when (c.met) {
-                Met.YES -> "✓" to GO_GREEN
-                Met.NO -> "✗" to RED
-                Met.PARTLY -> "✗" to ORANGE
-                Met.UNKNOWN -> "•" to DARK_BROWN
+                Met.YES -> "check" to Palette.OK
+                Met.NO -> "close" to Palette.BAD
+                Met.PARTLY -> "close" to Palette.CAUTION
+                Met.UNKNOWN -> "dot" to Palette.MUTED
             }
             val key = "$path>${(req as? Req.QuestDone)?.quest}"
             val sub = (req as? Req.QuestDone)?.let { QuestBook.quest(it.quest) }?.requirements.orEmpty()
@@ -959,7 +920,10 @@ class QuestHelperTool(
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(12) * depth, dp(1), 0, dp(1))
                 addView(label(if (canOpen) (if (isOpen) "▾" else "▸") else "", 12f, bold = true).apply { minWidth = dp(12) })
-                addView(label("$mark ${c.text}", 12f, bold = c.met == Met.NO).apply { setTextColor(color) },
+                addView(ui.mark(mark, color, 12).apply {
+                    (layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(3); rightMargin = dp(4) }
+                })
+                addView(label(c.text, 12f, bold = c.met == Met.NO).apply { setTextColor(if (c.met == Met.UNKNOWN) Palette.TEXT else color) },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 if (canOpen) setOnClickListener {
                     if (isOpen) expanded.remove(key) else expanded.add(key)
@@ -975,15 +939,15 @@ class QuestHelperTool(
         val data = sync.cached
         val state = data?.questState(name)
         val (text, color) = when {
-            data == null -> "Scan your account (Bubble Sync) to check your requirements." to DARK_BROWN
-            state == Account.FINISHED -> "You've already finished this quest ✓" to GO_GREEN
+            data == null -> "Scan your account (Bubble Sync) to check your requirements." to Palette.TEXT
+            state == Account.FINISHED -> "You've already finished this quest ✓" to Palette.OK
             // a quest the plugin's RuneLite doesn't know yet (a new one): you may have done it already
-            state == null -> "Your last scan doesn't include this quest yet, so it can't tell if you've done it." to DARK_BROWN
+            state == null -> "Your last scan doesn't include this quest yet, so it can't tell if you've done it." to Palette.TEXT
             else -> {
                 val missing = QuestBook.missing(requirements, data).map { QuestBook.check(it, data).text.substringBefore(" (") }
                 if (missing.isEmpty()) "You meet every requirement ✓" +
-                    (if (state == Account.IN_PROGRESS) " (quest started)" else "") to GO_GREEN
-                else "Missing ${missing.size}: ${missing.joinToString(", ")}" to RED
+                    (if (state == Account.IN_PROGRESS) " (quest started)" else "") to Palette.OK
+                else "Missing ${missing.size}: ${missing.joinToString(", ")}" to Palette.BAD
             }
         }
         return label(text, 13f, bold = true).apply { setTextColor(color) }
@@ -991,15 +955,16 @@ class QuestHelperTool(
 
     // ---------------- Your account (Bubble Sync) ----------------
 
-    // The little ✓/✗ tag; tapping it opens the Bubble Sync tool
-    private fun syncBadge(): View = SyncBadge.row(context, sync) { openSync() }
+    // The ✓/Not synced tag at the end of a row, after `first`; tapping it opens the Bubble Sync tool
+    private fun syncBadge(first: View): View = SyncBadge.beside(context, sync, first) { openSync() }
 
     // ---------------- Small building blocks ----------------
 
     private fun titleRow(title: String, buttonText: String, onClick: () -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(label(title, 16f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(label(title, 16f, bold = true).apply { setTextColor(Palette.ACCENT) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(smallButton(buttonText, onClick))
     }
 
@@ -1011,46 +976,86 @@ class QuestHelperTool(
         })
     }
 
-    private fun card(color: Int, fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
+    // A block in a thin ruled outline; the step you're on (current = true) goes in the yellow "do this now" box
+    private fun card(current: Boolean = false, fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(8), dp(10), dp(10))
-        background = GradientDrawable().apply {
-            setColor(color)
-            setStroke(dp(1), BUTTON_BROWN)
-            cornerRadius = dp(6).toFloat()
-        }
+        background = if (current) ui.box(Palette.TIP, Palette.TIP_EDGE) else ui.box(Palette.BG, Palette.RULE)
         fill()
     }
 
     private fun full(top: Int = 0) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-    private fun button(text: String, color: Int = BUTTON_BROWN, onClick: () -> Unit) = TextView(context).apply {
-        this.text = text
-        textSize = 13f
-        setTextColor(Color.WHITE)
+    private val GOLD = Ui.ButtonStyle.GOLD
+
+    // A button at least 44 tall; GOLD for the page's main action (Done, Open GitHub)
+    private fun button(text: String, style: Ui.ButtonStyle = Ui.ButtonStyle.PLAIN, onClick: () -> Unit) =
+        ui.button(text, style, onClick).apply { minWidth = 0; minimumWidth = 0 }
+
+    private fun smallButton(text: String, onClick: () -> Unit) = button(text, onClick = onClick).apply { textSize = 12f }
+
+    // A button that opens a section underneath it; its arrow points up once the section is open
+    private fun foldButton(text: String, open: Boolean, onClick: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        setPadding(dp(6), dp(8), dp(6), dp(8))
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(6).toFloat() }
+        minimumHeight = dp(Ui.TAP_SIZE)
+        setPadding(dp(10), 0, dp(10), 0)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
+        addView(ui.oneLine(ui.text(text, 12f, Palette.TEXT, 600)))
+        addView(ui.icon("down", Palette.MUTED, 16).apply { rotation = if (open) 180f else 0f },
+            LinearLayout.LayoutParams(dp(16), dp(16)).apply { leftMargin = dp(6) })
         setOnClickListener { onClick() }
     }
 
-    private fun smallButton(text: String, onClick: () -> Unit) = button(text, onClick = onClick).apply {
-        textSize = 11f
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+    // A tick box with its words, for the "Hide finished" settings
+    private fun toggle(text: String, on: Boolean, onClick: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(Ui.TAP_SIZE)
+        setPadding(dp(4), 0, dp(4), 0)
+        ui.press(this, null, Ui.CORNER)
+        addView(FrameLayout(context).apply {
+            background = ui.box(if (on) Palette.HEAD else Palette.RAISED, if (on) Palette.BORDER else Palette.RULE)
+            if (on) addView(ui.icon("check", Palette.ON_HEAD, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(22), dp(22)))
+        addView(ui.text(text, 13f).apply { setPadding(dp(10), 0, 0, 0) })
+        contentDescription = text + if (on) ", on" else ", off"
+        setOnClickListener { onClick() }
     }
 
-    // A tab: darker when it's the one showing
-    private fun tabButton(text: String, selected: Boolean, onClick: () -> Unit) =
-        button(text, if (selected) SELECTED_BROWN else BUTTON_BROWN, onClick).apply {
-            setPadding(dp(4), dp(7), dp(4), dp(7))
-            if (selected) setTypeface(typeface, Typeface.BOLD)
-        }
-
-    private fun label(text: String, size: Float, bold: Boolean = false) = TextView(context).apply {
-        this.text = text
-        textSize = size
-        setTextColor(DARK_BROWN)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+    // A numbered step in a list (a tick once it's done); tap it to go to that step. The step you're on is in the
+    // yellow box (current), and a finished step is struck through, like a ticked-off line in a guide.
+    private fun stepRow(i: Int, text: String, done: Boolean, current: Boolean, onClick: () -> Unit) = tapRow(highlight = current).apply {
+        gravity = Gravity.TOP
+        minimumHeight = 0
+        setPadding(dp(6), dp(5), dp(6), dp(5))
+        addView(FrameLayout(context).apply {
+            if (done) addView(ui.mark("check", Palette.OK), FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER_VERTICAL))
+            else addView(label("${i + 1}.", 12f, bold = current).apply { if (!current) setTextColor(Palette.MUTED) })
+        }, LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(label(text, 12f).apply {
+            if (done) { setTextColor(Palette.MUTED); paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        setOnClickListener { onClick() }
     }
+
+    // Back and Done under the step you're on (Back is faded on the first step)
+    private fun backAndDone(first: Boolean, back: () -> Unit, done: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        addView(button("Back", onClick = back).apply { alpha = if (first) 0.4f else 1f },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) })
+        addView(button("Done", GOLD, done),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply { leftMargin = dp(4) })
+    }
+
+    // A row in a list you can tap, with a ripple; the step you're on (or the open item) in the yellow "this one" box
+    private fun tapRow(highlight: Boolean = false) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(Ui.TAP_SIZE)
+        ui.press(this, if (highlight) Palette.TIP else null, Ui.CORNER, if (highlight) Palette.TIP_EDGE else null)
+    }
+
+    private fun label(text: String, size: Float, bold: Boolean = false) = ui.text(text, size, Palette.TEXT, if (bold) 600 else 400)
 }

@@ -32,14 +32,18 @@ object UpdateChecker {
         return if (isNewer(latest, installedVersion(context))) State.UPDATE_AVAILABLE else State.UP_TO_DATE
     }
 
-    // Asks GitHub for the latest release, then calls onChecked on the main thread
-    fun check(context: Context, onChecked: () -> Unit) {
+    // Asks GitHub for the latest release, then calls onChecked on the main thread with whether the answer came back.
+    // At most once an hour, worked or not (offline, or GitHub saying no, doesn't ask again every time the app comes
+    // back to the front); now = true is a tap on "Check now", which asks straight away.
+    fun check(context: Context, now: Boolean = false, onChecked: (worked: Boolean) -> Unit) {
         if (checking) return
         val app = context.applicationContext
-        val last = prefs(app).getLong("checked_at", 0L)
-        if (System.currentTimeMillis() - last in 0 until RECHECK_AFTER_MS) return   // (what it found then is still shown)
+        val last = prefs(app).getLong("tried_at", 0L)
+        if (!now && System.currentTimeMillis() - last in 0 until RECHECK_AFTER_MS) return   // (what it found then is still shown)
+        prefs(app).edit { putLong("tried_at", System.currentTimeMillis()) }
         checking = true
         Thread {
+            var worked = false
             try {
                 val c = URL(LATEST_API).openConnection() as HttpURLConnection
                 c.setRequestProperty("User-Agent", "OldSchoolBubbleTool")
@@ -53,13 +57,12 @@ object UpdateChecker {
                         if (tag.isNotEmpty() && !j.optBoolean("draft") && !j.optBoolean("prerelease")) {
                             prefs(app).edit { putString("latest", tag) }
                         }
-                        // (only once the answer was read: a reply cut off halfway is tried again next time)
-                        prefs(app).edit { putLong("checked_at", System.currentTimeMillis()) }
+                        worked = true   // (only once the answer was read: a reply cut off halfway didn't work)
                     }
                 } finally { c.disconnect() }
             } catch (e: Exception) { }
             checking = false
-            Handler(Looper.getMainLooper()).post(onChecked)
+            Handler(Looper.getMainLooper()).post { onChecked(worked) }
         }.start()
     }
 

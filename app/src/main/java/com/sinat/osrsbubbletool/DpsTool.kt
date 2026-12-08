@@ -1,11 +1,8 @@
 package com.sinat.osrsbubbletool
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JsResult
@@ -13,9 +10,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.sinat.osrsbubbletool.Palette.BUTTON_BROWN
-import com.sinat.osrsbubbletool.Palette.DARK_BROWN
-import com.sinat.osrsbubbletool.Palette.PARCHMENT
 import org.json.JSONObject
 
 // The DPS Calculator tool: the wiki's calculator, plus "Import my gear", which reads your equipment tab from the screen
@@ -79,6 +73,7 @@ class DpsTool(
         """
     }
 
+    private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
     private val calculatorItems = CalculatorItems.shared(context)   // the calculator's item list
     // Items that look exactly alike share an icon (assets/items/canvas.tsv; no pictures are read)
@@ -89,10 +84,22 @@ class DpsTool(
     private var web: WebView? = null
     private var status: TextView? = null
     private var busy = false
+    private var overlaysHidden = false   // the bubble and windows are hidden for the screenshot (see importGear)
+    @Volatile private var destroyed = false   // the bubble closed or the tools were built again: an import still going is dropped
 
-    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = ui.dp(value)
 
     // ---------------- Called by BubbleService ----------------
+
+    // The bubble is closing, or the tools are being built again (dark mode, text size): an import still going stops
+    // here, so it doesn't take a screenshot or write into the calculator's page after that page is gone
+    fun destroy() {
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        if (overlaysHidden) { overlaysHidden = false; setOverlaysVisible(true) }   // (stopped mid-screenshot: shown again)
+        web = null
+        status = null
+    }
 
     fun buildView(webView: WebView): View {
         web = webView
@@ -114,15 +121,13 @@ class DpsTool(
         val buttons = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            setBackgroundColor(PARCHMENT)
-            addView(button("Import my gear") { importGear() }, LinearLayout.LayoutParams(
+            setBackgroundColor(Palette.SURFACE)
+            addView(ui.button("Import my gear", Ui.ButtonStyle.GOLD) { importGear() }, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
-        val statusView = TextView(context).apply {
-            textSize = 12f
-            setTextColor(DARK_BROWN)
-            setBackgroundColor(PARCHMENT)
+        val statusView = ui.text("", 12f).apply {
+            setBackgroundColor(Palette.SURFACE)
             setPadding(dp(8), 0, dp(8), dp(4))
             visibility = View.GONE
         }
@@ -138,20 +143,7 @@ class DpsTool(
         }
     }
 
-    // ---------------- Small building blocks ----------------
-
-    private fun button(label: String, onClick: () -> Unit) = TextView(context).apply {
-        text = label
-        textSize = 13f
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
-        setPadding(dp(6), dp(6), dp(6), dp(6))
-        background = GradientDrawable().apply {
-            setColor(BUTTON_BROWN)
-            cornerRadius = dp(6).toFloat()
-        }
-        setOnClickListener { onClick() }
-    }
+    // ---------------- The status line ----------------
 
     private fun showStatus(text: String?) {
         status?.text = text ?: ""
@@ -161,10 +153,11 @@ class DpsTool(
     // ---------------- Importing ----------------
 
     private fun importGear() {
-        if (busy) return
+        if (busy || destroyed) return
         if (!capture.isActive) {
             showStatus("Waiting for screen-capture permission...")
             capture.request { ok ->
+                if (destroyed) return@request
                 if (ok) importGear()
                 else showStatus("Couldn't turn on screen capture: ${capture.lastError}.")
             }
@@ -174,9 +167,11 @@ class DpsTool(
         busy = true
         capture.matchScreenSize()
         setOverlaysVisible(false)
+        overlaysHidden = true
         handler.postDelayed({
             val shot = capture.grab()
             setOverlaysVisible(true)
+            overlaysHidden = false
             if (shot == null) {
                 busy = false
                 showStatus("Couldn't capture the screen. Try again.")
@@ -184,20 +179,24 @@ class DpsTool(
             }
             showStatus("Reading your gear...")
             // (the item list is loaded first, in the background, if no tool has loaded it yet)
-            ItemCatalog.get(context) { data -> Thread {
-                val result = try {
-                    val pixels = LightBoxReader.Pixels(shot)
-                    shot.recycle()   // (the screenshot is let go once its pixels are read)
-                    read(pixels, data)
-                } catch (_: Throwable) {
-                    // e.g. out of memory on an older phone: say so, and let Import be tapped again
-                    Result(null, "Couldn't read your gear. Try again.")
-                }
-                handler.post {
-                    busy = false
-                    if (result.gear != null) loadIntoCalculator(result.gear, result.text) else showStatus(result.text)
-                }
-            }.start() }
+            ItemCatalog.get(context) { data ->
+                if (destroyed) { shot.recycle(); return@get }
+                Thread {
+                    val result = try {
+                        val pixels = LightBoxReader.Pixels(shot)
+                        shot.recycle()   // (the screenshot is let go once its pixels are read)
+                        read(pixels, data)
+                    } catch (_: Throwable) {
+                        // e.g. out of memory on an older phone: say so, and let Import be tapped again
+                        Result(null, "Couldn't read your gear. Try again.")
+                    }
+                    handler.post {
+                        if (destroyed) return@post   // (the calculator's page is gone)
+                        busy = false
+                        if (result.gear != null) loadIntoCalculator(result.gear, result.text) else showStatus(result.text)
+                    }
+                }.start()
+            }
         }, CAPTURE_DELAY_MS)
     }
 

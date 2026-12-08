@@ -16,7 +16,7 @@ import kotlin.random.Random
 
 // The Zen Garden's placed things, worked out from their seed: a stone (or a little group), a bonsai, a lantern's roof
 // or a flower clump, as a look: for each square in a box around its middle, how tall it stands, its colour and how
-// far inside its outline the square is. The garden presses looks into the sand (SandGardenView.bakeLook). No Android
+// far inside its outline the square is. The garden presses looks into the sand (SandGardenView.bake). No Android
 // parts, so it's tested on the PC (ZenThingsTest). See docs/zen-garden.md.
 object ZenThings {
 
@@ -58,7 +58,7 @@ object ZenThings {
         intArrayOf(colour("#183022"), colour("#386545"), colour("#93BA7C")),
         intArrayOf(colour("#4A1A10"), colour("#A8402A"), colour("#F09A50")),
     )
-    // the kinds of flower (see makeFlowerLooks), each with its blossom colours, and its leaves (dark, light, vein):
+    // the kinds of flower (see makeFlowers), each with its blossom colours, and its leaves (dark, light, vein):
     // camellia (deep pink, red, white, coral), chrysanthemum (magenta, yellow, white, rust), cherry blossom
     // (pale pinks, white)
     const val CAMELLIA = 0

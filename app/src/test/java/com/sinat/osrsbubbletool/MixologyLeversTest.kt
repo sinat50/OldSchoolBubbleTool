@@ -544,6 +544,13 @@ class MixologyLeversTest {
         // The compass can't be found (something covers it): no telling south from north, so no dots
         dots.look(2_000, row, null, stillThere = false)
         assertNull(dots.levers)
+        // The compass read from its needle alone (the rim marks not found: up to 18° wrong either way): 15° from
+        // south could really be 33°, too far, so no dots; 5° is 23° at most, so they show
+        val needleOnly = MixologyLevers.Dots()
+        needleOnly.lookTwice(3_000, row, MixologyLevers.Compass(105.0, 1956.0, 66.0, false))
+        assertNull(needleOnly.levers)
+        needleOnly.lookTwice(4_000, row, MixologyLevers.Compass(95.0, 1956.0, 66.0, false))
+        assertNotNull(needleOnly.levers)
     }
 
     @Test

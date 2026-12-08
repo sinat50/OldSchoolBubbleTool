@@ -68,6 +68,8 @@ class PuzzleScreenshotsTest {
             val match = TileMatcher.identify(shot.pixels(area), area.width, area.height, puzzles)!!
             assertEquals("$name: which puzzle", "Troll", match.puzzleName)
             assertEquals("$name: layout", layout.toList(), match.board.toList())
+            assertNull("$name: sure enough (${match.numbers()})", match.doubt())
+            println("$name: ${match.numbers()}")
 
             // while guiding: the empty space is spotted, and the frame counts as still there
             assertEquals("$name: empty space", layout.indexOf(TileMatcher.EMPTY), PuzzleFinder.emptySpace(shot, area))

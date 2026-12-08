@@ -30,31 +30,34 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         private val TREE = "#4E7A34".toColorInt()
         private val STUMP = "#8B5A2B".toColorInt()
         private val MARK = "#3E7A2E".toColorInt()
-        // the other colours used while drawing, read once here rather than on every draw
-        private val C_2B2B30 = "#2B2B30".toColorInt()
-        private val C_3667E0 = "#3667E0".toColorInt()
-        private val C_3C3D44 = "#3C3D44".toColorInt()
-        private val C_3CD6E0 = "#3CD6E0".toColorInt()
-        private val C_3DBB4A = "#3DBB4A".toColorInt()
-        private val C_55555C = "#55555C".toColorInt()
-        private val C_5A2E0C = "#5A2E0C".toColorInt()
-        private val C_6E6E76 = "#6E6E76".toColorInt()
-        private val C_9A9AA3 = "#9A9AA3".toColorInt()
-        private val C_B03A2E = "#B03A2E".toColorInt()
-        private val C_B89A63 = "#B89A63".toColorInt()
-        private val C_C8C8D0 = "#C8C8D0".toColorInt()
-        private val C_C9A04A = "#C9A04A".toColorInt()
-        private val C_C9A233 = "#C9A233".toColorInt()
-        private val C_C9C9D6 = "#C9C9D6".toColorInt()
-        private val C_D0201A = "#D0201A".toColorInt()
-        private val C_D845C8 = "#D845C8".toColorInt()
-        private val C_DCC99C = "#DCC99C".toColorInt()
-        private val C_E03A2F = "#E03A2F".toColorInt()
-        private val C_E4E4EA = "#E4E4EA".toColorInt()
-        private val C_E8D24A = "#E8D24A".toColorInt()
-        private val C_E9DAB5 = "#E9DAB5".toColorInt()
-        private val C_F2D23A = "#F2D23A".toColorInt()
-        private val C_F4EEDD = "#F4EEDD".toColorInt()
+        // the light puzzles: the seal you're aiming for, landmarks, a mirror, and each colour of crystal
+        private val TARGET = "#B03A2E".toColorInt()
+        private val LANDMARK = "#B89A63".toColorInt()
+        private val MIRROR = "#F4EEDD".toColorInt()
+        private val CRYSTAL_RED = "#E03A2F".toColorInt()
+        private val CRYSTAL_GREEN = "#3DBB4A".toColorInt()
+        private val CRYSTAL_BLUE = "#3667E0".toColorInt()
+        private val CRYSTAL_YELLOW = "#F2D23A".toColorInt()
+        private val CRYSTAL_CYAN = "#3CD6E0".toColorInt()
+        private val CRYSTAL_MAGENTA = "#D845C8".toColorInt()
+        private val CRYSTAL_CLEAR = "#C9C9D6".toColorInt()
+        // The Forsaken Tower's power grid
+        private val POWER_FRAME = "#2B2B30".toColorInt()
+        private val POWER_TILE = "#3C3D44".toColorInt()
+        private val POWER_LINE = "#C9A04A".toColorInt()
+        // Tower of Life's pipe machine
+        private val MACHINE = "#6E6E76".toColorInt()
+        private val MACHINE_INSIDE = "#55555C".toColorInt()
+        private val PIPE = "#E4E4EA".toColorInt()
+        private val PIPE_EDGE = "#9A9AA3".toColorInt()
+        private val OUTLET = "#C8C8D0".toColorInt()
+        // Icthlarin's Little Helper's door tiles
+        private val DOOR_FRAME = "#C9A233".toColorInt()
+        private val DOOR_LIT = "#E8D24A".toColorInt()
+        private val DOOR_DARK = "#5A2E0C".toColorInt()
+        private val DOOR_NUMBER = "#D0201A".toColorInt()
+        // the darker squares of a marked grid (the lighter ones are BG)
+        private val CHECKER = "#DCC99C".toColorInt()
     }
 
     private val density = resources.displayMetrics.density
@@ -118,12 +121,12 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         QuestPuzzles.SOTE_LANDMARKS.firstOrNull { it.label == target }?.let { seal ->
             val label = if (seal.floor == floor) target
                 else "Seal: " + when (seal.floor) { 0 -> "bottom floor"; 1 -> "middle floor"; else -> "top floor" }
-            text.textSize = 10 * density; text.textAlign = Paint.Align.RIGHT; text.color = C_B03A2E
+            text.textSize = 10 * density; text.textAlign = Paint.Align.RIGHT; text.color = TARGET
             val tx = width - 28 * density
             canvas.drawText(label, tx, 15 * density, text)
             text.textAlign = Paint.Align.CENTER; text.color = INK
             if (seal.floor == floor) {
-                line.color = C_B03A2E; line.strokeWidth = 2f * density
+                line.color = TARGET; line.strokeWidth = 2f * density
                 canvas.drawCircle(tx - text.measureText(label) - 9 * density, 11 * density, 5 * density, line)
             }
         }
@@ -142,12 +145,12 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         for (p in QuestPuzzles.SOTE_PILLARS) {
             if (p.floor != floor) continue
             fill.color = GRID
-            canvas.drawCircle(px(QuestPuzzles.pillarX(p.col)), py(QuestPuzzles.pillarY(p.row)), cell * 0.14f, fill)
+            canvas.drawCircle(px(QuestPuzzles.pillarX(p.col)), py(QuestPuzzles.pillarY(p.floor, p.col, p.row)), cell * 0.14f, fill)
         }
 
         val onFloor = steps.withIndex().filter { it.value.floor == floor }
         fun sx(s: QuestPuzzles.LightStep) = px(QuestPuzzles.pillarX(s.col))
-        fun sy(s: QuestPuzzles.LightStep) = py(QuestPuzzles.pillarY(s.row))
+        fun sy(s: QuestPuzzles.LightStep) = py(QuestPuzzles.pillarY(s.floor, s.col, s.row))
 
         // pieces still to come: faint outlines with their step number
         for ((i, s) in onFloor) {
@@ -189,11 +192,11 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
                 for (k in 0..2) canvas.drawLine(x - r + (k + 1) * r * 0.66f, y + r - k * r * 0.66f, x - r + (k + 1) * r * 0.66f, y + r - (k + 1) * r * 0.66f, line)
             }
             "dispenser", "exit", "handhold" -> {
-                fill.color = C_B89A63
+                fill.color = LANDMARK
                 canvas.drawRect(x - r, y - r * 0.7f, x + r, y + r * 0.7f, fill)
             }
             "seal" -> {
-                line.color = if (target) C_B03A2E else FADED
+                line.color = if (target) TARGET else FADED
                 line.strokeWidth = (if (target) 3f else 1.5f) * density
                 canvas.drawCircle(x, y, r * if (target) 1.3f else 1f, line)
             }
@@ -215,7 +218,7 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
             canvas.drawCircle(x, y, r * 1.25f, fill)
         }
         if (s.item == "mirror") {
-            fill.color = if (current) Color.WHITE else C_F4EEDD
+            fill.color = if (current) Color.WHITE else MIRROR
             canvas.drawRect(x - r * 0.75f, y - r * 0.75f, x + r * 0.75f, y + r * 0.75f, fill)
             line.color = INK; line.strokeWidth = 1.2f * density
             canvas.drawRect(x - r * 0.75f, y - r * 0.75f, x + r * 0.75f, y + r * 0.75f, line)
@@ -241,7 +244,8 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
                 return
             }
         }
-        val (dx, dy) = when (dir) { "north" -> 0f to -1f; "south" -> 0f to 1f; "east" -> 1f to 0f; else -> -1f to 0f }
+        val (east, north) = compass(dir)
+        val dx = east.toFloat(); val dy = -north.toFloat()   // the screen's y runs down
         val ex = x + dx * r; val ey = y + dy * r
         canvas.drawLine(x - dx * r, y - dy * r, ex, ey, line)
         // arrow head
@@ -250,14 +254,17 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         canvas.drawLine(ex, ey, ex - dx * r * 0.5f - hx * r * 0.45f, ey - dy * r * 0.5f - hy * r * 0.45f, line)
     }
 
+    // One step towards "north", "south", "east" or "west", in game tiles (east is +x, north is +y)
+    private fun compass(dir: String): Pair<Int, Int> = when (dir) { "north" -> 0 to 1; "south" -> 0 to -1; "east" -> 1 to 0; else -> -1 to 0 }
+
     private fun crystalColour(item: String): Int = when {
-        item.startsWith("red") -> C_E03A2F
-        item.startsWith("green") -> C_3DBB4A
-        item.startsWith("blue") -> C_3667E0
-        item.startsWith("yellow") -> C_F2D23A
-        item.startsWith("cyan") -> C_3CD6E0
-        item.startsWith("magenta") -> C_D845C8
-        else -> C_C9C9D6   // fractured / clear
+        item.startsWith("red") -> CRYSTAL_RED
+        item.startsWith("green") -> CRYSTAL_GREEN
+        item.startsWith("blue") -> CRYSTAL_BLUE
+        item.startsWith("yellow") -> CRYSTAL_YELLOW
+        item.startsWith("cyan") -> CRYSTAL_CYAN
+        item.startsWith("magenta") -> CRYSTAL_MAGENTA
+        else -> CRYSTAL_CLEAR   // fractured / clear
     }
 
     // ---------------- Rubble and trees: which tile, and which side to stand on ----------------
@@ -303,7 +310,7 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         }
 
         // the tile to use now, and where to stand
-        val (dx, dy) = when (cur.side) { "north" -> 0 to 1; "south" -> 0 to -1; "east" -> 1 to 0; else -> -1 to 0 }
+        val (dx, dy) = compass(cur.side)
         val tx = rx(cur.x) + cell / 2; val ty = ry(cur.y) + cell / 2
         val px = rx(cur.x + dx) + cell / 2; val py = ry(cur.y + dy) + cell / 2
         line.color = HIGHLIGHT; line.strokeWidth = 3f * density
@@ -325,12 +332,12 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         val cell = size / n
         val left = (width - cell * n) / 2f
         val top = (height - cell * n) / 2f
-        fill.color = C_2B2B30
+        fill.color = POWER_FRAME
         canvas.drawRect(left - 4 * density, top - 4 * density, left + cell * n + 4 * density, top + cell * n + 4 * density, fill)
-        val gold = C_C9A04A
+        val gold = POWER_LINE
         for (r in 0 until n) for (c in 0 until n) {
             val x = left + c * cell; val y = top + r * cell
-            fill.color = C_3C3D44
+            fill.color = POWER_TILE
             canvas.drawRect(x + 1.5f * density, y + 1.5f * density, x + cell - 1.5f * density, y + cell - 1.5f * density, fill)
             val t = d.rows[r][c]
             val cx = x + cell / 2; val cy = y + cell / 2
@@ -355,13 +362,13 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         val ox = (width - 350 * s) / 2f; val oy = (height - 383 * s) / 2f
         fun px(v: Float) = ox + (v - 225f) * s
         fun py(v: Float) = oy + (v - 33f) * s
-        fill.color = C_6E6E76
+        fill.color = MACHINE
         canvas.drawRoundRect(RectF(px(245f), py(40f), px(555f), py(330f)), 10 * s, 10 * s, fill)
-        fill.color = C_55555C
+        fill.color = MACHINE_INSIDE
         canvas.drawRect(px(262f), py(58f), px(540f), py(320f), fill)
 
-        val pipe = C_E4E4EA
-        val edge = C_9A9AA3
+        val pipe = PIPE
+        val edge = PIPE_EDGE
         fun run(width: Float, colour: Int, vararg pts: Float) {
             val p = Path()
             p.moveTo(px(pts[0]), py(pts[1]))
@@ -392,7 +399,7 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         pipes(30f, edge)
         pipes(24f, pipe)
         // the four outlets and the inlet
-        fill.color = C_C8C8D0
+        fill.color = OUTLET
         for (x in listOf(297f, 365f, 432f, 502f)) canvas.drawRoundRect(RectF(px(x - 26f), py(58f), px(x + 26f), py(76f)), 4 * s, 4 * s, fill)
         canvas.drawRoundRect(RectF(px(373f), py(298f), px(427f), py(322f)), 4 * s, 4 * s, fill)
     }
@@ -404,17 +411,17 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         val cell = size / max(d.cols, d.rows)
         val left = (width - cell * d.cols) / 2f
         val top = (height - cell * d.rows) / 2f
-        fill.color = C_C9A233
+        fill.color = DOOR_FRAME
         canvas.drawRect(left - 5 * density, top - 5 * density, left + cell * d.cols + 5 * density, top + cell * d.rows + 5 * density, fill)
         for (r in 0 until d.rows) for (c in 0 until d.cols) {
             val i = r * d.cols + c
             val x = left + c * cell; val y = top + r * cell
-            fill.color = if (i in d.lit) C_E8D24A else C_5A2E0C
+            fill.color = if (i in d.lit) DOOR_LIT else DOOR_DARK
             canvas.drawRect(x + 2 * density, y + 2 * density, x + cell - 2 * density, y + cell - 2 * density, fill)
             d.clicks[i]?.let { n ->
                 fill.color = Color.WHITE
                 canvas.drawCircle(x + cell / 2, y + cell / 2, cell * 0.3f, fill)
-                text.textSize = cell * 0.4f; text.typeface = Typeface.DEFAULT_BOLD; text.color = C_D0201A
+                text.textSize = cell * 0.4f; text.typeface = Typeface.DEFAULT_BOLD; text.color = DOOR_NUMBER
                 canvas.drawText("$n", x + cell / 2, y + cell / 2 + cell * 0.14f, text)
                 text.color = INK
             }
@@ -429,7 +436,7 @@ class PuzzleDiagramView(context: Context, private val diagram: QuestPuzzles.Diag
         val left = (width - cell * d.cols) / 2f
         val top = (height - cell * d.rows) / 2f
         for (r in 0 until d.rows) for (c in 0 until d.cols) {
-            fill.color = if ((r + c) % 2 == 0) C_DCC99C else C_E9DAB5
+            fill.color = if ((r + c) % 2 == 0) CHECKER else BG
             canvas.drawRect(left + c * cell, top + r * cell, left + (c + 1) * cell, top + (r + 1) * cell, fill)
             if (r * d.cols + c in d.marked) {
                 fill.color = MARK

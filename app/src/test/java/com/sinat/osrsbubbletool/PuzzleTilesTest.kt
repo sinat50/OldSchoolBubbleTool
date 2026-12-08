@@ -26,17 +26,18 @@ class PuzzleTilesTest {
         return board
     }
 
-    // A square "screen" with 7 pixels for each of a tile's 8 x 8 colours, tinted by red, green and blue
+    // A square "screen" with 8 pixels for each of a tile's 8 x 8 colours (the middle 80% of an 80-pixel tile, as
+    // TileMatcher reads it), tinted by red, green and blue
     private fun paint(puzzle: PuzzleReferences.Puzzle, board: IntArray, tint: FloatArray): IntArray {
         val tileSize = 80
         val side = tileSize * 5
-        val margin = (tileSize - 56) / 2      // the part of each tile the summary doesn't cover
+        val margin = (tileSize - 64) / 2      // the part of each tile the summary doesn't cover
         return IntArray(side * side) { i ->
             val x = i % side
             val y = i / side
             val tile = board[(y / tileSize) * 5 + x / tileSize]
-            val cellX = ((x % tileSize - margin) / 7).coerceIn(0, 7)
-            val cellY = ((y % tileSize - margin) / 7).coerceIn(0, 7)
+            val cellX = ((x % tileSize - margin) / 8).coerceIn(0, 7)
+            val cellY = ((y % tileSize - margin) / 8).coerceIn(0, 7)
             val at = (cellY * 8 + cellX) * 3
             val colours = puzzle.tiles[tile]
             val red = (colours[at] * tint[0]).toInt().coerceIn(0, 255)
@@ -70,6 +71,24 @@ class PuzzleTilesTest {
     @Test fun the_file_has_all_seven_puzzles() {
         assertEquals(listOf("Castle", "Tree", "Troll", "Zulrah", "Cerberus", "Gnome child", "Theatre of Blood"), puzzles.map { it.name })
         for (puzzle in puzzles) assertEquals(25, puzzle.tiles.size)
+    }
+
+    // The look-alike tiles, as the game's own files show them (.scratch/puzzle-box-cache/findings.md, part 4): the
+    // Castle's 5 and 9 differ only in a strip along the top, the Tree's 0 and 4 only in the bottom right corner, and
+    // its 10 and 14 only in the top left corner. No other puzzle has any.
+    @Test fun the_file_lists_the_look_alike_tiles_and_their_corners() {
+        val pairs = puzzles.associate { p -> p.name to p.lookAlikes.map { it.a to it.b } }
+        assertEquals(listOf(5 to 9), pairs["Castle"])
+        assertEquals(listOf(0 to 4, 10 to 14), pairs["Tree"])
+        for (name in listOf("Troll", "Zulrah", "Cerberus", "Gnome child", "Theatre of Blood")) {
+            assertEquals(name, emptyList<Pair<Int, Int>>(), pairs[name])
+        }
+        val castle = puzzles[0].lookAlikes[0]
+        assertTrue("the Castle's strip is along the top", castle.top < 0.1f && castle.bottom < 0.25f && castle.left < 0.1f)
+        val treetop = puzzles[1].lookAlikes[0]
+        assertTrue("the Tree's 0 and 4: bottom right", treetop.left > 0.5f && treetop.top > 0.7f && treetop.right > 0.9f && treetop.bottom > 0.9f)
+        val sky = puzzles[1].lookAlikes[1]
+        assertTrue("the Tree's 10 and 14: top left", sky.left < 0.1f && sky.top < 0.1f && sky.right < 0.25f && sky.bottom < 0.25f)
     }
 
     @Test fun reads_every_puzzle() = checkAll(floatArrayOf(1f, 1f, 1f))

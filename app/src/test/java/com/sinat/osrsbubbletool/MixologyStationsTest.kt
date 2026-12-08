@@ -482,6 +482,41 @@ class MixologyStationsTest {
         assertNull(sent.justSentPotion(100 + MixologyStations.Sent.HOLD_MS + 1))
     }
 
+    // One bad look isn't new orders: a line not read (null: the game's menu or a tooltip over it) keeps the order
+    // known there, and other names count only when two looks running read them (whole-app review, December 2026)
+    @Test
+    fun oneBadLookIsntNewOrders() {
+        val orders = MixologyStations.Orders()
+        val first = listOf(megalite, alco, "Aqualux amalgam")
+        // The first orders seen: taken at once (nothing to forget)
+        assertEquals(MixologyStations.Orders.Seen.NEW, orders.look(first))
+        // A tooltip over the middle line: the same orders
+        assertEquals(MixologyStations.Orders.Seen.SAME, orders.look(listOf(megalite, null, "Aqualux amalgam")))
+        assertEquals(first, orders.names)
+        // Every line covered (the game's menu over the box): the same orders
+        assertEquals(MixologyStations.Orders.Seen.SAME, orders.look(listOf(null, null, null)))
+        // A misread on one look, then the orders as before: never new
+        assertEquals(MixologyStations.Orders.Seen.WAIT, orders.look(listOf(megalite, "Mystic mana amalgam", "Aqualux amalgam")))
+        assertEquals(MixologyStations.Orders.Seen.SAME, orders.look(first))
+        assertEquals(first, orders.names)
+        // Real new orders: on the second look that reads them
+        val next = listOf("Mystic mana amalgam", alco, megalite)
+        assertEquals(MixologyStations.Orders.Seen.WAIT, orders.look(next))
+        assertEquals(MixologyStations.Orders.Seen.NEW, orders.look(next))
+        assertEquals(next, orders.names)
+        // New orders with a line the game leaves empty (read as null on both looks) still count, and that line
+        // takes the name it's read with later without counting as new orders
+        val partly = listOf(megalite, null, alco)
+        assertEquals(MixologyStations.Orders.Seen.WAIT, orders.look(partly))
+        assertEquals(MixologyStations.Orders.Seen.NEW, orders.look(partly))
+        assertEquals(MixologyStations.Orders.Seen.SAME, orders.look(listOf(megalite, "Aqualux amalgam", alco)))
+        assertEquals(listOf(megalite, "Aqualux amalgam", alco), orders.names)
+        // Forgotten (a new start): the next orders read for sure are taken at once; with a line unread, after two looks
+        orders.forget()
+        assertEquals(MixologyStations.Orders.Seen.WAIT, orders.look(listOf(megalite, null, alco)))
+        assertEquals(MixologyStations.Orders.Seen.NEW, orders.look(first))
+    }
+
     // Two finished potions of a kind ordered once: that one order is done, nothing else
     @Test
     fun aSpareFinishedPotionDoesNotFinishAnotherOrder() {
@@ -491,6 +526,89 @@ class MixologyStationsTest {
         assertEquals(listOf(true, false, false), plan.done)
         assertEquals(1, plan.nextOrder)
         assertEquals(AGITATOR, plan.nextStation)
+    }
+
+    // ---- What the tool keeps about the stations from look to look (Session) ----
+
+    // The orders for the Session tests: Alco-augmentator at the Retort, Megalite liquid at the Alembic, Mixalot at
+    // the Agitator
+    private val sessionOrders = listOf(alco, megalite, "Mixalot")
+    private val sessionStations = listOf(RETORT, ALEMBIC, AGITATOR)
+
+    // One full look, as the tool does it: the station's bar (no green round it), then the plan. `bag` null = the
+    // inventory closed.
+    private fun MixologyStations.Session.fullLook(now: Long, bar: MixologyStations.Bar?, bag: List<Carried>?,
+                                                  read: List<String?> = sessionOrders) {
+        look(now, scale, bar, 0, read, bag)
+        planNext(now, read, sessionStations, bag)
+    }
+
+    // With the inventory closed, the bag as last seen is kept up to date from the stations' work: the Megalite
+    // handed to the Alembic leaves it, and comes back finished when the bar is gone for good (0.4 s after it was
+    // last seen 95% full). So "done!" shows on the Megalite's order, and right after a station finished the next
+    // order is picked from the top (the Alco at the Retort), as the plugin does.
+    @Test
+    fun theBagIsFollowedWithTheInventoryClosed() {
+        val session = MixologyStations.Session()
+        session.fullLook(0, null, listOf(Carried(megalite, false), Carried(alco, false)))
+        assertEquals(1, session.plan!!.nextOrder)
+        assertEquals(ALEMBIC, session.plan!!.nextStation)
+        // The inventory closed, then the Megalite's station starts: the station isn't known from the plan alone
+        session.fullLook(333, null, null)
+        session.fullLook(666, bar(0.05), null)
+        assertTrue(session.working)
+        assertNull(session.workingAt)
+        // ...until the bar's place names it
+        session.barNamed(ALEMBIC)
+        assertEquals(ALEMBIC, session.workingAt)
+        session.fullLook(4000, bar(0.5), null)
+        session.fullLook(8000, bar(0.95), null)
+        session.fullLook(8083, null, null)
+        assertTrue("a moment without the bar is the same go", session.working)
+        session.fullLook(8500, null, null)
+        assertFalse(session.working)
+        assertTrue(session.bagDue)
+        val plan = session.plan!!
+        assertEquals(listOf(false, true, false), plan.done)
+        assertEquals(0, plan.nextOrder)
+        assertEquals(RETORT, plan.nextStation)
+    }
+
+    // With the inventory open: the potion that left the bag just before the bar showed names the station (Sent), and
+    // the potion back in the bag, finished, ends the station's work on the first look without the bar
+    @Test
+    fun thePotionBackInTheOpenBagEndsTheWork() {
+        val session = MixologyStations.Session()
+        session.fullLook(0, null, listOf(Carried(alco, false)))
+        assertEquals(RETORT, session.plan!!.nextStation)
+        session.fullLook(333, null, emptyList())           // handed over
+        assertEquals(RETORT, session.justSent(333))
+        session.fullLook(416, bar(0.05), emptyList())      // the bar shows a look later
+        assertEquals(RETORT, session.workingAt)
+        assertTrue(session.waitingForPotion)
+        session.fullLook(9000, bar(0.95), emptyList())
+        session.fullLook(9083, null, listOf(Carried(alco, true)))
+        assertFalse("no 0.4 s wait", session.working)
+        assertTrue(session.bagDue)
+        assertEquals(listOf(true, false, false), session.plan!!.done)
+        assertNull(session.plan!!.nextStation)
+    }
+
+    // One look with another name read (a misread, or the game's menu over a line) hides "done!" and the next order on
+    // that look, but forgets nothing: the next look has them back, even with the inventory closed. The order box gone
+    // for good (`gone`) takes the bag as last seen with it.
+    @Test
+    fun oneOddLookForgetsNothing() {
+        val session = MixologyStations.Session()
+        session.fullLook(0, null, listOf(Carried(megalite, false), Carried(alco, false)))
+        session.fullLook(333, null, null, read = listOf(alco, "Mystic mana amalgam", "Mixalot"))
+        assertNull(session.plan)
+        session.fullLook(666, null, null)
+        assertEquals(1, session.plan!!.nextOrder)
+        session.gone()
+        assertNull(session.plan)
+        session.fullLook(1000, null, null)
+        assertNull("the bag isn't known until the inventory is opened again", session.plan)
     }
 
     // The tool's quick-time watch at its 12 looks a second (one picture = one look, 83 ms apart), with the green

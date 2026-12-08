@@ -48,12 +48,11 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
     companion object {
         const val TILE = 64                       // a tile of kept sand, in squares
 
-        // Catmull-Rom ("bicubic") blending of a picture of values, from its 16 nearest squares. `s` is a place in
-        // squares; square (i, j) is the picture's pixel (i, j). (A function of its own for each picture, as the
-        // graphics chip's language can't hand a picture to a function.)
-        @Suppress("SameParameterValue")   // (kept general on purpose)
-        private fun cubic(name: String, input: String) = """
-            float4 $name(float2 s) {
+        // Catmull-Rom ("bicubic") blending of the data picture (the sand's values), from its 16 nearest squares. `s`
+        // is a place in squares; square (i, j) is the picture's pixel (i, j). (Only the data picture is blended this
+        // way, and the graphics chip's language can't hand a picture to a function, so it's written for that one.)
+        private const val CUBIC_DATA = """
+            float4 cubicData(float2 s) {
                 float2 t = s - 0.5;
                 float2 i = floor(t);
                 float2 f = t - i;
@@ -65,8 +64,8 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
                 for (int dy = 0; dy < 4; dy++) {
                     float wy = dy == 0 ? w0.y : (dy == 1 ? w1.y : (dy == 2 ? w2.y : w3.y));
                     float y = i.y + float(dy) - 0.5;
-                    sum += (float4($input.eval(float2(i.x - 0.5, y))) * w0.x + float4($input.eval(float2(i.x + 0.5, y))) * w1.x +
-                        float4($input.eval(float2(i.x + 1.5, y))) * w2.x + float4($input.eval(float2(i.x + 2.5, y))) * w3.x) * wy;
+                    sum += (float4(data.eval(float2(i.x - 0.5, y))) * w0.x + float4(data.eval(float2(i.x + 0.5, y))) * w1.x +
+                        float4(data.eval(float2(i.x + 1.5, y))) * w2.x + float4(data.eval(float2(i.x + 2.5, y))) * w3.x) * wy;
                 }
                 return sum;
             }
@@ -116,7 +115,7 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
             uniform float3 shadowSand;
             uniform float3 plainSand;
             uniform float3 sunnySand;
-            ${cubic("cubicData", "data")}
+            $CUBIC_DATA
             ${linear("linearThings", "things")}
             ${linear("linearSoft", "soft")}
             $SHARP
@@ -163,7 +162,7 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
         uniform float roof;      // the roof's size, from its middle to a corner
         uniform float turn;      // which way the lantern is turned, in radians
         uniform float3 plainSand;
-        ${cubic("cubicData", "data")}
+        $CUBIC_DATA
         ${linear("linearThings", "things")}
         ${linear("linearShape", "shape")}
         ${linear("linearSoft", "soft")}
@@ -225,7 +224,7 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
         uniform float3 plainSand;
         uniform float4 flies[$maxFlies];   // each glowing firefly: where it is (squares), how high, how bright
         uniform float count;               // how many of them are glowing
-        ${cubic("cubicData", "data")}
+        $CUBIC_DATA
         ${linear("linearThings", "things")}
         ${linear("linearShape", "shape")}
         ${linear("linearSoft", "soft")}
@@ -296,7 +295,8 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
         return true
     }
 
-    // how far a lantern's light can reach, in squares, and how far a ridge's shadow in it can, roughly
+    // how far a lantern's light can reach, in squares (as SandGardenView.LAMP_REACH, and `reach` in LAMP), and how far
+    // a ridge's shadow in it can, roughly
     private val lightReach = glow * 7f
     private val shadowReach = (16 * res).toInt()
 
@@ -618,5 +618,26 @@ class SandRenderer(glow: Float, steps: FloatArray, res: Float, flyReach: Float, 
         tiles.forEach { it.discardDisplayList() }
         lamps.forEach { lamp -> lamp.tiles.forEach { it?.discardDisplayList() } }
         redrawAll()
+    }
+
+    // Battery saver was turned on: everything is let go, not just the graphics chip's pictures. The values kept for
+    // every square and their four pictures come to about 64 bytes a square (some 30 MB for a big tray), which would
+    // otherwise sit unused while the garden draws itself. The programs go too, as they hold on to the pictures they
+    // were handed. Turning Battery saver off again builds it all afresh (resize, then the first drawing).
+    fun freeAll() {
+        tiles.forEach { it.discardDisplayList() }
+        lamps.forEach { drop(it) }
+        lamps.clear()
+        gw = 0; gh = 0                            // (nothing is drawn until resize is called again)
+        data = ShortArray(0); things = ShortArray(0); shape = ShortArray(0); soft = ShortArray(0)
+        dataPicture = null; thingsPicture = null; shapePicture = null; softPicture = null
+        dataInput = null; thingsInput = null; shapeInput = null; softInput = null
+        sandShader = null; lampShader = null; fliesShader = null
+        sandPaint.shader = null; lampPaint.shader = null; fliesPaint.shader = null
+        sandHasInputs = false; fliesHaveInputs = false
+        tilesX = 0; tilesY = 0
+        tiles = arrayOf(); tileStale = BooleanArray(0)
+        // (so the new programs are given their sizes and colours again)
+        drawnCell = -1f; drawnInset = -1f; sandColour = -1; drawnShadow = -1f; fliesSandColour = -1
     }
 }

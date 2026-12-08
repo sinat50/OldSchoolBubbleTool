@@ -64,6 +64,9 @@ class SandSound {
         // the grains: about 500 a second, each fading over about 2.5 ms
         private const val GRAINS = (500.0 / RATE * 4294967296.0 - 2147483648.0).toInt()
         private val GRAIN_FADE = exp(-1.0 / (0.0025 * RATE)).toFloat()
+        // after the phone couldn't play it, how long before it's tried again (raking asks many times a second, and
+        // each try is a new thread)
+        private const val RETRY_NANOS = 2_000_000_000L
 
         // How much a one-pole filter keeps of its last value, for a turning point of `freq` Hz
         private fun cut(freq: Double) = exp(-2 * PI * freq / RATE).toFloat()
@@ -109,6 +112,7 @@ class SandSound {
     }
     @Volatile private var running = false
     @Volatile private var stopNow = false
+    @Volatile private var failedAt = 0L      // when it last couldn't play (System.nanoTime), 0 = it could
 
     // Plays the sound of `voice` (RAKE or STICK) `v` loud. (The two always come together, so no caller can start a
     // sound in whichever voice was used last.)
@@ -129,6 +133,7 @@ class SandSound {
     @Synchronized
     private fun startIfStopped() {
         if (running) return
+        if (failedAt != 0L && System.nanoTime() - failedAt < RETRY_NANOS) return   // (it just failed: wait a moment)
         running = true
         Thread({ play() }, "SandSound").start()
     }
@@ -198,11 +203,13 @@ class SandSound {
                     buffer[i] = (s * gain * loud * VOLUME * volume).coerceIn(-32000f, 32000f).toInt().toShort()
                 }
                 track.write(buffer, 0, CHUNK)
+                failedAt = 0L
                 // silent for a while: finish, so nothing runs while you're not raking
                 if (goal == 0f && loud < 0.003f) { if (++quiet > 40) break } else quiet = 0
             }
         } catch (e: Exception) {
-            failed = true   // (the phone couldn't play it: the next level() tries again)
+            failed = true   // (the phone couldn't play it: level() tries again after RETRY_NANOS)
+            failedAt = System.nanoTime().let { if (it == 0L) 1L else it }
         } finally {
             try { track?.stop() } catch (e: Exception) { }
             track?.release()

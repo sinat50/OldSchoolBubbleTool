@@ -76,4 +76,31 @@ class GearImportTest {
         println("Checked ${found.size} equipment screenshots, ${found.size * 11} slots")
         assertEquals("", wrong.joinToString("\n"))
     }
+
+    // Made-up readings (no screenshots needed): a head read best as the Pink snelm (34801), with the Blood'n'tar
+    // snelm (3329) as a worse second guess, and a weapon read best as the Eye of Ayak (uncharged) (31115), with the
+    // charged Eye of Ayak (31113) fitting nearly as well. calculatorHas: the IDs the calculator knows.
+    private fun choose(calculatorHas: Set<Int>) = GearImport.choose(
+        mapOf("head" to listOf(34801 to 1.0f, 3329 to 4.0f), "weapon" to listOf(31115 to 1.0f, 31113 to 1.5f)),
+        items, emptyMap()) { id, _, _, _ -> id.takeIf { it in calculatorHas } }
+
+    @Test
+    fun loadsTheItemReadWhenTheCalculatorHasIt() {
+        val got = choose(setOf(34801, 3329, 31113, 31115))
+        assertEquals(34801, got["head"])
+        assertEquals(31113, got["weapon"])   // (the charged one, as people take it on a trip)
+    }
+
+    @Test
+    fun leavesTheSlotEmptyRatherThanLoadADifferentItem() {
+        // the calculator doesn't have the Pink snelm: the slot is left empty, never the other snelm (DpsTool then
+        // says the calculator doesn't have it)
+        assertEquals(null, choose(setOf(3329, 31113, 31115))["head"])
+    }
+
+    @Test
+    fun fallsBackFromTheChargedCopyToTheOneRead() {
+        // the calculator doesn't have the charged copy put first: the uncharged one read is still the same item
+        assertEquals(31115, choose(setOf(34801, 31115))["weapon"])
+    }
 }

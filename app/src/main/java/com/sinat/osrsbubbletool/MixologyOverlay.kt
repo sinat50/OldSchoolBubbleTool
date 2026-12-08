@@ -21,7 +21,11 @@ import android.view.WindowManager
 // follows (`MixologyStations.ARROW_COLOUR`). The bag
 // tags are white like the plugin's, written over the bottom of each potion, below the part the bag reader compares
 // (`MixologyBag.TAG_BASELINE`; `itsOwnTagsDontChangeWhatsRead`).
-class MixologyOverlay(private val context: Context, private val windowManager: WindowManager) {
+//
+// While it's on screen it also draws the bubble's "… Is Running" tag (RunningTag.drawInside), so the tag needs no
+// window of its own over this one: two see-through windows on top of each other would stop taps getting through.
+class MixologyOverlay(private val context: Context, private val windowManager: WindowManager,
+                      private val runningTag: RunningTag) {
 
     companion object {
         private const val BRACKET = 0x909090   // mid grey: below the name reader's "whitish" (every channel over 170),
@@ -42,7 +46,17 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
     // `done` = "(done!)" instead of the letters (a finished potion for it is in the bag); `next` = an arrow after it:
     // this order's station is the one to go to next.
     class Recipe(val text: String, val x: Int, val top: Int, val bottom: Int, val scale: Double,
-                 val done: Boolean = false, val next: Boolean = false)
+                 val done: Boolean = false, val next: Boolean = false) {
+        // What's written, piece by piece with its colour: "(", each letter in its paste's colour (or "done!"), ")"
+        // and the arrow. Worked out the first time it's drawn and kept, not on every draw (the window is redrawn
+        // twice a second while the station arrow flashes).
+        val parts: List<Pair<String, Int>> by lazy(LazyThreadSafetyMode.NONE) {
+            val inside = if (done) listOf("done!" to DONE) else text.map { c ->
+                c.toString() to (MixologyData.Paste.entries.firstOrNull { it.letter == c }?.colour ?: BRACKET)
+            }
+            listOf("(" to BRACKET) + inside + listOf(")" to BRACKET) + (if (next) listOf(" ◀" to NEXT) else emptyList())
+        }
+    }
 
     // The quick-time signal: a white frame round a station's progress bar (screen pixels)
     class Signal(val left: Float, val top: Float, val right: Float, val bottom: Float)
@@ -88,6 +102,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
             windowManager.addView(v, p)
             view = v
             params = p
+            runningTag.drawInside(v)
         } catch (e: Exception) {
             // couldn't draw over the screen: the tool's window still says what it sees
         }
@@ -96,6 +111,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
     fun hide() {
         view?.removeCallbacks(flash)
         arrow = null
+        view?.let { runningTag.stopDrawingInside(it) }   // (the tag back in a window of its own)
         view?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }
         view = null
         params = null
@@ -208,18 +224,24 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
             signal?.let { drawSignal(canvas, it) }
             countdown?.let { drawCountdown(canvas, it) }
             if (arrowLit) arrow?.let { drawArrow(canvas, it) }
+            runningTag.drawIn(canvas, this)
         }
 
         // The arrow over the station to use next: yellow with a dark edge, pointing down at it (or, for a station at
         // the top of the screen, below it and pointing up). Its shape and colour are MixologyStations' (chosen so
         // the tool's own readers never take it for anything).
         private val arrowPath = android.graphics.Path()
+        private var pathFor: MixologyStations.Arrow? = null   // the arrow `arrowPath` is the outline of
         private fun drawArrow(canvas: Canvas, a: MixologyStations.Arrow) {
-            val p = a.outline()
-            arrowPath.rewind()
-            arrowPath.moveTo(p[0], p[1])
-            for (i in 2 until p.size step 2) arrowPath.lineTo(p[i], p[i + 1])
-            arrowPath.close()
+            // (its outline is worked out again only when the arrow moved, not on every flash)
+            if (a !== pathFor) {
+                val p = a.outline()
+                arrowPath.rewind()
+                arrowPath.moveTo(p[0], p[1])
+                for (i in 2 until p.size step 2) arrowPath.lineTo(p[i], p[i + 1])
+                arrowPath.close()
+                pathFor = a
+            }
             fill.color = MixologyStations.ARROW_COLOUR or (0xFF shl 24)
             canvas.drawPath(arrowPath, fill)
             ring.color = Color.BLACK
@@ -282,12 +304,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
             val baseline = r.top + 11f * s
             val shadow = maxOf(1f, s)
             var x = r.x + 4f * s
-            val inside = if (r.done) listOf("done!" to DONE) else r.text.map { c ->
-                c.toString() to (MixologyData.Paste.entries.firstOrNull { it.letter == c }?.colour ?: BRACKET)
-            }
-            val parts = listOf("(" to BRACKET) + inside + listOf(")" to BRACKET) +
-                (if (r.next) listOf(" ◀" to NEXT) else emptyList())
-            for ((t, colour) in parts) {
+            for ((t, colour) in r.parts) {
                 letters.color = Color.BLACK
                 canvas.drawText(t, x + shadow, baseline + shadow, letters)
                 letters.color = colour or (0xFF shl 24)

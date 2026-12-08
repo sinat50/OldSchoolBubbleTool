@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // The Mastering Mixology lab's three stations, read from the screen. No Android parts, so it's tested on a computer
-// (MixologyStationsTest, on the owner's recording play_2.mp4). Three jobs:
+// (MixologyStationsTest, on the owner's recording play_2.mp4). Four jobs:
 //
 //  1. Which station each order wants: the small icon left of every name in the Potion Orders box (`stationOf`).
 //  2. The quick-time moment (the Alembic's sparkle, the Agitator's bubbles): the game draws a yellow progress bar
@@ -12,18 +12,19 @@ import kotlin.math.roundToInt
 //     bar (`green`). `Watch` turns the looks into "tap it now" and "a potion just came out of this station". The
 //     Alembic's sparkle shows too late to tap on, so its "tap it now" comes from the bar instead (`AlembicClock`).
 //  3. Which orders are done and which station is next, from the orders and the potions in the bag (`plan`), the way
-//     the Mastering Mixology plugin by Hexagon decides it (BSD 2-Clause). Reading the bag isn't done here.
+//     the Mastering Mixology plugin by Hexagon decides it (BSD 2-Clause), and what the tool keeps about the stations'
+//     work from look to look (`Session`). Reading the bag isn't done here.
+//  4. Where the stations are on the screen, for the flashing arrow over the station to use next (`stationSpot`,
+//     `Tilt`, `arrowOver`).
 //
 // Every measurement is in .scratch/mixology/stations.md. Sizes are in "game pixels" like MixologyReader's
 // (`scale` = MixologyReader.Box.scale, screen pixels per game pixel, about 2.1 on the owner's phone).
 object MixologyStations {
 
-    // The stations, with what each does to a potion. Only the Alembic and the Agitator have a moment to tap.
-    enum class Station(val title: String, val makes: String, val quickTime: Boolean) {
-        ALEMBIC("Alembic", "Crystalised", true),
-        AGITATOR("Agitator", "Homogenous", true),
-        RETORT("Retort", "Concentrated", false)
-    }
+    // The stations: the Alembic (crystalises a potion), the Agitator (homogenous) and the Retort (concentrated).
+    // Only the Alembic and the Agitator have a moment to tap. (Their order here decides nothing but which station
+    // `learnTilt` tries first.)
+    enum class Station { ALEMBIC, AGITATOR, RETORT }
 
     // ---------------------------------------------------------------------------------------------------------
     // 1. The station icon beside an order
@@ -233,7 +234,7 @@ object MixologyStations {
     // sparkle in its first 0.3 s and the Agitator's bubbles. Purer than anything else seen near a working station:
     // the Retort's green liquid is about (38, 175, 75), the Alembic's green tube (75, 174, 81), and the tool's own
     // green (the Aga dot and letters, #00E676) has far too much blue. So the tool's drawing never counts.
-    private fun pureGreen(rgb: Int): Boolean {
+    internal fun pureGreen(rgb: Int): Boolean {   // (internal: RunningTagTest checks the running tag isn't)
         val r = rgb shr 16 and 0xFF
         val g = rgb shr 8 and 0xFF
         val b = rgb and 0xFF
@@ -255,22 +256,27 @@ object MixologyStations {
         val x1 = (middle + GLOW_SIDE * len).toInt().coerceAtMost(p.width)
         val y0 = (bar.top - GLOW_ABOVE * len).toInt().coerceAtLeast(0)
         val y1 = (bar.top + GLOW_BELOW * len).toInt().coerceAtMost(p.height)
-        // A quick look first, at every third pixel each way (a ninth of the work): nearly every look has no pure
-        // green at all, and then that's the answer. Only when some turns up is every pixel counted.
-        var any = false
+        // A quick look first (nearly every look has no pure green at all, and then that's the answer). Only when some
+        // turns up is every pixel counted.
+        if (!anyPureGreen(p, x0, y0, x1, y1)) return 0
+        var n = 0
+        for (yy in y0 until y1) for (xx in x0 until x1) if (pureGreen(p.rgb(xx, yy))) n++
+        return n
+    }
+
+    // Whether there's any pure green in a part of the screen (left, top, right, bottom, already on the screen),
+    // looking at every third pixel each way (a ninth of the work)
+    private fun anyPureGreen(p: LightBoxReader.PixelSource, x0: Int, y0: Int, x1: Int, y1: Int): Boolean {
         var y = y0
-        while (y < y1 && !any) {
+        while (y < y1) {
             var x = x0
             while (x < x1) {
-                if (pureGreen(p.rgb(x, y))) { any = true; break }
+                if (pureGreen(p.rgb(x, y))) return true
                 x += 3
             }
             y += 3
         }
-        if (!any) return 0
-        var n = 0
-        for (yy in y0 until y1) for (xx in x0 until x1) if (pureGreen(p.rgb(xx, yy))) n++
-        return n
+        return false
     }
 
     // The pure green round a working station's bar, leaving out the potion's own green. A green potion (Alco-augmentator)
@@ -305,7 +311,7 @@ object MixologyStations {
         fun reset() { since = -1 }
 
         // Notes green in square `i` now, and says whether it's the potion's (still, or back again soon after)
-        private fun potions(i: Int, now: Long): Boolean {
+        private fun noteGreenIsPotions(i: Int, now: Long): Boolean {
             if (now - lastGreen[i] > GAP_MS) {
                 spellBefore[i] = lastGreen[i]
                 spellStart[i] = now
@@ -341,17 +347,7 @@ object MixologyStations {
             val learning = now - since < LEARN_MS
             // A quick look first, as in `green`: with no pure green at every third pixel, there's nothing to count
             // or learn
-            var any = false
-            var qy = maxOf(0, y0)
-            while (qy < minOf(p.height, y0 + h) && !any) {
-                var qx = maxOf(0, x0)
-                while (qx < minOf(p.width, x0 + w)) {
-                    if (pureGreen(p.rgb(qx, qy))) { any = true; break }
-                    qx += 3
-                }
-                qy += 3
-            }
-            if (!any) return 0
+            if (!anyPureGreen(p, maxOf(0, x0), maxOf(0, y0), minOf(p.width, x0 + w), minOf(p.height, y0 + h))) return 0
             var n = 0
             for (yy in 0 until h) {
                 val y = y0 + yy
@@ -364,7 +360,7 @@ object MixologyStations {
                     if (cx >= cols || cy >= rows) continue
                     // The potion's if its own square says so, or a square next to it (the swirl's edge wanders a
                     // little from turn to turn)
-                    var theirs = potions(cy * cols + cx, now)
+                    var theirs = noteGreenIsPotions(cy * cols + cx, now)
                     if (!theirs) for (dy in -1..1) for (dx in -1..1) {
                         val ax = cx + dx
                         val ay = cy + dy
@@ -533,7 +529,7 @@ object MixologyStations {
             barSince = -1; momentSince = -1; calm = false; longestGreen = 0
         }
 
-        // `backInBag` = the bag shows the potion this station was working on back in it, finished (the tool checks
+        // `backInBag` = the bag shows the potion this station was working on back in it, finished (Session checks
         // that). The game hands it back on the same tick the bar goes (play_2 to play_10, read 10 times a second), so
         // then a look with no bar is the end at once, without waiting BAR_GONE_MS: the arrow to the next station can
         // show 0.4 s sooner. A bar only hidden for a moment can't have its potion back in the bag.
@@ -711,6 +707,277 @@ object MixologyStations {
         fun reset() { unseen(); held = null; heldPotion = null }
     }
 
+    // Whether the orders read on a look are the ones known, new ones, or not sure yet. New orders mean the stations
+    // used and the potions made were for the old ones, and are forgotten, so one bad look mustn't count as new
+    // orders (it would wipe "done!" and, with the inventory closed, the next station until the inventory is opened
+    // again). The reader gives no name (null) for a line it isn't sure of: the game's menu or a tooltip over it.
+    // The rules (December 2026, after the whole-app review):
+    //  - every line read for sure is the known order there (a line known as unread takes any name, which it then
+    //    keeps): the same orders (SAME), even with a line or two unread;
+    //  - no orders known yet, and all three read for sure: these are the orders at once (NEW), as there's nothing
+    //    to forget;
+    //  - otherwise the same three read on two looks running (unread lines too, so an order line the game leaves
+    //    empty still ends it): NEW on the second; on the first, WAIT.
+    // No Android parts: tested on a computer (MixologyStationsTest).
+    class Orders {
+        enum class Seen { SAME, NEW, WAIT }
+
+        var names: List<String?> = emptyList()   // the orders known, top to bottom (null = that line unread)
+            private set
+        private var waiting: List<String?>? = null   // other orders read on the last look, not taken yet
+
+        fun look(read: List<String?>): Seen {
+            val known = names.any { it != null }
+            if (known && read.size == names.size && read.indices.all { read[it] == null || names[it] == null || read[it] == names[it] }) {
+                // (an unread line now read: kept)
+                if (read.indices.any { names[it] == null && read[it] != null }) names = names.indices.map { names[it] ?: read[it] }
+                waiting = null
+                return Seen.SAME
+            }
+            if ((!known && read.none { it == null }) || read == waiting) {
+                names = read
+                waiting = null
+                return Seen.NEW
+            }
+            waiting = read
+            return Seen.WAIT
+        }
+
+        fun forget() { names = emptyList(); waiting = null }
+    }
+
+    // What the tool keeps about the stations from look to look, and its rules: which station is working and on which
+    // potion, which stations finished a potion for the orders showing now, and from that "done!" and the next order
+    // (`plan`). The tool gives it what each look found (`look`, then `planNext` on a full look) and does the buzzing
+    // and the timing itself, as told (`Signal`, `alembicAt`). No Android parts: tested on a computer
+    // (MixologyStationsTest).
+    //
+    // The bag is given as its Mixology potions in the bag's order, or null with the inventory closed. Then the bag as
+    // last seen is kept up to date from the stations' work (a potion handed over leaves it, a finished one comes
+    // back), so "done!" and the next station stay with the inventory closed, like the plugin's.
+    class Session {
+        // What the tool should do after a look: buzz now (the quick-time moment, or the Alembic's cue, has just
+        // started), and how many milliseconds until the Alembic's cue (-1 = none coming, or not the Alembic), so a
+        // timer can give it between two looks
+        class Signal(val buzz: Boolean, val cueInMs: Long)
+
+        private var watch: Watch? = null         // made for the box's scale (screen pixels per game pixel)
+        private var watchScale = 0.0
+        private val alembic = AlembicClock()     // when to tap the Alembic
+        private val sent = Sent()                // the station a potion was just handed to
+
+        var bar: Bar? = null                     // the working station's bar, last seen here
+            private set
+        var working = false                      // a station is working: look fast (Watch.FAST_MS)
+            private set
+        var tapNow = false                       // the quick-time moment is on: show the signal
+            private set
+        var workingAt: Station? = null           // the station working now, as far as the plan or its bar's place says
+            private set
+        // A station has just finished: the next look comes quickly and is a full one, reading the bag, so the arrow to
+        // the next station needn't wait for the next third of a second and the bag's next once-a-second read
+        var bagDue = false
+            private set
+        var plan: Plan? = null                   // "done!" and the next order (null = bag not seen)
+            private set
+
+        private val used = ArrayList<Station>()  // the stations that finished a potion for these orders
+        private val orders = Orders()            // ...these orders (their names; one bad look isn't new ones)
+        private var ordersStations: List<Station?> = emptyList()   // ...and each one's station, as last read
+        private val made = ArrayList<Made>()     // the potions finished for these orders, and where
+        private var inStation: String? = null    // the potion handed to the station working now
+        // How many finished potions of that kind the bag held when the station started (null = the bag wasn't seen
+        // then): one more in the bag with the bar gone = the station has finished, at once (Watch.look's `backInBag`)
+        private var finishedAtStart: Int? = null
+        private var namedStation: Station? = null   // the station working now, as its bar's place says (null = unsure)
+        // The bag as last seen, or, with the inventory closed since, as worked out from the stations' work
+        private var lastBag: List<Carried>? = null
+        // Right after a station finished, the next order is picked from the top of the orders (the plugin's
+        // tryHighlightNextStation), until the bag's unfinished potions change (then from the bag again, as the
+        // plugin's inventory rule does)
+        private var byOrder = false
+        private var byOrderBag: List<String>? = null
+
+        // Waiting for the working station's potion to come back to the bag (the bag was seen when it started): the
+        // tool reads the bag on the looks at the end of the station's work
+        val waitingForPotion: Boolean get() = finishedAtStart != null
+
+        // Seconds until the Alembic's cue (null = none coming)
+        val alembicSecondsLeft: Double? get() = alembic.secondsLeft
+
+        // A full look read the bag: the quick look a finished station asked for is done
+        fun bagRead() { bagDue = false }
+
+        // A potion was handed to a station less than Sent.HOLD_MS ago: that station (null = none)
+        fun justSent(now: Long): Station? = sent.justSent(now)
+
+        // After a look at the station's bar: `scale` = the order box's, `found` = the bar (null = not seen), `green` =
+        // the pure green round it (Glow), `read` = the order names as the tool last read them, `bag` = the bag now
+        // (null = the inventory closed). Follows the station's work (Watch) and notes which station finished a potion.
+        fun look(now: Long, scale: Double, found: Bar?, green: Int, read: List<String?>, bag: List<Carried>?): Signal {
+            // Whether the potion the working station has is back in the bag, finished (its bar not seen on this look,
+            // the inventory open): one more finished potion of its kind than when the station started
+            val before = finishedAtStart
+            val backInBag = before != null && working && found == null && bag != null && finishedOf(bag, inStation) > before
+            var w = watch
+            if (w == null || abs(scale - watchScale) > 0.01) {
+                w = Watch(scale)
+                watch = w
+                watchScale = scale
+            }
+            val s = w.look(now, found, green, backInBag)
+            if (found != null) bar = found else if (!s.working) bar = null
+            // The station just started on: the one the arrow pointed at (the plan from just before, while the potion
+            // was still in the bag). The Retort has no quick-time moment, and a green potion pulsing in it looks like
+            // one (play_5.mp4 at 64 s), so it gets no signal. Unknown (inventory closed) = signal as usual: the plan
+            // kept from the bag as last seen is only a guess of where the potion went, so it isn't used for this. Once
+            // the bar's place on the screen names its station (`barNamed`), that's used instead.
+            // (the potion can leave the bag a look or two before the bar shows, and by then the plan has moved on to
+            // the next potion: `sent` remembers where this one went)
+            if (s.working && !working) {
+                workingAt = sent.justSent(now) ?: plan?.nextStation?.takeIf { bag != null }
+                // The potion handed over: the one the plan sent there. With the inventory closed it leaves the bag
+                // worked out here (with it open, the bag itself shows that).
+                val potion = sent.justSentPotion(now) ?: plan?.nextOrder?.let { read.getOrNull(it) ?: orders.names.getOrNull(it) }
+                inStation = potion
+                namedStation = null
+                // (the potion that left the bag is in the station now: the next plan mustn't take it for one just sent)
+                sent.stationStarted()
+                // (the bag was read on this look, as a station started: the tool's `soon`)
+                finishedAtStart = bag?.let { finishedOf(it, potion) }
+                if (bag == null && potion != null) lastBag = lastBag?.let { b ->
+                    val i = b.indexOfFirst { !it.finished && it.potion == potion }
+                    if (i < 0) b else b.filterIndexed { j, _ -> j != i }
+                }
+            }
+            if (!s.working) workingAt = null
+            working = s.working
+            val retort = workingAt == Station.RETORT
+            // The Alembic: its buzz and frame come from its clock, most of a second before the sparkle (a tap on the
+            // sparkle itself is too late and sets the bar back), so the sparkle seen gives no signal there. If the cue
+            // is due before the next look, the tool's timer gives it on time (`cueInMs`, `alembicAt`).
+            val atAlembic = workingAt == Station.ALEMBIC
+            val b = bar
+            var buzz = false
+            var cueInMs = -1L
+            if (s.working && b != null && atAlembic) {
+                alembic.look(now, b.fill)
+                buzz = alembic.buzzNow
+                cueInMs = alembic.cueInMs
+            } else if (!s.working) alembic.reset()
+            tapNow = if (atAlembic) alembic.tapNow && bar != null else s.tapNow && bar != null && !retort
+            if (s.started && !retort && !atAlembic) buzz = true
+            s.finished?.let { guess ->
+                // Which station it was: by its bar's place on the screen when that was read, else by its quick-time
+                // moments (Watch)
+                val station = namedStation ?: guess
+                val potion = inStation
+                if (potion != null) {
+                    made.add(Made(potion, station))
+                    if (bag == null) lastBag = lastBag?.plus(Carried(potion, true))
+                } else used.add(station)
+                byOrder = true
+                byOrderBag = null
+                bagDue = true
+            }
+            if (!s.working) { inStation = null; namedStation = null; finishedAtStart = null }
+            return Signal(buzz, cueInMs)
+        }
+
+        // The Alembic's cue when it's due between two looks (the tool's timer). False when the Alembic is no longer
+        // working with its bar seen (nothing to do); true when the clock was moved on: then `alembicBuzz` says
+        // whether to buzz now.
+        fun alembicAt(now: Long): Boolean {
+            if (!working || bar == null || workingAt != Station.ALEMBIC) return false
+            alembic.at(now)
+            tapNow = alembic.tapNow
+            return true
+        }
+
+        val alembicBuzz: Boolean get() = alembic.buzzNow
+
+        // The working station as its bar's place on the screen names it (Tilt.bar; null = unsure). That beats where
+        // the plan sent the potion, which is a guess with the inventory closed or if the player went elsewhere.
+        fun barNamed(station: Station?) {
+            if (working && station != null) { namedStation = station; workingAt = station }
+        }
+
+        // "done!" and the next order, from the orders (`read`, top to bottom), each order's station as read on this
+        // look and the bag's potions (`plan`). Not while a station works: the potion it's working on is out of the bag
+        // then, which would point at the wrong order. With the inventory closed, from the bag as last seen; never seen
+        // = no plan. New orders forget the stations used and the potions made, but only once they're sure (Orders): a
+        // line the reader isn't sure of (the game's menu or a tooltip over it) keeps the order known there.
+        fun planNext(now: Long, read: List<String?>, stations: List<Station?>, bag: List<Carried>?) {
+            when (orders.look(read)) {
+                Orders.Seen.NEW -> {
+                    // new orders: the stations used were for the old, and the bag has changed
+                    used.clear(); made.clear(); byOrder = false; lastBag = null
+                    ordersStations = read.indices.map { i -> stations.getOrNull(i)?.takeIf { read[i] != null } }
+                }
+                Orders.Seen.SAME -> {
+                    // each order's station as read now, or as last read when its line or icon wasn't read this time
+                    ordersStations = read.indices.map { i ->
+                        stations.getOrNull(i)?.takeIf { read[i] != null } ?: ordersStations.getOrNull(i)
+                    }
+                }
+                Orders.Seen.WAIT -> {
+                    // Other orders on this look alone: nothing is forgotten yet, but no "done!" or arrow on this look,
+                    // as it isn't sure which orders they'd be for (while a station works, its plan stays as it was)
+                    if (!working) plan = null
+                    return
+                }
+            }
+            if (working) return
+            val carried = if (bag != null) bag.also { lastBag = it } else lastBag
+            if (carried == null) { plan = null; sent.unseen(); return }
+            val unfinished = carried.filter { !it.finished }.map { it.potion }
+            if (byOrder) { if (byOrderBag == null) byOrderBag = unfinished else if (unfinished != byOrderBag) byOrder = false }
+            val names = orders.names
+            val wanted = names.indices.map { i ->
+                val name = names[i]
+                val station = ordersStations.getOrNull(i)
+                if (name != null && station != null) Wanted(name, station) else null
+            }
+            val next = MixologyStations.plan(wanted, carried, used, made, byOrder)
+            plan = next
+            if (bag != null) sent.planned(now, next.nextStation, unfinished.size, next.nextOrder?.let { wanted[it]?.potion })
+            else sent.unseen()
+        }
+
+        // No station to follow now (the order box gone, the game hidden): its work, the plan and the bag as last seen
+        // go. The orders and what was made for them stay.
+        fun gone() {
+            watch?.reset()
+            alembic.reset()
+            bar = null
+            working = false
+            tapNow = false
+            workingAt = null
+            inStation = null
+            finishedAtStart = null
+            bagDue = false
+            namedStation = null
+            plan = null
+            lastBag = null
+            sent.unseen()
+        }
+
+        // Forgets everything (a new start, the phone turned)
+        fun forget() {
+            gone()
+            used.clear()
+            orders.forget()
+            ordersStations = emptyList()
+            made.clear()
+            byOrder = false
+            sent.reset()
+        }
+
+        // How many finished potions of this kind the bag holds (any kind when it isn't known)
+        private fun finishedOf(carried: List<Carried>, potion: String?) =
+            carried.count { it.finished && (potion == null || it.potion == potion) }
+    }
+
     // ---------------------------------------------------------------------------------------------------------
     // 4. Where the stations are on the screen (for the arrow over the station to use next)
     // ---------------------------------------------------------------------------------------------------------
@@ -764,32 +1031,34 @@ object MixologyStations {
     // A place on the screen
     class Spot(val x: Double, val y: Double)
 
+    // A place on the screen, and how many screen pixels one funnel spacing is there (things further from the camera
+    // are drawn smaller)
+    class ScreenSpot(val x: Double, val y: Double, val spacing: Double)
+
     // Where a station's progress bar would be (its middle), for the row of funnels found, the compass's reading
     // (MixologyLevers.Compass.angle) and the camera's tilt in degrees, on a screen `width` by `height` pixels
     fun stationSpot(row: MixologyLevers.Levers, compassAngle: Double, tilt: Double, station: Station,
                     width: Int, height: Int): Spot {
-        val at = place(row, compassAngle, tilt, STATION_AT.getValue(station), width, height)
-        return Spot(at[0], at[1])
+        val at = STATION_AT.getValue(station)
+        val found = place(row, compassAngle, tilt, width, height).project(at[0], at[1], at[2], width, height)
+        return Spot(found.x, found.y)
     }
 
     // The same for any place in the room, given like the stations' (east, north and up from the middle funnel, in
-    // funnel spacings): where it is on the screen (x, y), and how many screen pixels one spacing is there (things
-    // further from the camera are drawn smaller). For MixologyStationLooks, which finds the stations themselves.
+    // funnel spacings): where it is on the screen, and how many screen pixels one spacing is there. For
+    // MixologyStationLooks, which finds the stations themselves.
     fun roomSpot(row: MixologyLevers.Levers, compassAngle: Double, tilt: Double, at: DoubleArray,
-                 width: Int, height: Int): DoubleArray {
-        val found = place(row, compassAngle, tilt, at, width, height)
-        return doubleArrayOf(found[0], found[1], found[3])
-    }
+                 width: Int, height: Int): ScreenSpot =
+        place(row, compassAngle, tilt, width, height).project(at[0], at[1], at[2], width, height)
 
     // How far the camera is zoomed in, for the same things: a number that stays the same wherever the character
     // walks, and changes only when the player zooms
     fun zoomOf(row: MixologyLevers.Levers, compassAngle: Double, tilt: Double, width: Int, height: Int): Double =
-        place(row, compassAngle, tilt, NOWHERE, width, height)[2]
+        place(row, compassAngle, tilt, width, height).zoom
 
-    // The working-out for all three: the place on the screen (x, y) of `s` (east, north, up from the middle funnel),
-    // the zoom, and the size of one spacing there in screen pixels
-    private fun place(row: MixologyLevers.Levers, compassAngle: Double, tilt: Double, s: DoubleArray,
-                      width: Int, height: Int): DoubleArray {
+    // The working-out for all three: the camera for this row of funnels, compass reading and tilt, with its turn
+    // fitted to the row's slant
+    private fun place(row: MixologyLevers.Levers, compassAngle: Double, tilt: Double, width: Int, height: Int): Camera {
         // The camera's turn. The compass gives it only to within a degree or two (its rim marks are a few pixels
         // long), and a degree is a tenth of a funnel spacing at the Agitator. The row of funnels says it better: it
         // runs east-west, so how much it slants on the screen shows how far the camera is turned from north or
@@ -798,26 +1067,20 @@ object MixologyStations {
         // were found (16 November 2026): the turn that fitted both was 1.0° from the compass's typically and
         // 0.4° from the row's.
         val slant = kotlin.math.atan2(row.funnels[2].y - row.funnels[0].y, row.funnels[2].x - row.funnels[0].x)
-        val cam = DoubleArray(14)
+        val cam = Camera()
         var angle = compassAngle
         camera(row, angle, tilt, width, height, cam)
         repeat(2) {
-            val now = cam[12]
+            val now = cam.slant
             camera(row, angle + 1.0, tilt, width, height, cam)
-            val perDegree = cam[12] - now
+            val perDegree = cam.slant - now
             if (kotlin.math.abs(perDegree) > 1e-6) {
                 angle = (angle + (slant - now) / perDegree).coerceIn(compassAngle - TURN_SLACK, compassAngle + TURN_SLACK)
             }
             camera(row, angle, tilt, width, height, cam)
         }
-        val sRight = cam[0] + s[0] * cam[4] + s[1] * cam[5]
-        val high = s[2] - cam[13]    // (the places are given from the rings; this row may be measured from higher up)
-        val sUp = cam[1] + s[0] * cam[6] + s[1] * cam[7] + high * cam[8]
-        val sAhead = cam[2] + s[0] * cam[9] + s[1] * cam[10] + high * cam[11]
-        val zoom = cam[3]
-        return doubleArrayOf(width / 2.0 + zoom * sRight / sAhead, height / 2.0 - zoom * sUp / sAhead, zoom, zoom / sAhead)
+        return cam
     }
-    private val NOWHERE = doubleArrayOf(0.0, 0.0, 0.0)
 
     // The camera's view when the lever table isn't on the screen (MixologyStationLooks.readWithoutTable works it
     // out from two or three stations found by their looks): where the table's middle ring would be on the screen
@@ -828,31 +1091,53 @@ object MixologyStations {
     // Where a place in the room (east, north and up from the middle ring, in funnel spacings) is on the screen in
     // that view (x, y), and how many screen pixels one spacing is there. Like `roomSpot`, with the turn given
     // instead of read from the row's slant.
-    fun viewSpot(view: View, at: DoubleArray, width: Int, height: Int): DoubleArray {
-        val cam = DoubleArray(14)
+    fun viewSpot(view: View, at: DoubleArray, width: Int, height: Int): ScreenSpot {
+        val cam = Camera()
         cameraAt(view.midX, view.midY, view.spacing, 0.0, view.angle, view.tilt, width, height, cam)
-        val sRight = cam[0] + at[0] * cam[4] + at[1] * cam[5]
-        val sUp = cam[1] + at[0] * cam[6] + at[1] * cam[7] + at[2] * cam[8]
-        val sAhead = cam[2] + at[0] * cam[9] + at[1] * cam[10] + at[2] * cam[11]
-        return doubleArrayOf(width / 2.0 + cam[3] * sRight / sAhead, height / 2.0 - cam[3] * sUp / sAhead, cam[3] / sAhead)
+        return cam.project(at[0], at[1], at[2], width, height)
     }
 
     // Where a station's progress bar would be in that view (its middle)
     fun viewStationSpot(view: View, station: Station, width: Int, height: Int): Spot {
         val at = viewSpot(view, STATION_AT.getValue(station), width, height)
-        return Spot(at[0], at[1])
+        return Spot(at.x, at.y)
     }
     // How far the camera's turn may be taken from the compass's reading, in degrees (the compass was never further
     // than 2.6° from the turn that fitted both stations)
     private const val TURN_SLACK = 3.0
 
-    // The camera for one turn (`angle`, as the compass gives it) and tilt, from the row of funnels on the screen.
-    // Fills `cam`: where the middle of the row is from the camera (0 right, 1 up, 2 ahead), the zoom (3), the
-    // camera's three directions each in east, north, up (4-5 to its right, which has no up part; 6-8 up the
-    // screen; 9-11 straight ahead), how the row of funnels would slant on the screen for this turn (12, like atan2
-    // of down over right, from the left funnel to the right one), and how far above the rings the row was
-    // measured (13).
-    private fun camera(row: MixologyLevers.Levers, angle: Double, tilt: Double, width: Int, height: Int, cam: DoubleArray) {
+    // The camera, as worked out from a row of funnels (`camera`) for one turn and tilt: where the middle of the row
+    // is from it (right, up, ahead) and the zoom; its three directions, each in east, north and up (to its right,
+    // which has no up part; up the screen; straight ahead); how the row of funnels would slant on the screen for
+    // this turn (like atan2 of down over right, from the left funnel to the right one); and how far above the rings
+    // the row was measured (`lift`). One is filled again for each turn tried.
+    private class Camera {
+        var right = 0.0; var up = 0.0; var ahead = 0.0; var zoom = 0.0
+        var rightEast = 0.0; var rightNorth = 0.0
+        var upEast = 0.0; var upNorth = 0.0; var upUp = 0.0
+        var aheadEast = 0.0; var aheadNorth = 0.0; var aheadUp = 0.0
+        var slant = 0.0
+        var lift = 0.0
+
+        // Where a place in the room (east, north and up from the middle ring, in funnel spacings) is on a screen
+        // `width` by `height` pixels, and how many screen pixels one spacing is there
+        fun project(east: Double, north: Double, high: Double, width: Int, height: Int): ScreenSpot {
+            val above = high - lift    // (the places are given from the rings; this row may be measured from higher up)
+            val sRight = right + east * rightEast + north * rightNorth
+            val sUp = up + east * upEast + north * upNorth + above * upUp
+            val sAhead = ahead + east * aheadEast + north * aheadNorth + above * aheadUp
+            return ScreenSpot(width / 2.0 + zoom * sRight / sAhead, height / 2.0 - zoom * sUp / sAhead, zoom / sAhead)
+        }
+    }
+
+    // The camera's turn from north, as its sine and cosine, from the compass's reading (the compass's north mark
+    // points up facing north)
+    fun sinTurn(compassAngle: Double) = -kotlin.math.cos(Math.toRadians(compassAngle))
+    fun cosTurn(compassAngle: Double) = -kotlin.math.sin(Math.toRadians(compassAngle))
+
+    // The camera for one turn (`angle`, as the compass gives it) and tilt, from the row of funnels on the screen,
+    // into `cam`
+    private fun camera(row: MixologyLevers.Levers, angle: Double, tilt: Double, width: Int, height: Int, cam: Camera) {
         // What the row is measured by: the funnels' own middles when they're full of paste, or, when the row was
         // found by its rings, the rings' middles. A ring lies on the table, FUNNEL_ABOVE_RING lower than the
         // middle of a full funnel's paste. (MixologyLevers puts an empty funnel's middle a set distance straight
@@ -871,10 +1156,9 @@ object MixologyStations {
     // The same from numbers: the middle of the row on the screen (`midX`, `midY`), its spacing in screen pixels,
     // and how far above the rings it was measured (`lift`)
     private fun cameraAt(midX: Double, midY: Double, spacing: Double, lift: Double, angle: Double, tilt: Double,
-                         width: Int, height: Int, cam: DoubleArray) {
-        val a = Math.toRadians(angle)
-        val sinTurn = -kotlin.math.cos(a)    // the turn from north: the compass's north mark points up facing north
-        val cosTurn = -kotlin.math.sin(a)
+                         width: Int, height: Int, cam: Camera) {
+        val sinTurn = MixologyStations.sinTurn(angle)
+        val cosTurn = MixologyStations.cosTurn(angle)
         val t = Math.toRadians(tilt)
         val sinTilt = kotlin.math.sin(t)
         val cosTilt = kotlin.math.cos(t)
@@ -902,38 +1186,41 @@ object MixologyStations {
             hy = cy - zoom * (up + ux) / (ahead + vx)
             k *= spacing / (kotlin.math.hypot(hx - lx, hy - ly) / 2)
         }
-        cam[0] = right; cam[1] = up; cam[2] = ahead; cam[3] = zoom
-        cam[4] = rx; cam[5] = ry
-        cam[6] = ux; cam[7] = uy; cam[8] = uz
-        cam[9] = vx; cam[10] = vy; cam[11] = vz
+        cam.right = right; cam.up = up; cam.ahead = ahead; cam.zoom = zoom
+        cam.rightEast = rx; cam.rightNorth = ry
+        cam.upEast = ux; cam.upNorth = uy; cam.upUp = uz
+        cam.aheadEast = vx; cam.aheadNorth = vy; cam.aheadUp = vz
         // (facing south, east is to the left on the screen: the row is still read from its left funnel)
-        cam[13] = lift
-        cam[12] = if (hx >= lx) kotlin.math.atan2(hy - ly, hx - lx) else kotlin.math.atan2(ly - hy, lx - hx)
+        cam.lift = lift
+        cam.slant = if (hx >= lx) kotlin.math.atan2(hy - ly, hx - lx) else kotlin.math.atan2(ly - hy, lx - hx)
     }
 
-    // The tilt that puts `station`'s bar nearest to where a bar is on the screen (`barX`, `barY` = its middle), and
-    // how far off it still is, in funnel spacings
-    private fun bestTilt(row: MixologyLevers.Levers, compassAngle: Double, station: Station, barX: Double, barY: Double,
-                         width: Int, height: Int): DoubleArray {
+    // How far off something is on the screen for a camera tilted this many degrees (for `bestTiltFor`)
+    fun interface TiltOff { fun off(tilt: Double): Double }
+
+    // A tilt, and how far off things still are with it
+    class TiltFit(val tilt: Double, val off: Double)
+
+    // The tilt from TILT_MIN to TILT_MAX that makes `off` smallest: every degree first, then every `fine` of a degree
+    // round the best. For a bar here (`learnTilt`) and the stations' own looks (MixologyStationLooks.read).
+    fun bestTiltFor(fine: Double, off: TiltOff): TiltFit {
         var best = TILT_MIN
         var bestOff = Double.MAX_VALUE
-        // every degree first, then every twentieth of a degree round the best
         var step = 1.0
         var from = TILT_MIN
         var to = TILT_MAX
         repeat(2) {
             var tilt = from
             while (tilt <= to + 1e-9) {
-                val spot = stationSpot(row, compassAngle, tilt, station, width, height)
-                val off = kotlin.math.hypot(spot.x - barX, spot.y - barY) / row.spacing
-                if (off < bestOff) { bestOff = off; best = tilt }
+                val now = off.off(tilt)
+                if (now < bestOff) { bestOff = now; best = tilt }
                 tilt += step
             }
             from = (best - 1.0).coerceAtLeast(TILT_MIN)
             to = (best + 1.0).coerceAtMost(TILT_MAX)
-            step = 0.05
+            step = fine
         }
-        return doubleArrayOf(best, bestOff)
+        return TiltFit(best, bestOff)
     }
 
     // What a bar on the screen says: which station it's over and the camera's tilt
@@ -951,9 +1238,14 @@ object MixologyStations {
         var bestOff = Double.MAX_VALUE
         var nextOff = Double.MAX_VALUE
         for (station in Station.entries) {
-            val fit = bestTilt(row, compassAngle, station, barX, barY, width, height)
-            if (fit[1] < bestOff) { nextOff = bestOff; bestOff = fit[1]; bestTilt = fit[0]; best = station }
-            else if (fit[1] < nextOff) nextOff = fit[1]
+            // The tilt that puts this station's bar nearest the bar on the screen (every twentieth of a degree round
+            // the best), and how far off it still is, in funnel spacings
+            val fit = bestTiltFor(0.05) { tilt ->
+                val spot = stationSpot(row, compassAngle, tilt, station, width, height)
+                kotlin.math.hypot(spot.x - barX, spot.y - barY) / row.spacing
+            }
+            if (fit.off < bestOff) { nextOff = bestOff; bestOff = fit.off; bestTilt = fit.tilt; best = station }
+            else if (fit.off < nextOff) nextOff = fit.off
         }
         // (a tilt at either end of what's tried is no answer, just the end)
         if (best == null || bestOff > FITS || nextOff < FAR || bestTilt <= TILT_MIN + 0.01 || bestTilt >= TILT_MAX - 0.01) return null
@@ -993,7 +1285,7 @@ object MixologyStations {
 
         // Every look that reads the compass (null = not found: nothing is known about a turn, so nothing changes)
         fun compass(angle: Double?) {
-            if (angle != null && degrees != null && turn(angle, compassThen) > TURNED) forget()
+            if (angle != null && degrees != null && MixologyLevers.turn(angle, compassThen) > TURNED) forget()
         }
 
         // A look with a working station's bar and the row of funnels both on screen. Returns the station the bar
@@ -1006,7 +1298,7 @@ object MixologyStations {
             val lastCompass = beforeCompass
             beforeCompass = compass.angle
             if (now == null || last == null || now.station != last.station || kotlin.math.abs(now.tilt - last.tilt) > AGREE ||
-                turn(compass.angle, lastCompass) > TURNED) return null
+                MixologyLevers.turn(compass.angle, lastCompass) > TURNED) return null
             degrees = now.tilt
             compassThen = compass.angle
             zoomThen = zoomOf(row, compass.angle, now.tilt, width, height)
@@ -1024,9 +1316,9 @@ object MixologyStations {
             val lastCompass = beforeSeenCompass
             beforeSeen = tiltNow
             beforeSeenCompass = compass.angle
-            if (last == null || abs(tiltNow - last) > AGREE || turn(compass.angle, lastCompass) > TURNED) return
+            if (last == null || abs(tiltNow - last) > AGREE || MixologyLevers.turn(compass.angle, lastCompass) > TURNED) return
             val known = degrees
-            if (known != null && abs(tiltNow - known) <= STEADY && turn(compass.angle, compassThen) <= TURNED &&
+            if (known != null && abs(tiltNow - known) <= STEADY && MixologyLevers.turn(compass.angle, compassThen) <= TURNED &&
                 abs(zoomOf(row, compass.angle, known, width, height) / zoomThen - 1) <= ZOOMED) return
             degrees = tiltNow
             compassThen = compass.angle
@@ -1036,7 +1328,7 @@ object MixologyStations {
         // Where `station` is on the screen now, or null if that can't be said for sure
         fun spot(row: MixologyLevers.Levers, compass: MixologyLevers.Compass?, station: Station, width: Int, height: Int): Spot? {
             val tilt = degrees ?: return null
-            if (compass == null || !usable(compass) || turn(compass.angle, compassThen) > TURNED) return null
+            if (compass == null || !usable(compass) || MixologyLevers.turn(compass.angle, compassThen) > TURNED) return null
             // Zoomed since: the two fingers that zoom can tilt the camera too, so the tilt is no longer sure
             val zoom = zoomOf(row, compass.angle, tilt, width, height)
             if (kotlin.math.abs(zoom / zoomThen - 1) > ZOOMED) { forget(); return null }
@@ -1045,11 +1337,6 @@ object MixologyStations {
 
         private fun usable(compass: MixologyLevers.Compass) =
             compass.exact && (MixologyLevers.facingSouth(compass.angle) || MixologyLevers.facingNorth(compass.angle))
-
-        private fun turn(a: Double, b: Double): Double {
-            val d = abs(a - b) % 360
-            return if (d > 180) 360 - d else d
-        }
     }
 
     // The arrow at a station: its tip and its size, in screen pixels. It points down at the station from above,

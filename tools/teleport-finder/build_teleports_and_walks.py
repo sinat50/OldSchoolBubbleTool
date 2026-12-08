@@ -43,6 +43,7 @@ def xyz(s):
 
 FILES = [  # file, category, how to use it
     ('teleportation_items.tsv', 'Item', ''),
+    ('teleportation_tablets.tsv', 'Item', ''),   # tablets have had their own file since December 2026
     ('teleportation_spells.tsv', 'Spell', ''),
     ('teleportation_spells_home.tsv', 'Home teleport', ''),
     ('teleportation_minigames.tsv', 'Minigame teleport', 'Grouping (minigame) teleport'),
@@ -115,10 +116,13 @@ HOW = {
     "Drakan's medallion: Castle Drakan": "Unlock by inspecting the shrine by the castle's front door (during The Blood Moon Rises)",
     # Shortest Path checks the quest stage itself, so it lists no quest: this says what's needed (OSRS Wiki)
     'Calcified moth': 'Crush it. Lands in Cam Torum. Needs Perilous Moons up to killing the Sulphur Nagua',
+    # hand-added until December 2026 ("God Wars Dungeon" was our name for Shortest Path's Trollheim spot)
+    "Ghommal's hilt: Trollheim": 'Combat Achievements reward. Lands by the God Wars Dungeon',
+    "Ghommal's hilt: Mor Ul Rek": 'Combat Achievements reward',
 }
-# The ring takes you to your respawn point only; Shortest Path lists every respawn point it can be
+# The ring and the spell take you to your respawn point only; Shortest Path lists every respawn point it can be
 for row in out:
-    if row[0].startswith('Ring of returning:'):
+    if row[0].startswith(('Ring of returning:', 'Respawn Teleport:')):
         HOW[row[0]] = 'Takes you to your respawn point only'
 for row in out:
     if row[0] in HOW and not row[6]:
@@ -127,8 +131,6 @@ for row in out:
 # Additions the plugin doesn't have yet. Landing tiles from RuneLite's world map
 # (github.com/runelite/runelite, BSD 2-Clause), checked to be open tiles on the walking map.
 ADD = [
-    ["Ghommal's hilt: God Wars Dungeon", 'Item', 2898, 3709, 0, '', 'Combat Achievements reward, 3 a day'],
-    ["Ghommal's hilt: Mor Ul Rek", 'Item', 2554, 5130, 0, '', 'Combat Achievements reward'],
     ['Ape Atoll Teleport (Arceuus)', 'Spell', 2771, 9102, 0, '90 Magic', 'Arceuus spellbook. Lands in the Ape Atoll Dungeon'],
     ['Ape Atoll tablet (Arceuus)', 'Item', 2771, 9102, 0, '', 'Lands in the Ape Atoll Dungeon'],
     ['Lumbridge Graveyard Teleport', 'Spell', 3241, 3194, 0, '6 Magic', 'Arceuus spellbook'],

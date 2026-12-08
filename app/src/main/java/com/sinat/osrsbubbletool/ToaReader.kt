@@ -206,25 +206,27 @@ object ToaReader {
         return SequenceTiles(x, y, square.size * square.scale * 0.45f, straight(square.turn - 45f))
     }
 
-    // Which tile is lit up right now (its plate glows pale), or -1 if none clearly is
-    fun litSequenceTile(p: LightBoxReader.PixelSource, tiles: SequenceTiles): Int {
+    // Which tile is lit up right now (its plate glows pale), or -1 if none clearly is. `skip`: the app's own window
+    // and map, left out (the map draws the tiles already seen in the lit tiles' pale colour)
+    fun litSequenceTile(p: LightBoxReader.PixelSource, tiles: SequenceTiles, skip: Skip = NO_SKIP): Int {
         var best = -1; var bestPale = 0f; var second = 0f
         for (i in 0 until 9) {
-            val pale = paleness(p, tiles.x[i], tiles.y[i], tiles.radius)
+            val pale = paleness(p, tiles.x[i], tiles.y[i], tiles.radius, skip)
             if (pale > bestPale) { second = bestPale; bestPale = pale; best = i } else if (pale > second) second = pale
         }
         // a flashing tile is almost all pale; the others (even under its beam of light) hardly at all
         return if (bestPale >= 0.5f && second < 0.25f) best else -1
     }
 
-    // How much of a small round patch is the pale glow of a lit plate (0 to 1), from about 30 pixels
-    private fun paleness(p: LightBoxReader.PixelSource, cx: Float, cy: Float, radius: Float): Float {
+    // How much of a small round patch is the pale glow of a lit plate (0 to 1), from about 30 pixels (any under the
+    // app's own windows aren't counted)
+    private fun paleness(p: LightBoxReader.PixelSource, cx: Float, cy: Float, radius: Float, skip: Skip): Float {
         var pale = 0; var all = 0
         for (dy in -3..3) for (dx in -3..3) {
             if (dx * dx + dy * dy > 9) continue
             val x = (cx + dx * radius / 3f).toInt()
             val y = (cy + dy * radius / 3f).toInt()
-            if (x < 0 || y < 0 || x >= p.width || y >= p.height) continue
+            if (x < 0 || y < 0 || x >= p.width || y >= p.height || skip.at(x, y)) continue
             val c = p.rgb(x, y)
             val r = red(c); val g = green(c); val b = blue(c)
             all++
@@ -372,6 +374,7 @@ object ToaReader {
     // Where the app's own windows are, so their pixels are left out: "is (x, y) covered?". A plain interface
     // rather than a Kotlin function type, so asking it for every pixel makes no objects on the phone.
     fun interface Skip { fun at(x: Int, y: Int): Boolean }
+    private val NO_SKIP = Skip { _, _ -> false }   // nothing covered
 
     // Working memory for finding the boards, kept from one look to the next by whoever looks (Watch looks 3 times a
     // second), and given back with release() once Watch stops (it's made again on the next look)
@@ -792,6 +795,7 @@ object ToaReader {
         val symbols = HashMap<Int, ToaPuzzles.Symbol>()   // what's been seen on each tile
         val done = HashSet<Int>()                          // matched tiles
         var active: Int? = null                            // the tile flipped last
+            private set
         private val votes = HashMap<Int, IntArray>()       // per tile: how many pictures showed each symbol
         private val glowSince = HashMap<Int, Long>()       // per tile: when it started glowing (it must keep glowing to count)
         private val glowNearUi = HashSet<Int>()            // glowing tiles seen near the game's buttons (orbs, minimap, inventory)
@@ -921,6 +925,25 @@ object ToaReader {
             }
             return changed
         }
+
+        // Tapped in by hand (the page's Solve manually): `sym` on tile t. The same symbol again rubs it out; and as each
+        // board has each symbol once, it comes off any other tile on t's board.
+        fun tapSymbol(t: Int, sym: ToaPuzzles.Symbol) {
+            if (symbols[t] == sym) { erase(t); return }
+            ToaPuzzles.matchBoardOf(t).filter { symbols[it] == sym }.forEach { erase(it) }
+            symbols[t] = sym
+            active = t
+        }
+
+        // Tapped by hand: tile t's pair is matched, or (if it was) not any more
+        fun tapMatched(t: Int) {
+            val sym = symbols[t] ?: return
+            val pair = (0 until 18).filter { symbols[it] == sym }
+            if (t in done) done.removeAll(pair.toSet()) else done.addAll(pair)
+        }
+
+        // Tapped by hand: tile t rubbed out
+        fun erase(t: Int) { symbols.remove(t); done.remove(t) }
 
         // The tile you've just flipped and its match on the other board, if that's known and not matched yet
         fun activePair(): Pair<Int, Int>? {

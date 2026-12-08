@@ -22,8 +22,9 @@ class CalculatorItems private constructor(context: Context) {
         // The bubble closed: let go of the list
         fun releaseShared() { sharedOne = null }
 
-        // The equipment slots, in the order assets/dps/gear_summaries.bin numbers them (tools/dps/build_gear_summaries.py)
-        val SLOT_ORDER = listOf("head", "cape", "neck", "ammo", "weapon", "body", "shield", "legs", "hands", "feet", "ring")
+        // The equipment slots, in the order assets/dps/gear_summaries.bin numbers them (tools/dps/build_gear_summaries.py):
+        // the same list, in the same order, as Gear Loadouts uses
+        val SLOT_ORDER = Loadout.SLOTS
 
         val SLOT_LABELS = Loadout.SLOT_LABELS
     }

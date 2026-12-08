@@ -1,0 +1,120 @@
+{
+ "source": "quest-helper 077d235 (28 Nov 2026), helpers/quests/mudfootsbigadventure/MudfootsBigAdventure.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; phone-play audit fixes (December 2026)",
+ "data": {
+  "n": "Mudfoot's Big Adventure",
+  "t": "F",
+  "d": "Novice",
+  "qp": 1,
+  "r": [],
+  "e": [
+   "Three outlaws (Levels 6-8)"
+  ]
+ },
+ "guide": {
+  "n": "Mudfoot's Big Adventure",
+  "items": [],
+  "rec": [
+   "Food"
+  ],
+  "enemies": [
+   "Three outlaws (Levels 6-8)"
+  ],
+  "rewards": [
+   "1 Quest point",
+   "Four antique lamps (500 combat experience each)",
+   "500 coins"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Speak to Captain Harlan by the general store, north of Lumbridge Castle.",
+      "s": [
+       "Do you need help with anything?",
+       "Yes."
+      ],
+      "tip": "Nothing to bring: Captain Harlan gives you a stab weapon if you ask (\"Could I have a weapon for stabbing?\"), the first outlaw drops a shortbow and arrows, and the second a staff and runes. You need Magic or Ranged for the last outlaw."
+     }
+    ]
+   },
+   {
+    "n": "Ranger Outlaw",
+    "st": [
+     {
+      "t": "Speak to Mudfoot across the river, by the house just south of the Lumbridge cow field. Pick up any pet you have out first, or Mudfoot won't follow you."
+     },
+     {
+      "t": "Confront the ranger outlaw near the Lumbridge General Store."
+     },
+     {
+      "t": "Speak to Captain Harlan north of Lumbridge Castle about the outlaw.",
+      "s": [
+       "So, about those thieves..."
+      ]
+     },
+     {
+      "t": "Talk to Mudfoot by the windmill north of Lumbridge to confront the ranger outlaw, then defeat it. Stab attacks work best on it."
+     },
+     {
+      "t": "Speak to Mudfoot after defeating the ranger outlaw. It drops a shortbow and arrows you can use in the next fight."
+     }
+    ],
+    "i": [
+     "Any melee weapon"
+    ],
+    "c": 1,
+    "e": [
+     "Three outlaws (Levels 6-8)"
+    ]
+   },
+   {
+    "n": "Mage Outlaw",
+    "st": [
+     {
+      "t": "Confront the mage outlaw by the H.A.M hideout west of Lumbridge Castle to fight the outlaw. Ranged works best on it. If Mudfoot isn't with you, talk to him by the windmill north of Lumbridge first."
+     },
+     {
+      "t": "Speak to Mudfoot after defeating the mage outlaw. It drops a staff and runes you can use in the next fight."
+     }
+    ],
+    "i": [
+     "Any ranged weapon with ammunition"
+    ],
+    "c": 1,
+    "e": [
+     "Three outlaws (Levels 6-8)"
+    ]
+   },
+   {
+    "n": "Melee Outlaw",
+    "st": [
+     {
+      "t": "Confront the melee outlaw in the Lumbridge graveyard to fight the outlaw. He prays Protect from Melee, so use Magic or Ranged. If Mudfoot isn't with you, talk to him by the H.A.M. hideout first."
+     },
+     {
+      "t": "Speak to Mudfoot after defeating the melee outlaw."
+     }
+    ],
+    "i": [
+     "A staff with runes to cast magic spells"
+    ],
+    "c": 1,
+    "e": [
+     "Three outlaws (Levels 6-8)"
+    ]
+   },
+   {
+    "n": "Finishing Up",
+    "st": [
+     {
+      "t": "Speak to Captain Harlan after defeating the melee outlaw to finish the quest! If Mudfoot isn't with you, talk to him by the Lumbridge graveyard first.",
+      "s": [
+       "All of those thieves have been dealt with."
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

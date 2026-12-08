@@ -1,67 +1,85 @@
 package com.sinat.osrsbubbletool
 
-import androidx.core.graphics.toColorInt
-
-// The app's colours, in one place. Each has a light version (the parchment look) and a dark version
-// (Settings → Dark mode). Screens read them as they're built, so after dark mode is switched the bubble
-// builds its tool windows again (BubbleService.rebuildToolWindows) and the app's screen redraws.
-// Pictures drawn like the game (puzzle maps, the Zen Garden, game icons) keep their own colours.
+// The app's colours, in one place (the Warm Charcoal colours), with a light and a dark version of each (Settings → Dark mode).
+// Screens read them as they're built, so after dark mode is switched the bubble builds its tool windows again
+// (BubbleService.rebuildToolWindows) and the app's screen redraws. Pictures drawn like the game (puzzle maps, the Zen
+// Garden, game icons) keep their own colours. No Android parts, so PaletteContrastTest can check them on the PC.
 object Palette {
 
     // Set from the Dark mode setting (AppSettings.isDark) before anything is built
     @Volatile var dark = false
 
-    private fun shade(light: String, dark: String) = intArrayOf(light.toColorInt(), dark.toColorInt())
+    private fun shade(light: String, dark: String) = intArrayOf(colour(light), colour(dark))
     private fun IntArray.now() = this[if (dark) 1 else 0]
 
-    // Backgrounds
-    private val parchment = shade("#F2E3C0", "#1F1810")   // a window's or screen's background
-    private val paper = shade("#FFF8E6", "#2E241A")       // boxes you type in, cards that stand out
-    private val row = shade("#E3CFA2", "#3A2D1C")         // list rows and cards
-    private val current = shade("#FFF4D6", "#463720")     // the step you're on, an answer
-    private val cell = shade("#D8C69C", "#54452F")        // an empty square in a puzzle grid
-    private val cellDim = shade("#B8A882", "#655539")     // a square not tried yet
+    // ---------------- The Warm Charcoal colours ----------------
+    // Charcoal header bars with white writing, thin rules round tables and between rows, and one gold that only ever
+    // means "now / this one" (the step you're on, the main button, the open tool).
 
-    // Text
-    private val ink = shade("#3E2C12", "#EBDDBE")         // normal text
-    private val faded = shade("#8C7B5E", "#A89878")       // less important text
+    private val bg = shade("#F1EFEB", "#131210")        // the darkest layer: search boxes, the name cells of tables
+    private val surface = shade("#FBFAF7", "#1D1B18")   // a window's background
+    private val raised = shade("#E4E1DB", "#35312C")    // plain buttons, the open item (dark: light enough to tell a
+                                                        // button from the window in sunlight)
+    private val text = shade("#1C1A17", "#F3EEE7")      // normal writing
+    private val muted = shade("#5B564F", "#BFB7AC")     // quieter writing
+    private val border = shade("#837C71", "#8A7F72")    // the thin frame round the bubble's menu and tool windows
+    private val edge = shade("#2B2824", "#0B0A09")      // the dark line just outside that frame, for bright game scenes
+    private val accent = shade("#7A5200", "#E3B341")    // gold writing and icons
+    private val ok = shade("#2B6A31", "#86CF8A")        // done, ready
+    private val bad = shade("#A32D25", "#F4938A")       // stop, remove
+    private val caution = shade("#8A4700", "#F2AE6B")   // a warning
+    private val rule = shade("#D3CEC5", "#3E3A34")      // the thin lines round tables and between rows
+    private val tip = shade("#FBF0D2", "#2C2414")       // the gold "do this now" box
+    private val tipEdge = shade("#B8892A", "#E3B341")   // its outline
+    private val tipHead = shade("#F4E3B4", "#211B0E")   // the gold box's own header row (a shade of its gold)
+    private val head = shade("#2B2824", "#46413A")      // header bars: window title bars, menu and list headings
 
-    // Buttons (white text on them)
-    private val button = shade("#8B6B3E", "#6E5432")
-    private val lightButton = shade("#B89A63", "#4E3D26") // an option that isn't picked
-    // an option that is picked (Quest Helper tabs, calculator keys): darker than a button on light, lighter on dark
-    private val pickedButton = shade("#5A4220", "#9A7843")
-    private val buttonNote = shade("#F2E3C0", "#F2E3C0")  // a second, quieter line of writing on a button
+    val BG get() = bg.now()
+    val SURFACE get() = surface.now()
+    val RAISED get() = raised.now()
+    val TEXT get() = text.now()
+    val MUTED get() = muted.now()
+    val BORDER get() = border.now()
+    val EDGE get() = edge.now()
+    val ACCENT get() = accent.now()
+    val OK get() = ok.now()
+    val BAD get() = bad.now()
+    val CAUTION get() = caution.now()
+    val RULE get() = rule.now()
+    val TIP get() = tip.now()
+    val TIP_EDGE get() = tipEdge.now()
+    val TIP_HEAD get() = tipHead.now()
 
-    // Used for both text and buttons, so the dark versions sit in between to read well both ways
-    private val green = shade("#3E7A2E", "#4A8A36")
-    private val readyGreen = shade("#2E8B2E", "#5BAA4A")
-    private val red = shade("#B03A2E", "#C0503F")
-    private val deepRed = shade("#A04030", "#C0503F")    // Stop and Delete buttons in Timers and Gear Loadouts
-    private val orange = shade("#C0600A", "#D9822E")      // "partly done", or a warning banner
-    private val warn = shade("#9C4A10", "#B8642A")
-    private val blue = shade("#1F4E8C", "#4F82C8")
+    // The header bars (charcoal in light mode; in dark mode a step lighter than the buttons, so a picked option, which
+    // uses it too, stands out from the rest), with white writing
+    val HEAD get() = head.now()
+    val ON_HEAD = colour("#FFFFFF")
+    val ON_HEAD_MUTED = colour("#C9C1B6")
 
-    val PARCHMENT get() = parchment.now()
-    val PAPER get() = paper.now()
-    val ROW_BROWN get() = row.now()
-    val CURRENT get() = current.now()
-    val CELL get() = cell.now()
-    val CELL_DIM get() = cellDim.now()
-    val DARK_BROWN get() = ink.now()
-    val FADED get() = faded.now()
-    val BUTTON_BROWN get() = button.now()
-    val LIGHT_BUTTON get() = lightButton.now()
-    val SELECTED_BROWN get() = pickedButton.now()
-    val BUTTON_NOTE get() = buttonNote.now()
-    val GO_GREEN get() = green.now()
-    val READY_GREEN get() = readyGreen.now()
-    val RED get() = red.now()
-    val DEEP_RED get() = deepRed.now()
-    val ORANGE get() = orange.now()
-    val WARN get() = warn.now()
-    val BLUE get() = blue.now()
+    // The gold button, the same in light and dark
+    val GOLD = colour("#E3B341")
+    val ON_GOLD = colour("#1E1500")
+
+    // Filled tags and squares with white writing (green and red, the owner's choice): the Bubble Sync "Synced" tag
+    // ("Not synced" is only outlined) and the marked squares in the Quest Helper's puzzle grids
+    private val tagGreen = shade("#2F6B34", "#3F7F33")
+    private val tagRed = shade("#A32D25", "#B5473A")
+    val TAG_GREEN get() = tagGreen.now()
+    val TAG_RED get() = tagRed.now()
+
+    // The chess board's squares: two warm greys far enough apart to read as a board, with room for the white pieces
+    // (cream, dark outline) on the light ones and the black pieces on the dark ones. Softer in dark mode, so the board
+    // doesn't glare.
+    private val boardLight = shade("#E8E3DA", "#B9B0A2")
+    private val boardDark = shade("#958B7C", "#776D60")
+    val BOARD_LIGHT get() = boardLight.now()
+    val BOARD_DARK get() = boardDark.now()
+    // the letters and numbers along the board's edge: dark on the light squares, light on the dark ones
+    private val boardInkLight = shade("#4F483E", "#3A332B")
+    private val boardInkDark = shade("#FFFFFF", "#FFFFFF")
+    val BOARD_INK_ON_LIGHT get() = boardInkLight.now()
+    val BOARD_INK_ON_DARK get() = boardInkDark.now()
 
     // Behind a tool window's contents (seen for a moment while a web page loads)
-    val WINDOW get() = if (dark) parchment[1] else android.graphics.Color.WHITE
+    val WINDOW get() = SURFACE
 }

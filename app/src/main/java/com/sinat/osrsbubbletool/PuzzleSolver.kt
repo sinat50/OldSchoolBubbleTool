@@ -8,9 +8,9 @@ import kotlin.math.abs
 // tile 24 is the empty space. Each move is the position of the tile to tap.
 object PuzzleSolver {
 
-    private const val N = 5
-    private const val SIZE = N * N
-    private const val EMPTY = SIZE - 1
+    private const val N = TileMatcher.GRID          // 5 x 5
+    private const val SIZE = TileMatcher.TILES
+    private const val EMPTY = TileMatcher.EMPTY     // tile 24, the empty space
 
     private const val IDA_NODE_LIMIT = 3_000_000L   // how hard to try for the shortest solution
     private const val ASTAR_LIMIT = 400_000         // how hard to try in each quicker fallback
@@ -27,15 +27,28 @@ object PuzzleSolver {
         list.toIntArray()
     }
 
-    // Returns the positions to tap in order, or null if no solution was found
-    fun solve(board: IntArray): List<Int>? {
+    private const val STOP_CHECK_EVERY = 4096        // boards looked at between asks whether to give up
+
+    // Asked now and then during a search: true = nobody wants the answer any more (you tapped Stop, turned the
+    // phone or closed the tool), so give up at once instead of working on for seconds. (A fun interface, not a
+    // Kotlin function type: see "Code style" in CLAUDE.md.)
+    fun interface Stop {
+        fun now(): Boolean
+
+        companion object {
+            val NEVER = Stop { false }
+        }
+    }
+
+    // Returns the positions to tap in order, or null if no solution was found (or the search was stopped)
+    fun solve(board: IntArray, stop: Stop = Stop.NEVER): List<Int>? {
         if (board.size != SIZE || !TileMatcher.isSolvable(board)) return null
         if (heuristic(board) == 0) return emptyList()
         // The shortest-solution search only finishes in time on nearly solved boards (like a re-plan
         // near the end); on a fresh scramble it would just burn a second or more first.
-        return (if (heuristic(board) <= 30) idaStar(board) else null)
-            ?: weightedAStar(board, 2.0)
-            ?: weightedAStar(board, 5.0)
+        return (if (heuristic(board) <= 30) idaStar(board, stop) else null)
+            ?: (if (stop.now()) null else weightedAStar(board, 2.0, stop))
+            ?: (if (stop.now()) null else weightedAStar(board, 5.0, stop))
     }
 
     // Estimated moves left: how far each tile is from home, plus extra for tiles
@@ -72,7 +85,7 @@ object PuzzleSolver {
 
     // ---------------- Search 1: shortest route, with a limit on effort ----------------
 
-    private fun idaStar(start: IntArray): List<Int>? {
+    private fun idaStar(start: IntArray, stop: Stop): List<Int>? {
         val b = start.copyOf()
         var blank = b.indexOf(EMPTY)
         val path = ArrayList<Int>()
@@ -82,7 +95,10 @@ object PuzzleSolver {
 
         fun search(g: Int, previous: Int): Int {
             nodes++
-            if (nodes > IDA_NODE_LIMIT) { aborted = true; return Int.MAX_VALUE }
+            if (nodes > IDA_NODE_LIMIT || (nodes % STOP_CHECK_EVERY == 0L && stop.now())) {
+                aborted = true
+                return Int.MAX_VALUE
+            }
             val h = heuristic(b)
             if (h == 0) return -1                    // solved
             val f = g + h
@@ -154,7 +170,7 @@ object PuzzleSolver {
         b[24] = SIZE * (SIZE - 1) / 2 - sum
     }
 
-    private fun weightedAStar(start: IntArray, weight: Double): List<Int>? {
+    private fun weightedAStar(start: IntArray, weight: Double, stop: Stop): List<Int>? {
         // (compared as plain numbers: compareBy would make two throwaway objects for every one of the millions of
         // comparisons in a hard search)
         val open = PriorityQueue<Node> { x, y -> x.f.compareTo(y.f) }
@@ -182,6 +198,7 @@ object PuzzleSolver {
             }
             if (!visited.add(Key(node.a, node.c))) continue   // (a board queued twice: only looked at once)
             if (++expanded > ASTAR_LIMIT) return null
+            if (expanded % STOP_CHECK_EVERY == 0 && stop.now()) return null
             unpack(node, board)
 
             for (next in neighbours[node.blank]) {

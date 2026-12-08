@@ -26,6 +26,18 @@ object GearImport {
             for ((id, fit) in fits) { val shown = alike[id] ?: id; fitOf[shown] = minOf(fitOf[shown] ?: fit, fit) }
             var guesses = data.fromIcons(fits.map { it.first }, fits.map { it.second }, alike).map { it to (fitOf[it] ?: Float.MAX_VALUE) }
             if (slot == "ammo") guesses = ammo(guesses, data)
+            // Only the item read and the ones that count as the same reading may be loaded: never a worse guess that
+            // looks different, just because the calculator has it (it leaves the slot empty and says so instead,
+            // docs/gear-items.md). The same reading: the best icon's own item and a charged version put before it
+            // (chargedFirst); for bolts, every kind that fits about as well (their tips are hidden by the amount).
+            guesses = if (slot == "ammo") {
+                val best = guesses.minOfOrNull { it.second } ?: Float.MAX_VALUE
+                guesses.filter { it.second <= best + AMMO_MARGIN }
+            } else {
+                val read = fits.first().first.let { alike[it] ?: it }
+                val k = guesses.indexOfFirst { it.first == read }
+                guesses.take(if (k >= 0) k + 1 else 1)
+            }
             out[slot] = guesses.firstNotNullOfOrNull { (id, _) ->
                 data[id]?.let { item -> calculatorId(id, slot, item.name, item.pictures.firstOrNull()) }
             }

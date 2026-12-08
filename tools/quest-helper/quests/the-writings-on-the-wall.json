@@ -1,0 +1,355 @@
+{
+ "source": "quest-helper 077d235 (28 Nov 2026), helpers/quests/thewritingsonthewall/TheWritingsOnTheWall.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; phone-play audit fixes (December 2026)",
+ "data": {
+  "n": "The Writing's on the Wall",
+  "t": "P",
+  "d": "Intermediate",
+  "qp": 1,
+  "r": [
+   {
+    "s": "Agility",
+    "l": 22
+   },
+   {
+    "s": "Thieving",
+    "l": 20
+   }
+  ]
+ },
+ "guide": {
+  "n": "The Writing's on the Wall",
+  "items": [],
+  "rec": [
+   "Stamina potion"
+  ],
+  "enemies": [],
+  "rewards": [
+   "1 Quest point",
+   "2,500 Agility XP",
+   "2,500 Thieving XP",
+   "1 x Amulet of sight",
+   "More amulets of sight can be bought from Sergeant Hudson after the quest"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Talk to Betty outside the north-easternmost house in Land's End to start the quest.",
+      "s": [
+       "Yes."
+      ],
+      "tip": "Keep about 5 inventory slots free: you pick up several quest items along the way."
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Jack Holland",
+    "st": [
+     {
+      "t": "Talk to Sergeant Hudson about the investigation."
+     },
+     {
+      "t": "Search the shelves by the door inside Betty's house."
+     },
+     {
+      "t": "Read the newspaper cutting.",
+      "i": [
+       "Newspaper cutting"
+      ]
+     },
+     {
+      "t": "Inspect the dead body inside Betty's house: its head, its arms and its torso. The torso gives you a letter.",
+      "s": [
+       "Inspect the head.",
+       "Inspect the arms.",
+       "Inspect the torso.",
+       "Yes."
+      ]
+     },
+     {
+      "t": "Read the letter you picked up from the body. Scroll all the way down it.",
+      "i": [
+       "Letter"
+      ]
+     },
+     {
+      "t": "Inspect the blood on the wall near the entrance."
+     },
+     {
+      "t": "Talk to Lan the Butcher in the south-western house of Land's End.",
+      "s": [
+       "What do you know about the victim?"
+      ]
+     },
+     {
+      "t": "Search Lan the Butcher's bed. If you find a bloody knife, talk to Lan about it.",
+      "s": [
+       "I found this knife under your bed..."
+      ]
+     },
+     {
+      "t": "Talk to Hugor, the dwarf in the building with the bank chest in Land's End (just east of Lan the Butcher's house).",
+      "s": [
+       "Did you see or hear anything around the time of the murder?"
+      ]
+     },
+     {
+      "t": "Talk to Betty in Land's End.",
+      "s": [
+       "Did you see or hear anything before your father's death?"
+      ]
+     },
+     {
+      "t": "Talk to Betty in Land's End again.",
+      "s": [
+       "Do you know why someone would want your father dead?"
+      ]
+     },
+     {
+      "t": "Return to Sergeant Hudson and fill him in on what you've found."
+     },
+     {
+      "t": "Talk to Betty outside of her house in Land's End."
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Bernard Holland",
+    "st": [
+     {
+      "t": "Talk to Betty outside of her uncle's house, north-west of the Tithe Farm (fairy ring AKR is just north-east of it)."
+     },
+     {
+      "t": "Enter Betty's uncle's house through the open window on the western wall."
+     },
+     {
+      "t": "Open the front door for Betty."
+     },
+     {
+      "t": "If the cutscene hasn't already put you in the basement, climb down the ladder in the south-east corner of the house."
+     },
+     {
+      "t": "Talk to Betty in her uncle's basement."
+     },
+     {
+      "t": "Investigate the dead body on the table: its head and its arms.",
+      "s": [
+       "Inspect the head.",
+       "Inspect the arms."
+      ]
+     },
+     {
+      "t": "Investigate the shelves at the back of the basement."
+     },
+     {
+      "t": "Ask Betty about her uncle's drinking habits.",
+      "s": [
+       "Was your uncle a big drinker?"
+      ]
+     },
+     {
+      "t": "Ask Betty about her uncle's potential enemies.",
+      "s": [
+       "Do you know why someone would want your uncle dead?"
+      ]
+     },
+     {
+      "t": "Climb up from Betty's uncle's basement."
+     },
+     {
+      "t": "Search the bookcase by the west wall of the house (above the basement) for a mysterious certificate."
+     },
+     {
+      "t": "Read the certificate.",
+      "i": [
+       "Certificate"
+      ]
+     },
+     {
+      "t": "Search the compost bin north of Betty's uncle's house."
+     },
+     {
+      "t": "Inspect the human head.",
+      "i": [
+       "Human head"
+      ]
+     },
+     {
+      "t": "Inspect the letter that you just found in the human head.",
+      "i": [
+       "Letter"
+      ]
+     },
+     {
+      "t": "Speak to the farmer, Joyce, in the potato field west of Betty's uncle's house.",
+      "s": [
+       "Have you seen anything odd around here lately?"
+      ]
+     },
+     {
+      "t": "Speak to the monk south of Betty's uncle's house.",
+      "s": [
+       "Do you know anything about the person who lives in this house?"
+      ]
+     },
+     {
+      "t": "Climb down to Betty's uncle's basement."
+     },
+     {
+      "t": "Return to Betty in her uncle's basement to ask her about the Keystone Lodge.",
+      "s": [
+       "Have you heard of the Keystone Lodge?"
+      ]
+     },
+     {
+      "t": "Talk to Betty in her uncle's basement with all the information you've found.",
+      "s": [
+       "I reckon I've learnt everything I can.",
+       "Yes, I think so."
+      ]
+     },
+     {
+      "t": "Return to Betty in her uncle's basement when you're ready to head to Port Piscarilius.",
+      "s": [
+       "Let's get going."
+      ]
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Captain Jensen",
+    "st": [
+     {
+      "t": "When you arrive in Port Piscarilius, Sergeant Hudson arrests you and Betty on the spot. Go through the dialogue; you end up in a prison cell."
+     },
+     {
+      "t": "Talk to Betty in the Port Piscarilius prison cell."
+     },
+     {
+      "t": "Remove the plank from the northern wall of the cell and escape.",
+      "s": [
+       "Climb through the gap."
+      ]
+     },
+     {
+      "t": "If you're still in the cell, or get sent back to it, climb through the gap in the northern wall.",
+      "s": [
+       "Climb through the gap."
+      ]
+     },
+     {
+      "t": "Run west to the north-westernmost house in Port Piscarilius. Go in from the south, sneak past the two guards standing on the ground floor, and climb the ladder up one floor. If a guard catches you, you're sent back to the cell."
+     },
+     {
+      "t": "Inspect the body in the middle of the room: its head, its torso and its legs.",
+      "s": [
+       "Inspect the head.",
+       "Inspect the torso.",
+       "Inspect the legs."
+      ]
+     },
+     {
+      "t": "Inspect the bloody drawers in the corner of the room: the blood, then search the drawers.",
+      "s": [
+       "Inspect the blood.",
+       "Search the drawers."
+      ]
+     },
+     {
+      "t": "Climb the other ladder to the top floor."
+     },
+     {
+      "t": "Inspect the bed."
+     },
+     {
+      "t": "Inspect the wardrobe."
+     },
+     {
+      "t": "Leave the house."
+     },
+     {
+      "t": "Get caught by one of the guards, which takes you back to the prison cell."
+     },
+     {
+      "t": "Inspect the blood on the eastern wall of the prison cell."
+     },
+     {
+      "t": "Escape the prison cell through the northern wall.",
+      "s": [
+       "Climb through the gap."
+      ]
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Commissioner Edwards",
+    "st": [
+     {
+      "t": "Enter the War Tent in the Shayzien Encampment (south-east of fairy ring DJR) and watch the cutscene."
+     },
+     {
+      "t": "After the cutscene, go into the house just north of where it leaves you (the house just south of fairy ring DJR). Inspect the body on the bed there: its head and its arms.",
+      "s": [
+       "Inspect the head.",
+       "Inspect the arms."
+      ]
+     },
+     {
+      "t": "Inspect the bloody wall in the Shayzien Encampment."
+     },
+     {
+      "t": "Inspect the shelves in the Shayzien Encampment."
+     },
+     {
+      "t": "Talk to Kyle outside the building with the body in the Shayzien Encampment.",
+      "s": [
+       "Did you see or hear anything around the time of the murder?"
+      ]
+     },
+     {
+      "t": "Talk to Sergeant Hudson outside the house with the body. Ask him about the victim and about the Keystone Lodge. Then, with every clue found, talk to him again: he tells you to work out where the killer is and go there. If you're offered a line saying you've learnt everything or worked it out, pick it.",
+      "s": [
+       "What can you tell me about the victim?",
+       "What do you know about the Keystone Lodge?",
+       "I reckon I've learnt everything I can.",
+       "I think I might have worked it out!"
+      ]
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Confronting the hooded figure",
+    "st": [
+     {
+      "t": "Inspect the plant between the two trees on the island west of Watson's house, just south of Kourend Castle (cross the bridge), then go down the trapdoor.",
+      "s": [
+       "Go down it."
+      ],
+      "tip": "The quest journal says to visit the murder sites again, but you don't need to: the blood's \"X marks the spot\" means lines drawn across the murder sites cross on this island."
+     },
+     {
+      "t": "Inspect the blood on the wall inside the secret hideout, then close the writing."
+     },
+     {
+      "t": "Watch the cutscene: a hooded figure knocks you out, then reveals who they are. If you're given choices, pick the ones below.",
+      "s": [
+       "What is this?",
+       "It was you!",
+       "Just as I suspected!"
+      ]
+     },
+     {
+      "t": "Talk to Sergeant Hudson on the island west of Watson's house to finish the quest."
+     }
+    ],
+    "c": 0
+   }
+  ]
+ }
+}

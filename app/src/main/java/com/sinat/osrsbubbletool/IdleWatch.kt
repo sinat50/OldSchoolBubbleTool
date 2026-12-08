@@ -32,7 +32,7 @@ import kotlin.math.abs
 //    8-19%, standing in the smoke 0.3-2%; on fire_2 (alone, flames and smoke at the feet): chopping 3.6-18%,
 //    standing 0-2.3%. (The first try wanted 8% to learn, which fire_2's chopping never gave: no alert on the phone.)
 // 4. One alert for each idle stretch: it goes off the first time you're idle (or, with extraWait, once you've been
-//    idle that much longer: the Wait setting's 8 and 15 seconds), and can't go off again until the box
+//    idle that much longer: the Wait slider set above 5 seconds), and can't go off again until the box
 //    was busy in three quarters of the looks over 8 seconds (you worked again). A camera move alone doesn't count:
 //    you'd get a second buzz after nudging the camera while still standing there.
 //
@@ -112,8 +112,8 @@ class IdleWatch(private val guideShare: Double = GUIDE_SHARE) {
     private var idleSince = -1.0           // when the looks started saying idle, without a break (-1: they don't)
 
     // Seconds you must stay idle, after the detector first says so, before the alert goes off. 0 = at once (about 5 s
-    // after you stop); the Idle Notifier's Wait setting adds 3 for "8 s" and 10 for "15 s". Work, a camera move or
-    // leaving the game in that time starts it again.
+    // after you stop); the Idle Notifier's Wait slider (5 to 15 s) adds whatever it's set to beyond 5, so 0 to 10.
+    // Work, a camera move or leaving the game in that time starts it again.
     var extraWait = 0.0
 
     // Memory made once and reused every look (battery): three sets of box and camera-check pixels (the look being
@@ -259,7 +259,9 @@ class IdleWatch(private val guideShare: Double = GUIDE_SHARE) {
         // A look identical to the last one (the game not redrawing) says nothing, so it's left out; two in a row do
         // say something: the screen really is still
         if (prev != null) {
-            var same = (0 until thinX.size).none { changed(look.thin, prev.thin, it) }
+            // (plain loops here and below: they run for every point of the camera check, about 4,000 a look)
+            var same = true
+            for (p in thinX.indices) if (changed(look.thin, prev.thin, p)) { same = false; break }
             if (same) {
                 var n = 0
                 for (p in 0 until look.box.size / 3) if (changed(look.box, prev.box, p) && ++n > 2) { same = false; break }
@@ -284,7 +286,8 @@ class IdleWatch(private val guideShare: Double = GUIDE_SHARE) {
         older = look
 
         // 2. The camera check
-        val moved = (0 until thinX.size).count { changed(look.thin, o.thin, it) }
+        var moved = 0
+        for (p in thinX.indices) if (changed(look.thin, o.thin, p)) moved++
         if (thinX.isNotEmpty() && moved > CAMERA_MOVED * thinX.size) {
             looks.clear()   // you're here: an alert that hasn't gone off yet has to wait again
             tints.clear()   // ...and what was learned about colour was for another view

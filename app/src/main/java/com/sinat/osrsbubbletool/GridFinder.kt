@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 // It looks for 6 evenly spaced lines where the picture changes sharply (the tile edges).
 object GridFinder {
 
-    private const val GRID = 5
+    private const val GRID = TileMatcher.GRID
     private const val SEARCH_MARGIN = 0.2f      // look up to 20% beyond the rough area
     private const val SIZE_TOLERANCE = 0.2f     // the real grid can be up to 20% bigger or smaller
     private const val SPACING_STEP = 0.25f      // how finely to test tile sizes, in pixels

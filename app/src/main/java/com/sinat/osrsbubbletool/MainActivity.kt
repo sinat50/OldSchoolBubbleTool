@@ -4,9 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -14,7 +11,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,11 +22,6 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.core.view.WindowCompat
-import com.sinat.osrsbubbletool.Palette.BUTTON_BROWN
-import com.sinat.osrsbubbletool.Palette.DARK_BROWN
-import com.sinat.osrsbubbletool.Palette.GO_GREEN
-import com.sinat.osrsbubbletool.Palette.PARCHMENT
-import com.sinat.osrsbubbletool.Palette.ROW_BROWN
 
 // The app's own screens: the main screen, Settings, Permissions, and Legal.
 class MainActivity : Activity() {
@@ -38,7 +29,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_NOTIFICATIONS = 1
         // The app's Discord server (also in the README and at the top of every release's notes)
-        private const val DISCORD_INVITE = "https://discord.gg/MM6mFmkGh"
+        const val DISCORD_INVITE = "https://discord.gg/MM6mFmkGh"   // (Quest Helper's help page uses it too)
 
         // The BSD 2-Clause licence conditions and disclaimer (used by the Zulrah, ToA Puzzle Helper, Mastering Mixology, RuneLite, Teleport Finder and Quest Helper credits)
         private const val BSD_TERMS =
@@ -52,7 +43,8 @@ class MainActivity : Activity() {
     private var screen = Screen.MAIN
     private var backCallback: OnBackInvokedCallback? = null
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private val ui by lazy { Ui(this) }
+    private fun dp(value: Int) = ui.dp(value)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,14 +86,17 @@ class MainActivity : Activity() {
         Palette.dark = AppSettings.isDark(this)   // (this screen's colours while it's in front, see show)
         // back from Bubble Sync's camera or file chooser: show what was read (or why a file couldn't be)
         if (screen == Screen.SYNC) syncPage.cameBack()
-        if (screen == Screen.PERMISSIONS || screen == Screen.SYNC || AppSettings.isDark(this) != shownDark) show(screen)
+        if (screen == Screen.MAIN || screen == Screen.PERMISSIONS || screen == Screen.SYNC || AppSettings.isDark(this) != shownDark) show(screen)
         // look for a newer version on GitHub each time the app is opened (unless that's switched off in Settings)
         if (AppSettings.checksUpdates(this)) UpdateChecker.check(this) { if (!isDestroyed) styleUpdateButton() }
+        // the bubble opening or closing while this screen is in front: Start Bubble and Close Bubble swap
+        BubbleService.runningChanged = { if (!isDestroyed && screen == Screen.MAIN) show(Screen.MAIN) }
     }
 
     // Gone to the background: the shared colours go back to the bubble's (its windows were built in those)
     override fun onPause() {
         super.onPause()
+        BubbleService.runningChanged = null
         if (BubbleService.isRunning) Palette.dark = BubbleService.builtDark
     }
 
@@ -156,95 +151,184 @@ class MainActivity : Activity() {
 
     private fun mainScreen(): View {
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val logo = ImageView(this).apply { setImageResource(R.drawable.ic_bubble) }
-        val logoSize = if (landscape) 32 else 72
-        // landscape screens are short, so everything is a little smaller to fit without scrolling
-        fun TextView.compact() = apply { if (landscape) { textSize = 12f; setPadding(dp(12), dp(6), dp(12), dp(6)) } }
-
-        val middle = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(logo, LinearLayout.LayoutParams(dp(logoSize), dp(logoSize)))
-            addView(label("Old School Bubble Tool", if (landscape) 18f else 22f, bold = true).apply { gravity = Gravity.CENTER },
-                matchWidth(if (landscape) 2 else 10))
-            addView(label("Tap Start Bubble, then open Old School RuneScape.\n\n" +
-                "Tap the bubble to open or hide a tool.\n" +
-                "Drag the bubble to move it.\n" +
-                "Long-press the bubble for the tool menu.", if (landscape) 12f else 14f).apply { gravity = Gravity.CENTER },
-                matchWidth(if (landscape) 4 else 16))
-            addView(button("Start Bubble", GO_GREEN) { startBubble() }.apply {
-                textSize = if (landscape) 15f else 17f
-                if (landscape) setPadding(dp(22), dp(8), dp(22), dp(8)) else setPadding(dp(28), dp(12), dp(28), dp(12))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(if (landscape) 8 else 24) })
-            // your quests, levels and diaries from the Bubble Tool Sync plugin, without starting the bubble
-            addView(button("Bubble Sync") { show(Screen.SYNC) }.compact(), wrap().apply { topMargin = dp(if (landscape) 6 else 12) })
-        }
-
-        // Legal in the left corner, Settings in the exact middle, Permissions in the right corner
-        // (laid on top of each other, so Settings stays centred even though the corner buttons differ in width)
-        fun at(side: Int) = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            side or Gravity.CENTER_VERTICAL)
-        val bottom = FrameLayout(this).apply {
-            addView(button("Legal") { show(Screen.LEGAL) }.compact(), at(Gravity.START))
-            addView(button("Settings") { show(Screen.SETTINGS) }.compact(), at(Gravity.CENTER_HORIZONTAL))
-            addView(button("Permissions") { show(Screen.PERMISSIONS) }.compact(), at(Gravity.END))
-        }
-
-        return page(padTop = if (landscape) 6 else 16, padBottom = if (landscape) 6 else 16) {
-            // top left: "Report An Issue"; top right: "Up To Date" or "Update Available"
+        val disclaimer = ui.text("Unofficial fan-made tool. Not affiliated with Jagex.", 12f, Palette.MUTED).apply { gravity = Gravity.CENTER }
+        if (!landscape) return page {
+            addView(mainHero(), matchWidth(12))
             addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(button("Report An Issue") { chooseWhereToReport() }.compact())
-                addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                if (AppSettings.checksUpdates(this@MainActivity))
-                    addView(button("") { openReleasePage() }.compact().also { updateButton = it; styleUpdateButton() })
-                else updateButton = null
-            }, matchWidth(0))
-            addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            // a small thank-you link to the Ko-fi page (faded, so it doesn't compete with Start Bubble)
-            addView(label("Free and ad-free. Enjoying it? ☕ Buy me a coffee", if (landscape) 11f else 12f).apply {
-                gravity = Gravity.CENTER
-                setTextColor(Palette.FADED)
-                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-                setPadding(0, dp(4), 0, dp(4))   // a little taller, so it's easy to tap
-                setOnClickListener { openKofi() }
-            }, matchWidth(if (landscape) 2 else 6))
-            addView(label("Unofficial fan-made tool. Not affiliated with Jagex.", if (landscape) 10f else 11f).apply { gravity = Gravity.CENTER },
-                matchWidth(if (landscape) 4 else 8))
-            addView(bottom, matchWidth(if (landscape) 4 else 8))
+                orientation = LinearLayout.VERTICAL
+                background = ui.box(Palette.SURFACE, Palette.RULE)
+                clipToOutline = true
+                addView(mainList())
+                addView(mainLinks())
+            }, matchWidth(24))
+            addView(disclaimer, matchWidth(16))
+        }
+
+        // Sideways: Start Bubble on the left, everything else in a panel on the right
+        val left = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(8), dp(24), dp(10))
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(mainHero(), matchWidth(0))
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(disclaimer, matchWidth(8))
+        }
+        val right = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.SURFACE)
+            addView(ScrollView(this@MainActivity).apply { addView(mainList()) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(mainLinks())
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Palette.BG)
+            addView(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(left) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            addView(right, LinearLayout.LayoutParams(dp(264), ViewGroup.LayoutParams.MATCH_PARENT))
+            keepClearOfBars(this)
         }
     }
 
-    // The update button on the main screen: brown "Up To Date", or green "Update Available"
-    private var updateButton: TextView? = null
+    // The logo, a few words on how it works, Start Bubble (Close Bubble while it's on), and whether the permissions are ready
+    private fun mainHero() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_bubble) }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(ui.text("Old School Bubble Tool", 22f, Palette.TEXT, 700).apply { gravity = Gravity.CENTER }, matchWidth(8))
+        addView(ui.text("Tap the bubble to open a tool, drag it to move it, and hold it for the menu.", 13f, Palette.MUTED).apply {
+            gravity = Gravity.CENTER
+        }, matchWidth(4))
+        // gold with a play arrow while the bubble is off; red with a stop square while it's on (the owner's choice,
+        // December 2026), so nobody wonders whether to tap Start Bubble again
+        val on = BubbleService.isRunning
+        val writing = if (on) Palette.ON_HEAD else Palette.ON_GOLD
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            if (on) ui.press(this, Palette.TAG_RED, Ui.CORNER) else ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
+            addView(ui.icon(if (on) "stop" else "play", writing))
+            addView(ui.text(if (on) "Close Bubble" else "Start Bubble", 16f, writing, 700).apply { setPadding(dp(8), 0, 0, 0) })
+            setOnClickListener { if (BubbleService.isRunning) closeBubble() else startBubble() }
+        }, LinearLayout.LayoutParams(dp(280), dp(56)).apply { topMargin = dp(16) })
+        addView(permissionStatus(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+    }
+
+    // Says whether the app has what it needs. Tap it to see the Permissions page.
+    private fun permissionStatus(): View {
+        val allReady = FarmingTimers.notificationsAllowed(this) && FarmingTimers.canUseExactAlarms(this)
+        val canShow = Settings.canDrawOverlays(this)
+        val words = if (!canShow) "Allow the bubble to show over apps" else if (allReady) "Permissions ready" else "Some permissions are off"
+        val colour = if (canShow && allReady) Palette.OK else Palette.CAUTION
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            minimumHeight = dp(Ui.TAP_SIZE)
+            setPadding(dp(10), 0, dp(10), 0)
+            ui.press(this, null, 8)
+            addView(ui.icon(if (canShow && allReady) "check" else "warning", colour, 16))
+            addView(ui.text(words, 13f, colour, 600).apply { setPadding(dp(6), 0, 0, 0) })
+            // an arrow at the end, so it reads as something to tap (it opens the Permissions page)
+            addView(ui.icon("next", colour, 16).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(2) })
+            setOnClickListener { show(Screen.PERMISSIONS) }
+        }
+    }
+
+    // The main screen's list of pages
+    private fun mainList() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        // (a charcoal bar over the list and a thin ruled line between rows, like a fan site's menu box)
+        addView(ui.headBar("Old School Bubble Tool", 13f).apply { minHeight = dp(36) })
+        val rows = mutableListOf(
+            mainRow("sync", "Bubble Sync") { show(Screen.SYNC) },   // your quests, levels and diaries, without starting the bubble
+            mainRow("gear", "Settings") { show(Screen.SETTINGS) },
+            mainRow("shield", "Permissions") { show(Screen.PERMISSIONS) },
+            mainRow("flag", "Report An Issue") { chooseWhereToReport() })
+        if (AppSettings.checksUpdates(this@MainActivity)) {
+            val state = ui.text("", 12f, Palette.MUTED, 600)
+            updateStatus = state
+            styleUpdateButton()
+            rows += mainRow("download", "Updates", state) { tapUpdates() }
+        } else updateStatus = null
+        rows += mainRow("doc", "Legal") { show(Screen.LEGAL) }
+        rows.forEach { addView(it) }
+        ui.ruled(this)
+    }
+
+    private fun mainRow(icon: String, title: String, status: TextView? = null, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        setPadding(dp(16), 0, dp(14), 0)
+        ui.press(this, null)
+        addView(ui.icon(icon))
+        addView(ui.text(title, 14f, Palette.TEXT, 500).apply { setPadding(dp(12), 0, dp(8), 0) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(status ?: ui.icon("next", Palette.MUTED))
+        setOnClickListener { onClick() }
+    }
+
+    // The Ko-fi and Discord links, always in view
+    private fun mainLinks() = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setBackgroundColor(Palette.HEAD)   // (a charcoal footer bar)
+        fun link(icon: String, words: String, onClick: () -> Unit) = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            minimumHeight = dp(48)
+            ui.press(this, null)
+            addView(ui.icon(icon, Palette.ON_HEAD))
+            addView(ui.text(words, 13f, Palette.ON_HEAD, 700).apply { setPadding(dp(8), 0, 0, 0) })
+            setOnClickListener { onClick() }
+        }
+        addView(link("coffee", "Buy me a coffee") { openKofi() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
+        addView(link("chat", "Discord") { openDiscord() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    // How the update check went, in the Updates row
+    private var updateStatus: TextView? = null
 
     private fun styleUpdateButton() {
-        val b = updateButton ?: return
+        val status = updateStatus ?: return
         val state = UpdateChecker.state(this)
-        b.text = when (state) {
-            UpdateChecker.State.UPDATE_AVAILABLE -> "Update Available"
-            UpdateChecker.State.UP_TO_DATE -> "Up To Date"
-            UpdateChecker.State.NOT_CHECKED -> "Check for Update"
+        status.text = when (state) {
+            UpdateChecker.State.UPDATE_AVAILABLE -> "Update available"
+            UpdateChecker.State.UP_TO_DATE -> "Up to date"
+            UpdateChecker.State.NOT_CHECKED -> "Check now"
         }
-        (b.background as? GradientDrawable)?.setColor(if (state == UpdateChecker.State.UPDATE_AVAILABLE) GO_GREEN else BUTTON_BROWN)
+        status.setTextColor(when (state) {
+            UpdateChecker.State.UPDATE_AVAILABLE -> Palette.ACCENT
+            UpdateChecker.State.UP_TO_DATE -> Palette.OK
+            UpdateChecker.State.NOT_CHECKED -> Palette.MUTED
+        })
     }
 
-    private fun openReleasePage() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, UpdateChecker.RELEASES_PAGE.toUri()))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
+    // The Updates row tapped: with no check that worked yet ("Check now"), it checks now and says how that went;
+    // otherwise it opens the latest release's page
+    private fun tapUpdates() {
+        if (UpdateChecker.state(this) != UpdateChecker.State.NOT_CHECKED) { openReleasePage(); return }
+        updateStatus?.text = "Checking..."
+        UpdateChecker.check(this, now = true) { worked ->
+            if (isDestroyed) return@check
+            styleUpdateButton()
+            if (!worked) updateStatus?.text = "Couldn't check"
         }
     }
+
+    // Opens a web page in the phone's browser (or the app that handles it, like Discord), or says it couldn't
+    private fun openPage(address: android.net.Uri, failed: String = "Couldn't open a browser") {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, address))
+        } catch (e: Exception) {
+            Toast.makeText(this, failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openReleasePage() = openPage(UpdateChecker.RELEASES_PAGE.toUri())
 
     // The owner's Ko-fi page, for anyone who'd like to say thanks
-    private fun openKofi() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, "https://ko-fi.com/sinat50".toUri()))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
-        }
-    }
+    private fun openKofi() = openPage("https://ko-fi.com/sinat50".toUri())
 
     // "Report An Issue": a small box asking where to report it, GitHub (the report form) or the Discord server (a chat, the same link as the README's and the release notes')
     private fun chooseWhereToReport() {
@@ -252,24 +336,23 @@ class MainActivity : Activity() {
         val choices = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(18))
-            addView(label("Report An Issue", 17f, bold = true))
+            addView(ui.text("Report An Issue", 17f, Palette.TEXT, 700))
             addView(label("Where would you like to tell us about it?", 13f), matchWidth(6))
             addView(button("GitHub") { box?.dismiss(); reportIssue() }, matchWidth(14))
             addView(button("Discord") { box?.dismiss(); openDiscord() }, matchWidth(8))
+            addView(ui.button("Cancel") { box?.dismiss() }, matchWidth(8))
         }
         box = AlertDialog.Builder(this).setView(choices).create().apply {
-            window?.setBackgroundDrawable(GradientDrawable().apply { setColor(PARCHMENT); cornerRadius = dp(10).toFloat() })
+            // the box's edge like a tool window's (a dark line outside a lighter one), so it shows on the dimmed
+            // screen behind it in dark mode too
+            window?.setBackgroundDrawable(android.graphics.drawable.LayerDrawable(arrayOf(
+                ui.box(Palette.EDGE), ui.box(Palette.BORDER), ui.box(Palette.SURFACE)
+            )).apply { setLayerInset(1, dp(1), dp(1), dp(1), dp(1)); setLayerInset(2, dp(2), dp(2), dp(2), dp(2)) })
             show()
         }
     }
 
-    private fun openDiscord() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, DISCORD_INVITE.toUri()))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open Discord or a browser", Toast.LENGTH_SHORT).show()
-        }
-    }
+    private fun openDiscord() = openPage(DISCORD_INVITE.toUri(), "Couldn't open Discord or a browser")
 
     // Opens GitHub's "new issue" page with the app's report form (.github/ISSUE_TEMPLATE/report_an_issue.yml),
     // its "Phone and app" box already filled in. The player sees everything before sending it, and can change it.
@@ -278,11 +361,7 @@ class MainActivity : Activity() {
             .appendQueryParameter("template", "report_an_issue.yml")
             .appendQueryParameter("device", deviceDetails())
             .build()
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, address))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
-        }
+        openPage(address)
     }
 
     // The phone and app details that help track down a problem (nothing personal: no account or phone number)
@@ -311,16 +390,22 @@ class MainActivity : Activity() {
         }
         startForegroundService(Intent(this, BubbleService::class.java))
         Toast.makeText(this, "Bubble started", Toast.LENGTH_SHORT).show()
+        // (the button turns into Close Bubble once it's up: BubbleService.runningChanged)
+    }
+
+    // Closes the bubble, the same as Close bubble in its long-press menu (the button turns back into Start Bubble
+    // once it's gone: BubbleService.runningChanged)
+    private fun closeBubble() {
+        stopService(Intent(this, BubbleService::class.java))
     }
 
     // ---------------- Settings screen ----------------
 
     // The same settings as the bubble's Settings window
     private fun settingsScreen(): View = page {
-        addView(backButton(), wrap())
-        addView(label("Settings", 20f, bold = true), matchWidth(10))
+        addView(pageTop("Settings"), matchWidth(0))
         // dark mode switched: draw this screen again in the new colours
-        SettingsTool(this@MainActivity) {
+        SettingsTool(this@MainActivity, wide = resources.configuration.screenWidthDp >= 600) {
             if (AppSettings.isDark(this@MainActivity) != shownDark) show(Screen.SETTINGS)
         }.addSettings(this)
     }
@@ -329,16 +414,15 @@ class MainActivity : Activity() {
     private val syncPage by lazy { SyncTool(this, inBubble = false) }
 
     private fun syncScreen(): View = page {
-        addView(backButton(), wrap())
+        addView(pageTop(""), matchWidth(0))   // (the page has its own title)
         syncPage.addTo(this) { show(Screen.SYNC) }
     }
 
     // ---------------- Permissions screen ----------------
 
     private fun permissionsScreen(): View = page {
-        addView(backButton(), wrap())
-        addView(label("Permissions", 20f, bold = true), matchWidth(10))
-        addView(label("What the app asks for, and why. Nothing here is sent anywhere.", 13f), matchWidth(4))
+        addView(pageTop("Permissions"), matchWidth(0))
+        addView(ui.text("What the app asks for, and why. Nothing here is sent anywhere.", 13f, Palette.MUTED), matchWidth(4))
 
         addView(permissionCard(
             "Display over other apps",
@@ -380,7 +464,7 @@ class MainActivity : Activity() {
 
         addView(permissionCard(
             "Screen capture",
-            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
+            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Mastering Mixology, the Idle Notifier, Better GE, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
             allowed = null, onAllow = null
         ), matchWidth(10))
     }
@@ -431,21 +515,26 @@ class MainActivity : Activity() {
     private fun permissionCard(title: String, text: String, allowed: Boolean?, onAllow: (() -> Unit)?): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply { setColor(ROW_BROWN); cornerRadius = dp(8).toFloat() }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = ui.box(Palette.SURFACE, Palette.RULE)
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(label(title, 15f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            minimumHeight = dp(Ui.TAP_SIZE)
+            addView(ui.text(title, 14f, Palette.TEXT, 600).apply { setPadding(0, 0, dp(8), 0) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             when (allowed) {
-                true -> addView(label("✓ Allowed", 14f, bold = true).apply { setTextColor(GO_GREEN) })
-                false -> if (onAllow != null) addView(button("Allow", GO_GREEN, onAllow))
-                null -> addView(label("Asked when needed", 12f))
+                true -> {
+                    addView(ui.icon("check", Palette.OK, 16))
+                    addView(ui.text("Allowed", 13f, Palette.OK, 600).apply { setPadding(dp(4), 0, 0, 0) })
+                }
+                false -> if (onAllow != null) addView(ui.button("Allow", Ui.ButtonStyle.GOLD, onAllow))
+                null -> addView(ui.text("Asked when needed", 12f, Palette.MUTED))
             }
         }
         card.addView(top)
-        card.addView(label(text, 13f), matchWidth(6))
+        card.addView(ui.text(text, 13f, Palette.MUTED), matchWidth(4))
         return card
     }
 
@@ -460,19 +549,18 @@ class MainActivity : Activity() {
     // ---------------- Legal screen ----------------
 
     private fun legalScreen(): View = page {
-        addView(backButton(), wrap())
-        addView(label("Legal", 20f, bold = true), matchWidth(10))
+        addView(pageTop("Legal"), matchWidth(0))
 
         fun section(title: String, text: String, size: Float = 13f) {
             addView(label(title, 15f, bold = true), matchWidth(16))
-            addView(label(text, size), matchWidth(4))
+            addView(ui.text(text, maxOf(size, 12f), Palette.MUTED), matchWidth(4))
         }
 
         // A button that shows (and hides again) the full text of a licence kept in assets/licences/
         fun fullText(file: String) {
             val showLabel = "Show the full licence"
             val hideLabel = "Hide the full licence"
-            val text = label("", 10f).apply { isGone = true }
+            val text = ui.text("", 12f, Palette.MUTED).apply { isGone = true }
             val toggle = button(showLabel) {}
             toggle.setOnClickListener {
                 // read only when first asked for (the GPL is 35 KB of text)
@@ -498,13 +586,15 @@ class MainActivity : Activity() {
             "It talks to the internet only when you use a tool that needs it: the OSRS Wiki, the DPS and XP calculators, " +
             "GE Prices, the Shooting Star Tracker and Tears of Guthix Worlds load in the app like a browser (they see your internet address and may " +
             "set cookies, as in any browser); the Teleport " +
-            "Finder sends your search words to the wiki; and when the app opens it asks GitHub whether there's a newer " +
+            "Finder sends your search words to the wiki; Better GE asks the OSRS Wiki's Real-time Prices " +
+            "(prices.runescape.wiki) for the prices of the item you're looking at in the Grand Exchange, one item at a time, " +
+            "saying it's Old School Bubble Tool and which version; and when the app opens it asks GitHub whether there's a newer " +
             "version (you can turn that off in Settings). Bubble Sync uses the camera only while you scan the Bubble Tool " +
             "Sync plugin's QR code, and the account it reads (name, levels, quests and diary tasks) stays on the phone. " +
             "Screenshots are read on the phone and let go straight away. The only ones kept are pictures you save " +
             "with Save picture to phone, and Gear Loadouts' screenshots of your inventory, equipment, rune pouch and " +
             "spellbook, kept inside the app for your loadouts.\n\n" +
-            "Your settings, notes, timers, loadouts (with their screenshots) and synced account are saved on the phone, and go into your phone's normal Android backup if you have that on. Nothing else is stored or sent.")
+            "Your settings, notes, timers, loadouts (with their screenshots), synced account and the Teleport Finder's recent searches are saved on the phone, and go into your phone's normal Android backup if you have that on. Nothing else is stored or sent.")
 
         section("This app's licence",
             "Old School Bubble Tool is free software: (c) 2026 sinat50, licensed under the GNU General Public License, version 3 " +
@@ -523,13 +613,19 @@ class MainActivity : Activity() {
             "Copyright ZXing authors", size = 11f)
         fullText("apache-2.0.txt")
 
+        section("PT Sans font",
+            "The app's writing uses PT Sans by ParaType (github.com/google/fonts/tree/main/ofl/ptsans), used under the " +
+            "SIL Open Font License, Version 1.1 (openfontlicense.org).\n\n" +
+            "Copyright (c) 2010, ParaType Ltd. (paratype.com/public), with Reserved Font Names \"PT Sans\" and \"ParaType\".", size = 11f)
+        fullText("ofl-1.1.txt")
+
         section("OSRS Wiki",
             "Text and data from the Old School RuneScape Wiki (oldschool.runescape.wiki) are used under the Creative Commons " +
             "Attribution-NonCommercial-ShareAlike 3.0 licence (creativecommons.org/licenses/by-nc-sa/3.0). " +
             "They have been shortened and reformatted for the app, and anything adapted from them is shared under the same licence. " +
             "(The wiki's pictures aren't under this licence: they're Jagex's, see above.) It includes:\n\n" +
             "\u2022 DPS Calculator's Import my gear and older Gear Loadouts' item lists: every item's name, ID and equipment slot, from the wiki's item pages\n" +
-            "\u2022 Quest Helper: some puzzle answers from the wiki's quick guides (such as Lunar Diplomacy's)\n" +
+            "\u2022 Quest Helper: some puzzle answers and step directions from the wiki's quest guides (such as Lunar Diplomacy's)\n" +
             "\u2022 Hunter Rumours: rumour lists, locations, travel and equipment from the pages Hunters' Rumours and Hunters' Rumours/Strategies\n" +
             "\u2022 Teleport Finder: search suggestions, where NPCs, monsters and places are on the map, monster levels, and descriptions of some teleport destinations\n" +
             "\u2022 ToA Puzzle Helper: the outline of the Path of Het room, traced from the wiki's map")
@@ -540,6 +636,11 @@ class MainActivity : Activity() {
             "(gnu.org/licenses/gpl-3.0). That list is itself made from the OSRS Wiki. Gear is recognised from short colour " +
             "summaries of each item, worked out from RuneLite's item icons (static.runelite.net), which are (c) Jagex Ltd.", size = 11f)
 
+        section("OSRS Wiki Real-time Prices",
+            "Better GE's prices, how many were traded and the buy limits come from the OSRS Wiki's Real-time Prices " +
+            "service (prices.runescape.wiki), run by the OSRS Wiki; its prices come from Jagex. The app asks for one " +
+            "item at a time, only while you look at it, and says it's Old School Bubble Tool.", size = 11f)
+
         section("Websites",
             "The OSRS Wiki, Real-time Prices, the DPS calculator, the XP calculator (oldschool.tools), the Shooting Star Tracker (07.gg) and " +
             "Tears of Guthix Worlds (togcrowdsourcing.com, crowdsourced with the ToG Crowdsourcing RuneLite plugin) " +
@@ -547,7 +648,7 @@ class MainActivity : Activity() {
 
         section("RuneLite",
             "Farming growth times based on RuneLite's Time Tracking plugin. Teleport Finder: newer teleport destinations " +
-            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
+            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Better GE: every item's in-game name, from RuneLite's item name list, and the names are read off the screen by their shapes, worked out on a computer from the game font in RuneLite (the font isn't included). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
             "Copyright (c) 2016-2017, Adam <Adam@sigterm.info>\nCopyright (c) 2018-2019, Abex\n" +
             "Copyright (c) 2018, NotFoxtrot <https://github.com/NotFoxtrot>\nCopyright (c) 2018, Morgan Lewis <https://github.com/MESLewis>\n" +
             "Copyright (c) 2020, Arman S <https://github.com/Rman887>\n" +
@@ -626,17 +727,22 @@ class MainActivity : Activity() {
     // ---------------- Small building blocks ----------------
 
     // A full screen with the app's background, scrolling, kept clear of the status and navigation bars
-    private fun page(padTop: Int = 16, padBottom: Int = 16, fill: LinearLayout.() -> Unit): View {
+    private fun page(padTop: Int = 8, padBottom: Int = 16, fill: LinearLayout.() -> Unit): View {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(padTop), dp(20), dp(padBottom))
+            setPadding(dp(16), dp(padTop), dp(16), dp(padBottom))
             fill()
         }
         // (the scroll view stretches short pages to fill the screen, so they can still be centred)
         val root: ViewGroup = ScrollView(this).apply { isFillViewport = true; addView(column) }
-        root.setBackgroundColor(PARCHMENT)
-        // Sideways, the camera hole keeps one side clear; the other side gets the same gap, so the page
-        // stays centred on the screen rather than shifted away from the camera
+        root.setBackgroundColor(Palette.BG)   // the deepest shade, so the bubble's menu and windows stand out against it
+        keepClearOfBars(root)
+        return root
+    }
+
+    // Sideways, the camera hole keeps one side clear; the other side gets the same gap, so the page
+    // stays centred on the screen rather than shifted away from the camera
+    private fun keepClearOfBars(root: View) {
         root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -650,30 +756,23 @@ class MainActivity : Activity() {
             }
             insets
         }
-        return root
     }
 
-    private fun backButton() = button("◀ Back") { show(Screen.MAIN) }
+    // The top of a page: back to the main screen, and the page's name, on a charcoal bar
+    private fun pageTop(title: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = ui.box(Palette.HEAD)
+        addView(ui.iconButton("back", "Back", Palette.ON_HEAD) { show(Screen.MAIN) })
+        addView(ui.text(title, 18f, Palette.ON_HEAD, 700).apply { setPadding(dp(4), 0, 0, 0) })
+    }
 
     private fun matchWidth(top: Int) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
     private fun wrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-    private fun button(label: String, color: Int = BUTTON_BROWN, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 14f
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
-        setPadding(dp(16), dp(9), dp(16), dp(9))
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(6).toFloat() }
-        setOnClickListener { onClick() }
-    }
+    private fun button(label: String, onClick: () -> Unit) = ui.button(label, onClick = onClick)
 
-    private fun label(text: String, size: Float, bold: Boolean = false) = TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(DARK_BROWN)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
+    private fun label(text: String, size: Float, bold: Boolean = false) = ui.text(text, size, Palette.TEXT, if (bold) 700 else 400)
 }

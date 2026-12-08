@@ -20,7 +20,8 @@ class Loadout(val id: String, var name: String) {
 
     companion object {
         const val INVENTORY_SIZE = 28
-        // The equipment slots, top to bottom as the game shows them
+        // The equipment slots, top to bottom as the game shows them (also the DPS tool's slot list,
+        // CalculatorItems.SLOT_ORDER: assets/dps/gear_summaries.bin numbers the slots in this order, so keep it)
         val SLOTS = listOf("head", "cape", "neck", "ammo", "weapon", "body", "shield", "legs", "hands", "feet", "ring")
         // Each slot's name as shown
         val SLOT_LABELS = mapOf("head" to "Head", "cape" to "Cape", "neck" to "Neck", "ammo" to "Ammo",

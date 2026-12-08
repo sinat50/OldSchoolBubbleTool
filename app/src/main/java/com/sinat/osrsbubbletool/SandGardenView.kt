@@ -50,13 +50,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// The Zen Garden: a little tray of sand to rake lines in, with stones, moss, lanterns and bonsai to place.
+// The Zen Garden: a little tray of sand to rake lines in, with stones, flowers, lanterns and bonsai to place.
 // The sand isn't separate grains: it's a grid of heights, RES (1.5) squares per dp. The rake sets the heights it passes
 // over to grooves (under each tooth) and ridges (between them), and a light shades the slopes and casts short
 // shadows from the ridges, which is what makes it look like sand. A slider makes it darker or brighter. Lanterns have a flame inside: its light is worked
 // out square by square (slopes facing it catch it, ridges and stones cast shadows away from it, the fire box's
 // windows and corner posts shape it) and kept as its own layer, so the faint flicker only changes how bright that
-// layer is drawn, without redrawing the sand. The light can follow the real time of day.
+// layer is drawn, without redrawing the sand. The sunlight itself is fixed (an afternoon light from the top left).
 // Only the squares the rake touched are redrawn, and nothing runs while your finger is still (the sound stops
 // too), so it costs no battery when you're not using it.
 // The garden is saved to a small file when the window closes (it isn't backed up: it's only sand).
@@ -96,7 +96,8 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         private const val MAX_FLIES = 12
         private const val LANTERN_SIZE = 9f * RES    // a lantern's roof, in squares from its middle to a corner
         private const val LAMP_GLOW = 13f * RES      // the size its light is worked out for (kept from the bigger lanterns)
-        private val LAMP_SIZE = 2 * ceil(91 * RES).toInt() + 1   // each lantern's light picture, in squares (its reach, 7 x 13 dp, each way)
+        private const val LAMP_REACH = LAMP_GLOW * 7f   // how far its light reaches, in squares (SandRenderer's is the same)
+        private val LAMP_SIZE = 2 * ceil(LAMP_REACH).toInt() + 1   // each lantern's light picture, in squares (its reach each way)
         private const val GRID = 32f * RES           // the triangle grid's spacing (32 dp): still easy to hit with a finger
         // the grid in dark brown on the light sands, and in white on the black sand, so it always shows
         private val GRID_LINE = Color.argb(75, 70, 50, 25)
@@ -205,6 +206,8 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         private const val T_SHADE = 1
         private const val T_LIGHT = 2
         private const val T_DRAW = 3
+        private const val MARK_FINGER: Byte = 1  // (handMark: raked by your finger's stroke, and so put back by Steady hand)
+        private const val MARK_AUTO: Byte = 2    // (raked or smoothed by the auto rake during your stroke: left alone)
         private val OBJ_STEPS = ceil(12 * RES).toInt()   // the most steps a ridge's shadow is looked for, in squares
         // how far around changed sand the lantern light is worked out again (a ridge's shade on it reaches 14 dp)
         private val LIGHT_PAD = ceil(14 * RES).toInt()
@@ -229,8 +232,8 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     var tone = 0.5f                          // the raking sound's tone: 0 soft, 0.5 the usual, 1 sharp
         set(v) { field = v; sound.tone = v }
     // Scale to fit (on by default): the garden keeps its squares and is drawn bigger or smaller to fit the
-    // window, centred, with clear space at the sides if the window is a different shape. Off: RES squares per dp,
-    // so resizing adds sand or cuts it off.
+    // window, kept in its top-left corner (the window then shrinks to the tray, BubbleService.fitGamesWindowToTray).
+    // Off: RES squares per dp, so resizing adds sand or cuts it off.
     var scaleToFit = true
         set(v) {
             if (field == v) return
@@ -268,16 +271,30 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private var heights = FloatArray(0)
     private var bitmap: Bitmap? = null
     private var covered = BooleanArray(0)    // squares something is placed on: the rake leaves them alone
-    private var handMark = BooleanArray(0)   // squares your finger's stroke has raked (for Steady hand)
-    private var markX0 = Int.MAX_VALUE       // and the box around them
-    private var markY0 = Int.MAX_VALUE
-    private var markX1 = -1
-    private var markY1 = -1
-    // The smooth drawing (Android 13 and newer, see SandRenderer), or null for the garden's own square-by-square
-    // drawing (older phones, or if the graphics chip can't run it)
-    private var smooth: SandRenderer? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) SandRenderer(LAMP_GLOW, LAMP_STEPS, RES, FLY_REACH.toFloat(), MAX_FLIES, THING_SHADOW_DARK) else null
+    // squares your finger's stroke has raked (MARK_FINGER), for Steady hand, and those the auto rake changed while
+    // the stroke went on (MARK_AUTO), which Steady hand leaves as they are; 0 = neither
+    private var handMark = ByteArray(0)
+    private val markBox = Box()              // and the box around them
+
+    // A box of squares (both corners included), grown to take in each change and emptied once it's been dealt with
+    private class Box {
+        var x0 = Int.MAX_VALUE
+        var y0 = Int.MAX_VALUE
+        var x1 = -1
+        var y1 = -1
+        val isEmpty get() = x1 < 0
+        fun add(ax0: Int, ay0: Int, ax1: Int, ay1: Int) {
+            x0 = min(x0, ax0); y0 = min(y0, ay0)
+            x1 = max(x1, ax1); y1 = max(y1, ay1)
+        }
+        fun clear() { x0 = Int.MAX_VALUE; y0 = Int.MAX_VALUE; x1 = -1; y1 = -1 }
+    }
+
+    // The smooth drawing, on the graphics chip (Android 13 and newer, see SandRenderer), or null for the garden's own
+    // square-by-square drawing (older phones, Battery saver, or if the graphics chip can't run it)
+    private var gpuDrawing: SandRenderer? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) SandRenderer(LAMP_GLOW, LAMP_STEPS, RES, FLY_REACH.toFloat(), MAX_FLIES, THING_SHADOW_DARK) else null
     private var plainColours = false         // shade and relight work out plain colours for now (for Save picture)
-    private val smoothKept = smooth          // (kept, for the test switch below)
+    private val gpuDrawingKept = gpuDrawing  // (kept, so turning Battery saver off again brings it back)
 
     // Battery saver (the Garden card's switch, on Android 13 and newer): draw with the garden's own drawing, as phones
     // older than Android 13 do, instead of the smooth drawing. It looks a little softer, but it's much lighter on the
@@ -288,14 +305,15 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             if (field == v) return
             field = v
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (v) { smooth?.release(); smooth = null }
-                else smoothKept?.takeIf { !it.broken }?.let {
-                    smooth = it
+                // (on: its memory is let go too, tens of MB on a big tray; off: resize builds it again)
+                if (v) { gpuDrawing?.freeAll(); gpuDrawing = null }
+                else gpuDrawingKept?.takeIf { !it.broken }?.let {
+                    gpuDrawing = it
                     if (gw > 0) it.resize(gw, gh)
                     if (bitmap != null) letGoOwnDrawing()
                 }
             }
-            lampLights.forEach { it.smooth = null }   // (each lantern's light is set up again for the drawing in use)
+            lampLights.forEach { it.gpuLamp = null }   // (each lantern's light is set up again for the drawing in use)
             if (bitmap != null) { markCovered(); redrawAll() }
             invalidate()
         }
@@ -413,12 +431,12 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             fresh[y * nw + x] = if (x < oldW && y < oldH) old[y * oldW + x] else freshSand(x, y)
         }
         gw = nw; gh = nh; heights = fresh
-        handMark = BooleanArray(nw * nh)
+        handMark = ByteArray(nw * nh)
         bitmap?.recycle()
         // (the garden's own drawing's picture, twice as fine as the squares, see paintFine; the smooth drawing
         // doesn't use it, so it's kept small there)
-        bitmap = if (smooth != null) createBitmap(1, 1) else createBitmap(2 * nw, 2 * nh)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) smooth?.resize(nw, nh)
+        bitmap = if (gpuDrawing != null) createBitmap(1, 1) else createBitmap(2 * nw, 2 * nh)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) gpuDrawing?.resize(nw, nh)
     }
 
     // ---------------- The light ----------------
@@ -461,7 +479,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         val ax = max(0, x0); val ay = max(0, y0); val bx = min(gw - 1, x1); val by = min(gh - 1, y1)
         if (ax > bx || ay > by) return
         // the smooth drawing gets each square's values instead of a colour (see SandRenderer)
-        val gpu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !plainColours) smooth else null
+        val gpu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !plainColours) gpuDrawing else null
         // (the garden's own drawing keeps each square's values, made the first time they're needed)
         if (gpu == null && squareBright.size != gw * gh) {
             squareBright = FloatArray(gw * gh); squareLight = FloatArray(gw * gh); squareSlope = FloatArray(gw * gh)
@@ -678,7 +696,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         var oy = 0
         val phase = (seed and 0xFFFF) / 65535f * 1000f          // its own place in the flicker
         val pace = 0.85f + ((seed ushr 16) and 0xFF) / 255f * 0.3f   // and its own speed (0.85-1.15)
-        var smooth: SandRenderer.Lamp? = null   // its light in the smooth drawing (Android 13 and newer)
+        var gpuLamp: SandRenderer.Lamp? = null   // its light in the smooth drawing (Android 13 and newer)
     }
     private val lampLights = ArrayList<LampLight>()
 
@@ -690,7 +708,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // itself, per screen pixel, on the graphics chip, see SandRenderer.)
     private fun relight(x0: Int, y0: Int, x1: Int, y1: Int, only: Int = -1) {
         if (lampX.isEmpty()) return
-        if (smooth != null && !plainColours) return
+        if (gpuDrawing != null && !plainColours) return
         val m = mainLight
         m.take(gw, gh, heights, solid, castSolid, objAlbedo)
         // warm flame light, coloured by what it falls on (the sand, or a placed thing)
@@ -738,7 +756,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             if (x < 0 || y < 0 || x >= gw || y >= gh) return 0f
             val h = heights
             val i = y * gw + x
-            val reach = LAMP_GLOW * 7f
+            val reach = LAMP_REACH
             val dx = lx - x - 0.5f
             val dy = ly - y - 0.5f
             val rho2 = dx * dx + dy * dy
@@ -840,11 +858,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         }
     }
     private val hand = Raker()
-    // the box of squares changed since the last redraw
-    private var dirtyX0 = Int.MAX_VALUE
-    private var dirtyY0 = Int.MAX_VALUE
-    private var dirtyX1 = -1
-    private var dirtyY1 = -1
+    private val dirty = Box()                // the box of squares changed since the last redraw
 
     // how much the brush wipes each time it moves a square (30% per dp, a little less per square when squares are finer)
     private val BRUSH_WIPE = 1 - 0.7f.pow(1 / RES)
@@ -952,6 +966,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         if (x0 > x1 || y0 > y1) return
         val h = heights
         val mark = steadyHand && r === hand      // remember what your finger raked, so Steady hand can redo just that
+        val autoMark = steadyHand && touching && r !== hand   // (the auto rake raking during your stroke)
         // the hand presses a little harder or softer as the stroke goes on
         val gone = r.len / RES                   // how far this stroke has gone, in dp
         val press = DEPTH * (1 + 0.12f * sin(gone * 0.05f + r.phase) + 0.06f * sin(gone * 0.13f + r.phase * 2))
@@ -1018,15 +1033,13 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
                 val soft = along / halfLen
                 val strength = 0.65f * ((outer - au) / (gap * 0.5f)).coerceAtMost(1f) * (1 - soft * soft) * lift
                 h[i] += (target - h[i]) * strength
-                if (mark) handMark[i] = true
+                if (mark) { if (handMark[i] == 0.toByte()) handMark[i] = MARK_FINGER }
+                else if (autoMark) handMark[i] = MARK_AUTO
             }
         }
         if (tx1 < 0) return
         markDirty(tx0, ty0, tx1, ty1)
-        if (mark) {
-            markX0 = min(markX0, tx0); markY0 = min(markY0, ty0)
-            markX1 = max(markX1, tx1); markY1 = max(markY1, ty1)
-        }
+        if (mark) markBox.add(tx0, ty0, tx1, ty1)
     }
 
     // The brush: gently wipes the sand back to smooth under a round, soft-edged patch
@@ -1048,23 +1061,21 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // (the shadows reach a few squares away from the light, so those squares are redrawn too)
     private fun markDirty(x0: Int, y0: Int, x1: Int, y1: Int) {
         val pad = shadowSteps + 1
-        dirtyX0 = min(dirtyX0, x0 - pad); dirtyY0 = min(dirtyY0, y0 - pad)
-        dirtyX1 = max(dirtyX1, x1 + pad); dirtyY1 = max(dirtyY1, y1 + pad)
+        dirty.add(x0 - pad, y0 - pad, x1 + pad, y1 + pad)
     }
 
     private fun redrawDirty() {
-        if (dirtyX1 < 0) return
+        if (dirty.isEmpty) return
         val t0 = System.nanoTime()
-        shade(dirtyX0, dirtyY0, dirtyX1, dirtyY1)
+        shade(dirty.x0, dirty.y0, dirty.x1, dirty.y1)
         timed(T_SHADE, t0)
         // the lantern light around it is worked out again a little later (see relightSoon; the smooth drawing's
         // light follows the sand by itself)
-        if (lampX.isNotEmpty() && smooth == null) {
-            lightX0 = min(lightX0, dirtyX0 - LIGHT_PAD); lightY0 = min(lightY0, dirtyY0 - LIGHT_PAD)
-            lightX1 = max(lightX1, dirtyX1 + LIGHT_PAD); lightY1 = max(lightY1, dirtyY1 + LIGHT_PAD)
+        if (lampX.isNotEmpty() && gpuDrawing == null) {
+            lightBox.add(dirty.x0 - LIGHT_PAD, dirty.y0 - LIGHT_PAD, dirty.x1 + LIGHT_PAD, dirty.y1 + LIGHT_PAD)
             relightSoon()
         }
-        dirtyX0 = Int.MAX_VALUE; dirtyY0 = Int.MAX_VALUE; dirtyX1 = -1; dirtyY1 = -1
+        dirty.clear()
         changed = true
         invalidate()
     }
@@ -1072,10 +1083,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // While the sand is being raked, the lantern light on it is worked out again at most about 10 times a second
     // (light changes slowly, and doing it after every little move of the finger made raking lag): the changed box
     // is gathered up, and done when a tenth of a second has passed since the last time
-    private var lightX0 = Int.MAX_VALUE
-    private var lightY0 = Int.MAX_VALUE
-    private var lightX1 = -1
-    private var lightY1 = -1
+    private val lightBox = Box()
     private var lastRelight = 0L
     private val relightLater = Runnable { relightNow() }
 
@@ -1089,9 +1097,9 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // each lantern's picture is done here, which is quick. It reads the sand while you go on raking; anything it
     // misses is caught next time.)
     private fun relightNow() {
-        if (lightX1 < 0 || lightBusy) return     // (while busy, the box waits until the light being worked out is done)
-        val x0 = lightX0; val y0 = lightY0; val x1 = lightX1; val y1 = lightY1
-        lightX0 = Int.MAX_VALUE; lightY0 = Int.MAX_VALUE; lightX1 = -1; lightY1 = -1
+        if (lightBox.isEmpty || lightBusy) return     // (while busy, the box waits until the light being worked out is done)
+        val x0 = lightBox.x0; val y0 = lightBox.y0; val x1 = lightBox.x1; val y1 = lightBox.y1
+        lightBox.clear()
         // a copy of what it needs: the lanterns, where they are, and the garden as it is now
         val n = lampX.size
         if (n == 0 || lampLights.size < n) return
@@ -1134,7 +1142,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
                 timed(T_LIGHT, t0)
                 lastRelight = SystemClock.uptimeMillis()
                 invalidate()
-                if (lightX1 >= 0) relightSoon()   // (more changed meanwhile)
+                if (!lightBox.isEmpty) relightSoon()   // (more changed meanwhile)
             }
         }
     }
@@ -1154,8 +1162,10 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // When the finger lifts: a nearly straight stroke becomes perfectly straight, a nearly round one becomes a
     // perfect curve (or a whole circle), and anything else is smoothed out. The stroke is taken back out of the
-    // sand and raked again along the tidied path. (Only the squares the stroke raked go back to how they were, so
-    // whatever the auto rake did meanwhile stays.) False if the stroke was left as it is (then it lifts out as usual).
+    // sand and raked again along the tidied path. (Only the squares the stroke raked go back to how they were, and
+    // not those the auto rake raked or smoothed while the stroke went on (MARK_AUTO), so whatever it did meanwhile
+    // stays, with the finger's own line left under it there.) False if the stroke was left as it is (then it lifts
+    // out as usual).
     private fun steady(): Boolean {
         val before = undoStack.lastOrNull() ?: return false
         if (before.heights.size != heights.size) return false
@@ -1180,14 +1190,15 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             val arc = arcThrough(path, n)
             if (arc != null) { tidy = arc; exact = true } else { tidy = smoothed(path, n); exact = false }
         }
-        if (markX1 < 0) return false
+        val mb = markBox
+        if (mb.isEmpty) return false
         // the stroke taken back out (only inside the box around it)
         val base = before.heights
-        for (y in max(0, markY0)..min(gh - 1, markY1)) for (x in max(0, markX0)..min(gw - 1, markX1)) {
+        for (y in max(0, mb.y0)..min(gh - 1, mb.y1)) for (x in max(0, mb.x0)..min(gw - 1, mb.x1)) {
             val i = y * gw + x
-            if (handMark[i]) heights[i] = base[i]
+            if (handMark[i] == MARK_FINGER) heights[i] = base[i]
         }
-        markDirty(markX0, markY0, markX1, markY1)
+        markDirty(mb.x0, mb.y0, mb.x1, mb.y1)
         // and raked again along the tidy path; then only the squares around the old and new lines are redrawn,
         // just like while raking (redrawing the whole tray and all the lantern light at once made it stutter)
         hand.x = tidy[0]; hand.y = tidy[1]; hand.hasDir = false; hand.len = 0f
@@ -1293,16 +1304,14 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         ZenThings.look(s.kind, s.r, s.angle, s.color, s.seed, if (s.kind == FLOWERS) s.blobs else null).also { s.look = it }
     }
 
-    // A flower clump's blossom colour
-    private fun petalColour(it: Item) = ZenThings.petalColour(it.color, it.seed)
-
     // How far out from its middle an item covers the sand, in squares: as far as its look really reaches (a stone
     // group's companions and moss, a bonsai's overhanging leaves), and never less than a little past its size
     private fun footprint(it: Item) = max(it.r * when (it.kind) { LANTERN -> 1.1f; BONSAI -> 0.95f; else -> 1.05f }, lookOf(it).reach)
 
 
-    // Puts a placed thing into the surface
-    private fun bakeLook(s: Item) {
+    // Puts a placed thing into the surface: its shape (how tall it stands on each square) and its colour there, from
+    // its look (worked out in ZenThings from its seed, so it looks the same every time)
+    private fun bake(s: Item) {
         val look = lookOf(s)
         val half = look.half
         // (its look is centred on a square's corner, where everything stands, see onSquare)
@@ -1320,14 +1329,6 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             }
         }
     }
-
-    // Puts a placed thing into the surface: its shape (how tall it stands on each square) and its colour there.
-    // Everything comes from its seed, so it looks the same every time.
-    // - stone: see makeStone
-    // - flowers: see makeFlowers
-    // - bonsai: see makeBonsai
-    // - lantern: see makeLantern
-    private fun bake(s: Item) = bakeLook(s)
 
     // One square of a placed thing: the tallest part wins. `edge` is how far inside the outline the square is, in
     // squares: the last square and a half blends into the sand, so outlines are smooth rather than stepped.
@@ -1387,12 +1388,12 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             }
         }
         // the lanterns' light in the smooth drawing: one for each lantern, with its flame where the lantern is
-        val gpu = smooth
+        val gpu = gpuDrawing
         if (gpu != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             gpu.lamps.clear()
             for (k in lamps.indices) {
                 val layer = lampLights[k]
-                val s = layer.smooth ?: gpu.Lamp().also { layer.smooth = it }
+                val s = layer.gpuLamp ?: gpu.Lamp().also { layer.gpuLamp = it }
                 s.set(lamps[k].x, lamps[k].y, lamps[k].r, lampTurn[k])
                 gpu.lamps.add(s)
             }
@@ -1401,7 +1402,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // A lantern's light taken away: its smooth drawing's pictures go from the graphics chip straight away
     private fun dropLight(light: LampLight) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) light.smooth?.let { smooth?.drop(it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) light.gpuLamp?.let { gpuDrawing?.drop(it) }
     }
 
     // Draws again the squares around a placed thing (where it was or is)
@@ -1463,22 +1464,16 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // An item set down pushes the sand around it flat
     private fun settle(s: Item) {
-        eachNear(s, 1.35f) { i, d -> heights[i] *= (d / 1.35f).coerceIn(0.25f, 1f) }
+        val reach = s.r * 1.35f
+        for (y in max(0, (s.y - reach).toInt())..min(gh - 1, (s.y + reach).toInt())) {
+            for (x in max(0, (s.x - reach).toInt())..min(gw - 1, (s.x + reach).toInt())) {
+                val d = hypot(x + 0.5f - s.x, y + 0.5f - s.y) / s.r   // (in item sizes)
+                if (d <= 1.35f) heights[y * gw + x] *= (d / 1.35f).coerceIn(0.25f, 1f)
+            }
+        }
         val r = (s.r * 1.4f).toInt() + 2
         val pad = shadowSteps + 1
         shade(s.x.toInt() - r - pad, s.y.toInt() - r - pad, s.x.toInt() + r + pad + s.shadowReach, s.y.toInt() + r + pad + s.shadowReach)
-    }
-
-    // Runs `act` for each square within `scale` × the item's size, with its distance in item sizes
-    @Suppress("SameParameterValue")   // (kept general on purpose)
-    private inline fun eachNear(s: Item, scale: Float, act: (Int, Float) -> Unit) {
-        val reach = s.r * scale
-        for (y in max(0, (s.y - reach).toInt())..min(gh - 1, (s.y + reach).toInt())) {
-            for (x in max(0, (s.x - reach).toInt())..min(gw - 1, (s.x + reach).toInt())) {
-                val d = hypot(x + 0.5f - s.x, y + 0.5f - s.y) / s.r
-                if (d <= scale) act(y * gw + x, d)
-            }
-        }
     }
 
     // ---------------- Undo ----------------
@@ -1514,10 +1509,13 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private var heard = 0f                   // the finger's speed, smoothed (a stroke's first reading is always a jump)
     private val hush = Runnable { heard = 0f; sound.level(0f) }
 
+    // Which of the sound's voices a tool is heard with: the stick has its own, the rest the rake's
+    private fun voiceOf(kind: Int) = if (kind == STICK) SandSound.STICK else SandSound.RAKE
+
     // A short burst of the current tool's sound (while the volume or tone slider is moved, to hear it)
     fun soundSample() {
         if (!soundOn) return
-        sound.play(0.5f * if (tool == STICK) 0.6f else 1f, if (tool == STICK) SandSound.STICK else SandSound.RAKE)
+        sound.play(0.5f * if (tool == STICK) 0.6f else 1f, voiceOf(tool))
         removeCallbacks(hush)
         postDelayed(hush, 350)
     }
@@ -1526,7 +1524,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private fun makeSound(speed: Float) {
         if (!soundOn) return
         heard += (speed - heard) * 0.15f
-        sound.play(heard * when (tool) { RAKE -> 1f; STICK -> 0.6f; else -> 0.45f }, if (tool == STICK) SandSound.STICK else SandSound.RAKE)
+        sound.play(heard * when (tool) { RAKE -> 1f; STICK -> 0.6f; else -> 0.45f }, voiceOf(tool))
         removeCallbacks(hush)
         postDelayed(hush, 120)
     }
@@ -1571,8 +1569,8 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
                 downX = x; downY = y; moved = false
                 hand.start(x, y, tool)
                 if (steadyHand) {
-                    handMark.fill(false)
-                    markX0 = Int.MAX_VALUE; markY0 = Int.MAX_VALUE; markX1 = -1; markY1 = -1
+                    handMark.fill(0)
+                    markBox.clear()
                 }
                 heard = 0f
                 strokeRemembered = false
@@ -1720,7 +1718,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         hand.end = r * sweep                 // (all the way round: it lifts out smoothly over its own start)
         var done = 0f
         if (soundOn) {
-            sound.play(0.55f * if (tool == RAKE) 1f else 0.6f, if (tool == STICK) SandSound.STICK else SandSound.RAKE)
+            sound.play(0.55f * if (tool == RAKE) 1f else 0.6f, voiceOf(tool))
         }
         anim = ValueAnimator.ofFloat(0f, sweep).apply {
             duration = (500 + r / RES * 8).toLong().coerceAtMost(1800)
@@ -1782,9 +1780,11 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         val a = max(0, from)
         val b = min(gw, to)
         if (b <= a) return
+        val autoMark = steadyHand && touching    // (the auto rake smoothing during your stroke: Steady hand leaves it)
         for (y in 0 until gh) for (x in a until b) {
             val i = y * gw + x
             heights[i] = if (covered[i]) heights[i] * 0.25f else freshSand(x, y)
+            if (autoMark) handMark[i] = MARK_AUTO
         }
         shade(a - shadowSteps - 1, 0, b + shadowSteps + 1, gh - 1)
         relight(a - LIGHT_PAD, 0, b + LIGHT_PAD, gh - 1)
@@ -1796,7 +1796,10 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     fun clearItems() {
         saveSoon()
         if (anim != null) return
-        flies.forEach { if (it.leaving < 0f) it.leaving = LEAVE_SECONDS }   // the fireflies fly off
+        // the fireflies fly off (saved as gone straight away: the save only counts those staying, so closing the
+        // window before they've finished flying off still keeps the garden cleared)
+        if (flies.any { it.leaving < 0f }) changed = true
+        flies.forEach { if (it.leaving < 0f) it.leaving = LEAVE_SECONDS }
         if (items.isEmpty()) return
         remember()
         items.clear()
@@ -1816,9 +1819,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // Only the picture's pixels are coloured again, in the box placed things' shadows fall in (the garden's own
     // drawing, after the brightness slider moved, see showShadowStrength)
     private var shadowsOnly = false
-    private var shadowX0 = 0
-    private var shadowX1 = 0
-    private var shadowY1 = 0
+    private val shadowBox = Box()
     private val redrawMore = Runnable { redrawSomeRows() }
 
     private fun redrawAll() {
@@ -1836,7 +1837,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // moved on meanwhile.
     private fun showShadowStrength() {
         if (abs(thingShadowDay - thingShadowDrawn) <= 0.01f) return
-        if (bitmap == null || smooth != null || squareBright.size != gw * gh) {
+        if (bitmap == null || gpuDrawing != null || squareBright.size != gw * gh) {
             thingShadowDrawn = thingShadowDay
             invalidate()
             return
@@ -1856,7 +1857,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         }
         if (x1 < 0) return   // (no shadows anywhere)
         shadowsOnly = true
-        shadowX0 = x0; shadowX1 = x1; shadowY1 = y1
+        shadowBox.clear(); shadowBox.add(x0, y0, x1, y1)
         redrawRow = y0
         removeCallbacks(redrawMore)
         redrawSomeRows()
@@ -1865,10 +1866,10 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private fun redrawSomeRows() {
         if (redrawRow < 0 || bitmap == null) return
         val start = SystemClock.uptimeMillis()
-        val lastRow = if (shadowsOnly) shadowY1 else gh - 1
+        val lastRow = if (shadowsOnly) shadowBox.y1 else gh - 1
         while (redrawRow <= lastRow) {
             val last = min(lastRow, redrawRow + 7)   // 8 rows at a time
-            if (shadowsOnly) paintFine(shadowX0, redrawRow, shadowX1, last)
+            if (shadowsOnly) paintFine(shadowBox.x0, redrawRow, shadowBox.x1, last)
             else {
                 shade(0, redrawRow, gw - 1, last)
                 relight(0, redrawRow, gw - 1, last)
@@ -2002,10 +2003,12 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private var flySpark: Shader? = null             // the tiny soft point the light comes from
     private val LEAVE_SECONDS = 1.5f
 
-    // A tap with the Fireflies tool: a firefly near the tap flies away, otherwise a new one is let out there
+    // A tap with the Fireflies tool: a glowing firefly near the tap flies away (the nearest), otherwise a new one is
+    // let out there. Dark ones can't be seen (see drawFireflies), so a tap near one lets a new one out instead.
     private fun tapFirefly(x: Float, y: Float) {
         saveSoon()
-        val near = flies.firstOrNull { it.leaving < 0f && hypot(it.x - x, it.y - y) < 12f * RES }
+        val near = flies.filter { it.leaving < 0f && it.level > 0.01f && hypot(it.x - x, it.y - y) < 12f * RES }
+            .minByOrNull { hypot(it.x - x, it.y - y) }
         if (near != null) near.leaving = LEAVE_SECONDS
         // (ones flying away count too: only MAX_FLIES can have their light drawn at once)
         else if (flies.size < MAX_FLIES) flies.add(Firefly(x, y))
@@ -2032,7 +2035,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         for (f in flies) {
             flyAbout(f, dt)
             // (the smooth drawing works out their light itself, per screen pixel, see drawFireflyLight)
-            if (smooth == null) lightFirefly(f) else f.lit = false
+            if (gpuDrawing == null) lightFirefly(f) else f.lit = false
             if (f.level > 0.005f) glowing = true
         }
         // drawn again only when something shows: a firefly glowing (or just gone dark), or a lantern's flicker (which
@@ -2120,8 +2123,9 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
                 val facing = max(0f, (-sx * dx - sy * dy + rise) / (sqrt(d2) * sqrt(sx * sx + sy * sy + 1)))
                 var fade = 1 - rho2 / reach2
                 fade *= fade
-                // part of the light is even (it's soft and comes from above), part follows the slopes
-                val e = (facing * 0.6f + 0.4f) * (f.height * f.height / d2) * fade * power
+                // part of the light is even (it's soft and comes from above), part follows the slopes (the same
+                // share as the smooth drawing's, SandRenderer.FLIES)
+                val e = (facing * 0.85f + 0.15f) * (f.height * f.height / d2) * fade * power
                 val c = if (thing) objAlbedo[k] else sandColor
                 f.pixels[p] = Color.rgb(min(255f, Color.red(c) * 0.62f * e).toInt(), min(255f, Color.green(c) * e).toInt(),
                     min(255f, Color.blue(c) * 0.78f * e).toInt())
@@ -2137,7 +2141,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private val flyValues = FloatArray(4 * MAX_FLIES)
 
     private fun drawFireflyLight(canvas: Canvas) {
-        val gpu = smooth
+        val gpu = gpuDrawing
         if (gpu != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated) {
             var n = 0
             var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
@@ -2201,8 +2205,6 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // ---------------- Auto rake ----------------
 
-    // A stroke for the auto rake: points one square apart (x, y, x, y, ...), raked with the rake or the stick
-
     var onAutoPattern: ((String?) -> Unit)? = null    // tells the Game Room which pattern is being raked (null = off)
     var autoOn = false
         private set
@@ -2224,7 +2226,6 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     private var autoClock = 0f                // seconds into smoothing or resting
     private var autoSmoothedTo = 0
     private var autoLast = 0L
-    private var autoKind = RAKE               // the pattern's tool, also used for the rings
     private val autoFrame = Runnable { autoStep() }
     private var autoCurrent = 0               // the pattern being raked (or just finished)
     private var autoResizing = false          // paused while the window is being resized
@@ -2262,10 +2263,13 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // Rakes pattern `p` (one of AUTO_PATTERNS) now, picked from the list (hold Automatic): starting the auto rake
     // if it's off, or cutting short the pattern it's on. It smooths the tray first, as always, and afterwards
-    // carries on in its random order.
+    // carries on in its random order. The picked pattern counts as drawn from the deck (see pickedByHand), so it
+    // doesn't come round again straight after.
     fun rakePattern(p: Int) {
         if (p !in AUTO_PATTERNS.indices) return
         val wasOn = autoOn
+        // (still smoothing for a pattern already drawn but not raked yet: that one goes back on top of the deck)
+        pickedByHand(p, if (wasOn && autoStage == 0) autoPattern else -1)
         autoOn = true
         autoPattern = p
         autoStage = -1
@@ -2294,6 +2298,18 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         return next
     }
 
+    // Pattern `p` was picked by hand: it's taken out of the deck, as if drawn, and counts as the one just raked (so a
+    // fresh shuffle doesn't put it first). `skipped`, a pattern drawn for the round being cut short before any of it
+    // was raked (-1 = none), goes back on top, so it's still raked before any pattern comes round again.
+    private fun pickedByHand(p: Int, skipped: Int) {
+        val prefs = context.getSharedPreferences("game_room", Context.MODE_PRIVATE)
+        val deck = (prefs.getString("auto_deck", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }
+            .filter { it in AUTO_PATTERNS.indices }.toMutableList()
+        deck.remove(p)
+        if (skipped in AUTO_PATTERNS.indices && skipped != p && skipped !in deck) deck.add(0, skipped)
+        prefs.edit { putString("auto_deck", deck.joinToString(",")); putInt("auto_last", p) }
+    }
+
     private fun nextAutoStage() {
         saveSoon()
         autoStage = (autoStage + 1) % 4
@@ -2310,7 +2326,6 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
                 autoHand.strokes.clear()
                 autoHand.strokes.addAll(ZenPatterns.strokes(autoPattern, gw, gh))
                 autoCurrent = autoPattern
-                autoKind = autoHand.strokes.firstOrNull()?.kind ?: RAKE
                 autoPattern = -1                     // (the next round draws its own)
                 beginStrokes()
             }
@@ -2414,7 +2429,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
             h.stroke++
             h.lift = LIFT_SECONDS; h.liftMoved = false   // (after its last stroke it just fades out)
         }
-        handVoice = if (stroke.kind == STICK) SandSound.STICK else SandSound.RAKE
+        handVoice = voiceOf(stroke.kind)
         return if (onSand) (if (stroke.kind == RAKE) 0.3f else 0.2f) else 0f
     }
 
@@ -2675,7 +2690,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         snapX = onSquare(snapX); snapY = onSquare(snapY)
     }
 
-    // Everything placed stands exactly on a corner of a square: its look (worked out once, see bakeLook) is laid
+    // Everything placed stands exactly on a corner of a square: its look (worked out once, see bake) is laid
     // into the sand square by square, so anywhere in between, its look and what's drawn at its exact spot (the
     // flowers' blossoms, its shadow, the lantern flame) would be up to a square apart. (A square is about 2 screen
     // pixels, too little to see in where it's put.)
@@ -2841,7 +2856,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
     // Draws the sand with the smooth drawing (see SandRenderer). Returns false if the garden's own drawing should be
     // used instead (older phones, saving a picture, or if the graphics chip can't run it).
     private fun drawSmoothSand(canvas: Canvas): Boolean {
-        val gpu = smooth ?: return false
+        val gpu = gpuDrawing ?: return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         if (gpu.drawSand(canvas, inset, cell, SANDS[sand], thingShadowDrawn)) return true
         if (gpu.broken) leaveSmooth()
@@ -2850,9 +2865,9 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // Draws lantern `layer`'s light with the smooth drawing, `bright` (0-255) as it flickers
     private fun drawSmoothLamp(canvas: Canvas, layer: LampLight, bright: Int): Boolean {
-        val gpu = smooth ?: return false
+        val gpu = gpuDrawing ?: return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val lamp = layer.smooth ?: return false
+        val lamp = layer.gpuLamp ?: return false
         if (gpu.drawLamp(canvas, lamp, inset, cell, SANDS[sand][1], bright / 255f)) return true
         if (gpu.broken) leaveSmooth()
         return false
@@ -2860,7 +2875,9 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
 
     // The graphics chip couldn't run the smooth drawing: the garden's own drawing from now on (worked out again)
     private fun leaveSmooth() {
-        smooth = null
+        // (its memory is let go too: it won't be used again, as it stays `broken`)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) gpuDrawing?.freeAll()
+        gpuDrawing = null
         post { redrawAll() }
     }
 
@@ -2898,7 +2915,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         val pic = createBitmap(2 * half, 2 * half)
         val c = Canvas(pic)
         val p = blossomPaint
-        val colour = petalColour(it)
+        val colour = ZenThings.petalColour(it.color, it.seed)
         val kind = ZenThings.flowerKind(it.seed)
         val b = it.blobs
         for (k in 0 until b.size / 5) {
@@ -3031,7 +3048,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         val w = trayW.roundToInt()
         val h = trayH.roundToInt()
         if (bitmap == null || w <= 0 || h <= 0) return null
-        val wasSmooth = smooth != null
+        val wasSmooth = gpuDrawing != null
         if (wasSmooth) {
             plainColours = true
             shade(0, 0, gw - 1, gh - 1)
@@ -3092,7 +3109,7 @@ class SandGardenView(context: Context, private val saveFile: File, var tool: Int
         removeCallbacks(relightLater)
         relightNow()                         // (any lantern light still waiting is done now)
         // the smooth drawing's kept pictures, and the still parts', are let go (drawn again when the window opens)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) smooth?.release()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) gpuDrawing?.release()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { sandStill?.discardDisplayList(); frameStill?.discardDisplayList() }
         removeCallbacks(flickerFrame)
         flyRunning = false

@@ -6,9 +6,9 @@ package com.sinat.osrsbubbletool
 // CC BY-NC-SA 3.0; the full notice is on the app's Legal screen). No Android parts, so it can be tested on a computer.
 //
 // Each line of the file: ID, name, slot (empty if it isn't worn), picture name(s). Items drawn differently
-// by stack size (coins, arrows...) list several pictures, separated by "|"; the number at the end of each
-// name ("Coins 250.png") is the smallest stack that picture is for. Last, the item's wiki page if it isn't
-// its name: copies of an item from a minigame or quest have their own page ("Rune pouch (Last Man Standing)").
+// by stack size (coins, arrows...) list several pictures, separated by "|" (only the first is used, to match the
+// calculator's item by its picture name). Last, the item's wiki page if it isn't its name: copies of an item from a
+// minigame or quest have their own page ("Rune pouch (Last Man Standing)").
 //
 // Noted items (an item drawn on a bank note) have their own IDs in the game: notedTsv (assets/items/noted.tsv, from
 // RuneLite's item list) gives each notable item's noted ID, one "item ID, noted ID" pair a line.
@@ -18,25 +18,9 @@ class ItemData(tsv: String, notedTsv: String = "") {
         // Which copy this is ("Last Man Standing"), or null for the item itself
         val variant: String? = page.takeIf { it.length > name.length && it.startsWith(name) }
             ?.substring(name.length)?.trim()?.removePrefix("(")?.removeSuffix(")")?.takeIf { it.isNotEmpty() }
-
-        // The smallest stack each picture is for, or null if this item has one picture for every stack size
-        private val stackFrom: IntArray? = run {
-            val sizes = pictures.map { STACK.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-            if (pictures.size < 2 || null in sizes) null else IntArray(sizes.size) { sizes[it]!! }
-        }
-
-        // The picture for a stack of this many (coins and arrows look fuller as the stack grows)
-        fun picture(amount: Int = 1): String? {
-            val from = stackFrom ?: return pictures.firstOrNull()
-            var best = -1
-            for (i in from.indices) if (from[i] <= amount && (best < 0 || from[i] > from[best])) best = i
-            if (best < 0) best = from.indices.minByOrNull { from[it] } ?: return null   // less than the smallest: the smallest
-            return pictures[best]
-        }
     }
 
     companion object {
-        private val STACK = Regex(""" (\d+)\.png$""")
         // Words for an item's less useful look-alike: the whole, charged one is the one people take on a trip
         // ("(broken)": the Wilderness-death copies of defenders, fire capes and void, a crack apart in the picture)
         private val UNCHARGED = listOf("(uncharged)", "(empty)", "(inactive)", "(broken)")
@@ -62,7 +46,6 @@ class ItemData(tsv: String, notedTsv: String = "") {
 
     operator fun get(id: Int): Item? = byId[id]
 
-    private val notedId = HashMap<Int, Int>()     // item ID to its noted ID
     private val plainId = HashMap<Int, Int>()     // noted ID to the item's own ID
 
     init {
@@ -72,13 +55,9 @@ class ItemData(tsv: String, notedTsv: String = "") {
             val plain = parts.getOrNull(0)?.toIntOrNull() ?: continue
             val noted = parts.getOrNull(1)?.toIntOrNull() ?: continue
             if (plain !in byId) continue
-            notedId[plain] = noted
             plainId[noted] = plain
         }
     }
-
-    // The noted version's ID of an item (null if it can't be noted)
-    fun notedOf(id: Int): Int? = notedId[id]
 
     // For a noted ID, the item's own ID (null if id isn't a noted item)
     fun plainOf(id: Int): Int? = plainId[id]

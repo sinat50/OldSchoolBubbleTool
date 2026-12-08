@@ -2,7 +2,9 @@ package com.sinat.osrsbubbletool
 
 import android.graphics.Bitmap
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 
 // Gear Loadouts' guided scan ("Scan Current Loadout"): looks at the screen about twice a second while you open your
@@ -55,7 +57,8 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         var looks = 0
         val saved = HashSet<Part>()
         val steady = Part.entries.associateWith { Steady() }
-        var othersSavedAt = 0L         // when the spellbook, inventory and equipment were all saved (0 until then)
+        var othersSavedAt = 0L         // when the spellbook, inventory and equipment were all saved (0 until then;
+                                       // SystemClock.uptimeMillis, a clock that only counts up, unlike the phone's own)
         var pouchShowing = false       // the last look saw an open rune pouch (not saved yet)
         val othersSaved get() = Part.INVENTORY in saved && Part.EQUIPMENT in saved && Part.SPELLBOOK in saved
         val seconds get() = (System.nanoTime() - started) / 1e9
@@ -68,8 +71,11 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
 
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { look() }
-    private var ends = 0L
+    private var ends = 0L          // SystemClock.uptimeMillis (it doesn't jump if the phone's clock is changed)
     private var busy = false
+    // The looks are read on one thread of their own, made when a scan starts and let go when it stops
+    private var worker: HandlerThread? = null
+    private var workerHandler: Handler? = null
 
     // The scan under way, or null
     var progress: Progress? = null
@@ -78,7 +84,10 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
     fun start() {
         if (progress != null) return
         progress = Progress()
-        ends = System.currentTimeMillis() + SCAN_SECONDS * 1000L
+        ends = SystemClock.uptimeMillis() + SCAN_SECONDS * 1000L
+        val thread = HandlerThread("Gear Loadouts scan").apply { start() }
+        worker = thread
+        workerHandler = Handler(thread.looper)
         handler.postDelayed(tick, FIRST_LOOK_MS)
     }
 
@@ -87,6 +96,9 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         val p = progress ?: return null
         progress = null
         handler.removeCallbacks(tick)
+        worker?.quitSafely()   // (a look under way still finishes, and is then dropped)
+        worker = null
+        workerHandler = null
         if (debugBuild) Log.d("GearLoadouts", "scan finished at %.1f s after ${p.looks} looks".format(p.seconds))
         return p
     }
@@ -105,7 +117,8 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         val sc = progress ?: return
         // a stopped scan's last look still finishing: try again shortly
         if (busy) { handler.postDelayed(tick, LOOK_EVERY_MS); return }
-        if (System.currentTimeMillis() > ends) { listener.finished(); return }
+        if (SystemClock.uptimeMillis() > ends) { listener.finished(); return }
+        val reader = workerHandler ?: return
         val grabStarted = System.nanoTime()
         capture.matchScreenSize()
         val shot = capture.grab()
@@ -113,7 +126,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         val grabMs = (System.nanoTime() - grabStarted) / 1_000_000
         busy = true
         val number = ++sc.looks
-        Thread {
+        val posted = reader.post {
             val pictures = HashMap<Part, Bitmap>()
             var pouchShowing = false
             // how long each part of this look takes, for a test build's log
@@ -156,15 +169,16 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
                     sc.saved.add(part)
                     listener.saved(part, picture)
                 }
-                if (sc.othersSaved && sc.othersSavedAt == 0L) sc.othersSavedAt = System.currentTimeMillis()
+                if (sc.othersSaved && sc.othersSavedAt == 0L) sc.othersSavedAt = SystemClock.uptimeMillis()
                 listener.looked()
                 if (progress !== sc) return@post   // the listener stopped it
                 // done: everything saved, or the other parts saved and no rune pouch opened in time
                 val waitedForPouch = sc.othersSaved && !sc.pouchShowing &&
-                    System.currentTimeMillis() - sc.othersSavedAt >= POUCH_WAIT_MS
+                    SystemClock.uptimeMillis() - sc.othersSavedAt >= POUCH_WAIT_MS
                 if (sc.saved.size == Part.entries.size || waitedForPouch) listener.finished()
                 else handler.postDelayed(tick, LOOK_EVERY_MS)
             }
-        }.start()
+        }
+        if (!posted) { busy = false; shot.recycle() }   // (the thread has stopped: never while a scan is under way)
     }
 }

@@ -48,6 +48,10 @@ tools/gardenbox.png
 # Android Studio's code check settings: it rewrites this file by itself, so it stays on this computer only
 /.idea/inspectionProfiles/Project_Default.xml
 
+# Android Studio's note of which device the ▶ button runs on (it changes whenever another device is picked, and holds
+# the phone's serial number): kept on this computer only
+/.idea/deploymentTargetSelector.xml
+
 # Item icons the data scripts download, kept on this computer only (never part of the app)
 /tools/items/icon_cache/
 
@@ -63,3 +67,10 @@ tools/gardenbox.png
 /.claude/
 /docs/*
 !/docs/logo.png
+
+# Reads the game cache for the Idle Notifier research: kept on the owner's computer only
+/tools/idle-detection/cache_animations.py
+
+# Impeccable (the design helper for Claude): its notes about the app and its settings, kept on this computer only
+/PRODUCT.md
+/.impeccable/

@@ -24,6 +24,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -31,7 +32,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.edit
-import androidx.core.graphics.toColorInt
+import androidx.core.view.isVisible
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -42,19 +43,23 @@ class BubbleService : Service() {
         const val XP_CALCULATOR_URL = "https://oldschool.tools/calculators/skill"
         const val DPS_CALCULATOR_URL = "https://tools.runescape.wiki/osrs-dps/"
         // Tool windows: touches outside reach the game (and the window hears of them, ACTION_OUTSIDE); the game keeps
-        // the keyboard, and a window takes it only while you type in it (setWindowTakesKeyboard)
+        // the keyboard, and a window takes it only while you type in it (setWindowTakesKeyboard); the rest of the time
+        // it sits under the game's keyboard (UNDER_KEYBOARD, GuideWindow.kt)
         const val WINDOW_FLAGS = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            UNDER_KEYBOARD
         const val DPS_WIDTH_FRACTION = 0.6f  // DPS Calculator window: 60% of the screen width in landscape
         const val DPS_ZOOM_PERCENT = 100     // DPS Calculator text size
         const val TEXT_SIZE_WAIT_MS = 700L   // Tool text size: the tools are built again this long after the last − or + tap
+        const val RUNNING_CHECK_MS = 1_000L  // the "… Is Running" tag checks this often whether its tools still are
         const val SHOOTING_STARS_URL = "https://07.gg/trackers/shooting-star"
         const val SHOOTING_STARS_ZOOM_PERCENT = 85  // Shooting Star Tracker text size
         const val TEARS_OF_GUTHIX_URL = "https://togcrowdsourcing.com/"   // this week's stream orders, by world
         const val TEARS_OF_GUTHIX_ZOOM_PERCENT = 85 // Tears of Guthix Worlds text size
         const val PRICES_URL = "https://prices.runescape.wiki/osrs/"
         const val PRICES_ZOOM_PERCENT = 85          // GE Prices text size
-        const val ZULRAH_WIDTH_INCHES = 1.2f // the Zulrah Helper window is thinner
+        const val ZULRAH_WIDTH_DP = 136      // the Zulrah Helper is a thin strip down the side of the screen
+        const val ZULRAH_MIN_WIDTH_DP = 124  // (narrow enough for the game; wide enough for "Zulrah" in its top bar)
         const val LIGHT_BOX_WIDTH_INCHES = 1.3f  // the Light Box Solver is a small box, top right
         const val PUZZLE_BOX_WIDTH_INCHES = 1.5f // so is the Puzzle Box Solver
         // where a tool's window can shrink to (setWindowCompact)
@@ -63,11 +68,16 @@ class BubbleService : Service() {
         const val COMPACT_BOTTOM_LEFT = 2
         const val BUBBLE_FADED_ALPHA = 0.4f // how see-through the bubble fades to (Settings → Fade when not in use)
         const val BUBBLE_FADE_MS = 3000L    // after this long without being touched
-        const val BAR_HEIGHT_DP = 28        // height of the window's button bar
-        const val BAR_BUTTON_WIDTH_DP = 66  // width of the back and close buttons
+        const val BAR_HEIGHT_DP = 30        // height of the window's top bar (thin, to leave room for the tool)
+        const val WINDOW_CORNER_DP = Ui.CORNER   // how rounded the windows and the menu are: nearly square, like every box
         const val PAGE_ZOOM_PERCENT = 70    // wiki text size: 100 = normal, lower = smaller
         const val XP_CALCULATOR_ZOOM_PERCENT = 85  // XP Calculator text size
-        const val MENU_WIDTH_DP = 170       // width of the long-press menu
+        const val BACK_TAG = "back"         // (finds a window's ◀ button)
+        const val KEYBOARD_FREE_PART = 0.4f // the top part of the screen the keyboard leaves free (sideways)
+        const val NOTES_TYPING_WIDTH = 0.6f // how much of the screen's width the Notepad takes while you type (sideways)
+        const val MENU_WIDTH_DP = 224       // width of the long-press menu (at the normal tool text size)
+        // tools whose window starts only as tall as what's in them
+        val FIT_TO_CONTENTS = setOf(Tool.IDLE_NOTIFIER, Tool.MIXOLOGY, Tool.INVENTORY_SETUPS)
         const val MENU_MAX_PORTRAIT_DP = 340 // tallest the long-press menu gets in portrait (it scrolls past that)
         private const val CARVED = "carved"  // a window corner carved into the Zen Garden's frame (see applyFrameless)
 
@@ -83,9 +93,16 @@ class BubbleService : Service() {
 
         // True while the bubble is on (so you're most likely playing)
         @Volatile var isRunning = false
+        // Told when the bubble opens or closes, on the main thread: the app's main screen, while it's in front, swaps
+        // Start Bubble and Close Bubble (MainActivity sets it in onResume and clears it in onPause)
+        var runningChanged: (() -> Unit)? = null
         // whether the bubble's tool windows were built dark (the app's main screen puts the shared colours back to
         // this when it goes to the background, see MainActivity.onPause)
         @Volatile var builtDark = false
+            private set
+        // The tools (their names) a Tool text size change is waiting for, as building the tools again would stop
+        // them (see rebuildForTextSize); for the note under that setting. None while the bubble is off.
+        var textSizeHeldBy: () -> List<String> = { emptyList() }
             private set
         const val EXTRA_RESULT_CODE = "resultCode"
         const val EXTRA_RESULT_DATA = "resultData"
@@ -233,33 +250,34 @@ class BubbleService : Service() {
         """
     }
 
-    // The tools the bubble can open, in menu order. A new tool gets added here and in makeParts()
-    // below (the build stops with an error until it's in both). Settings is last: the menu shows it
-    // apart from the tools, at the bottom.
+    // The tools the bubble can open, in menu order under their headings (`group`). A new tool gets added here and in
+    // makeParts() below (the build stops with an error until it's in both). Settings is last: the menu shows it apart
+    // from the tools, at the bottom. `icon` is its picture in Icons.
     // inMenu = false: not one of the tools (left out of the tool list in the menu and in Settings → Tools in the menu)
-    enum class Tool(val label: String, val inMenu: Boolean = true) {
-        SYNC("Bubble Sync"),   // your quests, levels and diaries, scanned from the Bubble Tool Sync plugin
-        WIKI("OSRS Wiki"),
-        PUZZLE_BOX("Puzzle Box Solver"),
-        LIGHT_BOX("Light Box Solver"),
-        TOA_PUZZLES("ToA Puzzle Helper"),
-        MIXOLOGY("Mastering Mixology"),   // recipes beside the orders and dots on the levers
-        INVENTORY_SETUPS("Gear Loadouts"),   // (named Inventory Setups before; the name stays, it's saved in settings)
-        XP_CALCULATOR("XP Calculator"),
-        DPS_CALCULATOR("DPS Calculator"),
-        SHOOTING_STARS("Shooting Star Tracker"),
-        TEARS_OF_GUTHIX("Tears of Guthix Worlds"),
-        ZULRAH("Zulrah Helper"),
-        FARMING("Timers"),
-        IDLE_NOTIFIER("Idle Notifier"),   // buzzes when your character stops working
-        PRICES("GE Prices"),
-        CALCULATOR("Calculator"),
-        NOTES("Notepad"),
-        QUESTS("Quest Helper (Beta)"),
-        HUNTER("Hunter Rumours"),
-        TELEPORTS("Teleport Finder (Beta)"),
-        GAMES("Game Room"),
-        SETTINGS("Settings", inMenu = false)   // (in the menu below the tools, by Close bubble)
+    enum class Tool(val label: String, val group: ToolGroup?, val icon: String, val beta: Boolean = false, val inMenu: Boolean = true) {
+        PUZZLE_BOX("Puzzle Box Solver", ToolGroup.GUIDES, "puzzle"),
+        LIGHT_BOX("Light Box Solver", ToolGroup.GUIDES, "bulb"),
+        TOA_PUZZLES("ToA Puzzle Helper", ToolGroup.GUIDES, "pyramid"),
+        MIXOLOGY("Mastering Mixology", ToolGroup.GUIDES, "flask"),   // recipes beside the orders and dots on the levers
+        ZULRAH("Zulrah Helper", ToolGroup.GUIDES, "island"),
+        QUESTS("Quest Helper", ToolGroup.GUIDES, "book", beta = true),
+        XP_CALCULATOR("XP Calculator", ToolGroup.CALCULATORS, "xp"),
+        DPS_CALCULATOR("DPS Calculator", ToolGroup.CALCULATORS, "sword"),
+        PRICES("GE Prices", ToolGroup.CALCULATORS, "chart"),
+        BETTER_GE("Better GE", ToolGroup.CALCULATORS, "coins"),   // live prices drawn in the game's GE window
+        CALCULATOR("Calculator", ToolGroup.CALCULATORS, "calc"),
+        FARMING("Timers", ToolGroup.TRACKERS, "clock"),
+        IDLE_NOTIFIER("Idle Notifier", ToolGroup.TRACKERS, "bell"),   // buzzes when your character stops working
+        SHOOTING_STARS("Shooting Star Tracker", ToolGroup.TRACKERS, "star"),
+        TEARS_OF_GUTHIX("Tears of Guthix Worlds", ToolGroup.TRACKERS, "drop"),
+        HUNTER("Hunter Rumours", ToolGroup.TRACKERS, "target"),
+        SYNC("Bubble Sync", ToolGroup.UTILITIES, "sync"),   // your quests, levels and diaries, scanned from the Bubble Tool Sync plugin
+        WIKI("Wiki", ToolGroup.UTILITIES, "globe"),
+        INVENTORY_SETUPS("Gear Loadouts", ToolGroup.UTILITIES, "helmet"),   // (named Inventory Setups before; the name stays, it's saved in settings)
+        TELEPORTS("Teleport Finder", ToolGroup.UTILITIES, "pin", beta = true),
+        NOTES("Notepad", ToolGroup.UTILITIES, "note"),
+        GAMES("Game Room", ToolGroup.UTILITIES, "dice"),
+        SETTINGS("Settings", null, "gear", inMenu = false)   // (in the menu below the tools, by Close bubble)
     }
 
     private lateinit var windowManager: WindowManager
@@ -276,7 +294,10 @@ class BubbleService : Service() {
         val onClosed: () -> Unit = {},     // its window was closed
         val onRotated: () -> Unit = {},    // the phone turned
         val onDestroy: () -> Unit = {},    // the bubble is closing: tidy up
-        val isBusy: () -> Boolean = { false }   // still working with its window closed (a puzzle guide on screen)
+        val isBusy: () -> Boolean = { false },  // still working with its window closed (a puzzle guide on screen)
+        val heightFor: ((Int) -> Int)? = null,  // the window's contents' height for a window this wide (the window then
+                                                // fits it, and the resize corner only changes the width: Zulrah)
+        val canGoBack: () -> Boolean = { true } // ◀ would do something here (it's hidden on a tool's first page)
     )
     // Each tool is only set up the first time you open it, so tools you don't use cost nothing
     private val toolParts = mutableMapOf<Tool, ToolParts>()
@@ -290,6 +311,7 @@ class BubbleService : Service() {
     private var windowY: Int? = null   // …and how far down (null = centred)
     private val sizes by lazy { getSharedPreferences("window_sizes", MODE_PRIVATE) }   // sizes you've dragged windows to
     private var menu: View? = null
+    private var menuList: ScrollView? = null   // the menu's scrolling list
     private val webViews = mutableListOf<WebView>()
 
     // The tools are built with this instead of the bubble itself: the same, except that its writing is the size
@@ -312,11 +334,15 @@ class BubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        runningChanged?.invoke()
         updateForeground(capturing = false)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        runningTag = RunningTag(this, windowManager)
         Palette.dark = AppSettings.isDark(this)
         builtDark = Palette.dark
         updateToolTextSize()
+        builtTextSize = AppSettings.toolTextSize(this)
+        textSizeHeldBy = ::toolsHoldingTextSize
         AppSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsChanged)
         windowX = dp(8)
         lastScreenSize = screenWidth() to screenHeight()
@@ -338,6 +364,7 @@ class BubbleService : Service() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Float) = value * resources.displayMetrics.density
 
     // The full screen size, including the camera cutout area at the edge
     private fun screenWidth(): Int = fullScreenSize(windowManager).first
@@ -394,7 +421,7 @@ class BubbleService : Service() {
         bubbleParams = WindowManager.LayoutParams(
             bubbleSize(), bubbleSize(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or UNDER_KEYBOARD,   // (under the game's keyboard)
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -449,7 +476,10 @@ class BubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     bubble.removeCallbacks(longPress)
-                    if (dragging) saveBubblePlace()   // so it starts here next time
+                    if (dragging) {
+                        saveBubblePlace()     // so it starts here next time
+                        bubbleAside = false   // dropped beside an open window: this is its home now, it stays here
+                    }
                     if (!dragging && !longPressed) toggleToolWindow()
                     fadeBubbleLater()
                     true
@@ -490,48 +520,35 @@ class BubbleService : Service() {
     // ---------------- Long-press menu ----------------
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun showMenu() {
+    private fun showMenu(fresh: Boolean = true) {
         hideMenu()
-        val menuWidth = dp(MENU_WIDTH_DP)
+        // as wide as the tool text size needs: 224 dp at 100%, wider for bigger writing and narrower for smaller, so
+        // the names fit at any size (never wider than most of the screen)
+        val textScale = AppSettings.toolTextSize(this) / AppSettings.TEXT_NORMAL.toFloat()
+        val menuWidth = minOf(dp((MENU_WIDTH_DP * textScale).roundToInt()), screenWidth() - dp(16))
 
-        fun menuItem(label: String, color: Int, onClick: () -> Unit) = TextView(this).apply {
-            text = label
-            textSize = 14f
-            setTextColor(color)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setOnClickListener { hideMenu(); onClick() }
-        }
-
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val hidden = AppSettings.hiddenTools(this@BubbleService)
-            for (tool in Tool.entries) {
-                if (!tool.inMenu) continue            // (Settings: at the bottom, below)
-                if (tool.name in hidden) continue     // left out in Settings
-                // the active tool shows in gold
-                val color = if (tool == currentTool) "#E8C766".toColorInt() else Color.WHITE
-                addView(menuItem(tool.label, color) { openTool(tool) })
-            }
-            // a line, then Settings and Close bubble, apart from the tools
-            addView(View(this@BubbleService).apply { setBackgroundColor("#C9A24A".toColorInt()) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(dp(10), dp(4), dp(10), dp(4)) })
-            val settingsColor = if (currentTool == Tool.SETTINGS) "#E8C766".toColorInt() else Color.WHITE
-            addView(menuItem("⚙  Settings", settingsColor) { openTool(Tool.SETTINGS) })
-            addView(menuItem("✕  Close bubble", "#E08A7A".toColorInt()) { stopSelf() })
-        }
+        // the headings that are unfolded: as you left them, plus the open tool's own group when the menu opens
+        // (shown again after a heading or a favourite changes, it keeps what was showing)
+        if (fresh) menuShowing = menuOpenGroups() + listOfNotNull(currentTool.group)
+        val list = menuContents()
 
         // The list scrolls when there are more tools than fit on the screen
         val scroll = ScrollView(this).apply {
             background = GradientDrawable().apply {
-                setColor("#3E2C12".toColorInt())
-                setStroke(dp(1), "#C9A24A".toColorInt())
-                cornerRadius = dp(8).toFloat()
+                setColor(Palette.SURFACE)   // (the window's own shade; the charcoal group bars and the frame set it apart)
+                cornerRadius = dp(WINDOW_CORNER_DP).toFloat()
             }
-            setPadding(dp(1), dp(1), dp(1), dp(1))
+            clipToOutline = true   // (so the open tool's shade keeps to the rounded corners)
             isVerticalScrollBarEnabled = true
             isScrollbarFadingEnabled = false   // always show the scrollbar so it's clear there's more
             addView(list)
 
+        }
+
+        // The thin frame goes on a holder round the list, so it stays still while the list scrolls
+        val framed = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            foreground = thinFrame()
             // tapping anywhere outside the menu closes it
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) hideMenu()
@@ -539,30 +556,8 @@ class BubbleService : Service() {
             }
         }
 
-        // How tall the menu needs to be, limited to what fits on the screen
-        list.measure(
-            View.MeasureSpec.makeMeasureSpec(menuWidth - dp(2), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val screenH = screenHeight()
-        // keep clear of the status bar and the navigation bar / gesture strip when they're showing
-        var topInset = 0
-        var bottomInset = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bars = windowManager.currentWindowMetrics.windowInsets.getInsets(
-                android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-            topInset = bars.top
-            bottomInset = bars.bottom
-        }
-        val margin = dp(8)
-        val top = topInset + margin
-        val bottom = screenH - bottomInset - margin
-        // In portrait the whole list would reach down most of the screen; keep it to a size
-        // that's easy to reach, and let it scroll
-        val portrait = screenH > screenWidth()
-        val limit = if (portrait) minOf(bottom - top, dp(MENU_MAX_PORTRAIT_DP)) else bottom - top
-        val menuHeight = minOf(list.measuredHeight + dp(2), limit)
-        scroll.isScrollbarFadingEnabled = list.measuredHeight + dp(2) <= menuHeight  // fade if nothing to scroll
+        val menuHeight = menuHeightFor(scroll, list, menuWidth)
+        val (top, bottom) = menuSpace()
 
         // place the menu beside the bubble, flipping to the left side if there's no room (a navigation bar down the
         // right side counts as no room: it would sit under it. Top and bottom use the insets above, which also keep
@@ -587,8 +582,113 @@ class BubbleService : Service() {
         }
         allowScreenEdges(params)
 
-        windowManager.addView(scroll, params)
-        menu = scroll
+        windowManager.addView(framed, params)
+        menu = framed
+        menuList = scroll
+    }
+
+    // Which of the menu's headings are unfolded, remembered between menus (all folded to start with)
+    private val menuPrefs by lazy { getSharedPreferences("bubble_menu", MODE_PRIVATE) }
+    private fun menuOpenGroups(): Set<ToolGroup> = (menuPrefs.getStringSet("open_groups", null) ?: emptySet())
+        .mapNotNull { name -> ToolGroup.entries.firstOrNull { it.name == name } }.toSet()
+
+    private var menuShowing: Set<ToolGroup> = emptySet()   // the headings unfolded in the menu on screen
+
+    // The menu's list: Favourites, the groups (as menuShowing says), Settings and Close bubble
+    private fun menuContents() = BubbleMenu(toolContext, currentTool, AppSettings.hiddenTools(this), AppSettings.favourites(this),
+        menuShowing,
+        onOpen = { tool -> hideMenu(); openTool(tool) },
+        onHold = ::holdMenuTool,
+        onToggleGroup = ::toggleMenuGroup,
+        onCloseBubble = { hideMenu(); stopSelf() }
+    ).build()
+
+    // How far down the menu may start and end: clear of the status bar and the navigation bar / gesture strip when
+    // they're showing (and of the camera cutout, which the bars don't track), with a small margin
+    private fun menuSpace(): Pair<Int, Int> {
+        var topInset = 0
+        var bottomInset = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bars = windowManager.currentWindowMetrics.windowInsets.getInsets(
+                android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            topInset = bars.top
+            bottomInset = bars.bottom
+        }
+        val margin = dp(8)
+        return (topInset + margin) to (screenHeight() - bottomInset - margin)
+    }
+
+    // A heading was folded or unfolded (the menu already shows it): remember it for next time, and make the menu's
+    // window as tall as its list now is (in place, without building the menu again)
+    private fun toggleMenuGroup(group: ToolGroup, open: Boolean) {
+        menuShowing = if (open) menuShowing + group else menuShowing - group
+        menuPrefs.edit { putStringSet("open_groups", menuShowing.map { it.name }.toSet()) }
+        fitMenuWindow()
+    }
+
+    // The menu's window as tall as its list now is (up to what fits on the screen), changed in place
+    private fun fitMenuWindow() {
+        val framed = menu ?: return
+        val scroll = menuList ?: return
+        val list = scroll.getChildAt(0) ?: return
+        val params = framed.layoutParams as? WindowManager.LayoutParams ?: return
+        params.height = menuHeightFor(scroll, list, params.width)
+        val (top, bottom) = menuSpace()
+        // grown past the bottom of the screen: moved up just enough
+        params.y = params.y.coerceIn(top, maxOf(top, bottom - params.height))
+        windowManager.updateViewLayout(framed, params)
+    }
+
+    // How tall the menu's window needs to be for its list at this width (the list plus the 1 dp frame above and
+    // below), limited to what fits on the screen. In portrait the whole list would reach down most of the screen, so
+    // it's kept to a size that's easy to reach, and it scrolls. The scrollbar fades away when there's nothing to scroll.
+    private fun menuHeightFor(scroll: ScrollView, list: View, menuWidth: Int): Int {
+        list.measure(View.MeasureSpec.makeMeasureSpec(menuWidth - dp(2), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val (top, bottom) = menuSpace()
+        val portrait = screenHeight() > screenWidth()
+        val limit = if (portrait) minOf(bottom - top, dp(MENU_MAX_PORTRAIT_DP)) else bottom - top
+        val height = minOf(list.measuredHeight + dp(2), limit)
+        scroll.isScrollbarFadingEnabled = list.measuredHeight + dp(2) <= height
+        return height
+    }
+
+    // A tool was held in the menu: it joins or leaves Favourites, and the menu shows the change where you were
+    private fun holdMenuTool(tool: Tool) {
+        // (favourites of tools left out of the menu in Settings are kept, for when they're back)
+        val changed = Favourites.toggled(AppSettings.favourites(this), tool.name, AppSettings.hiddenTools(this))
+        if (changed == null) {
+            Toast.makeText(this, "Up to ${Favourites.MOST} favourites", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AppSettings.setFavourites(this, changed)
+        if (AppSettings.vibrates(this)) bubble.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        // the list changes in place, in the same menu window (built again as a new window, the menu flashed)
+        val scroll = menuList ?: return
+        val scrolledTo = scroll.scrollY
+        scroll.removeAllViews()
+        scroll.addView(menuContents())
+        fitMenuWindow()
+        scroll.post { scroll.scrollTo(0, scrolledTo) }
+    }
+
+    // The thin frame round the menu and the tool windows, so they stand out from the game: a dark line on the very
+    // edge (for bright scenes) and the lighter frame just inside it (for dark ones). Drawn over the window's own edge,
+    // so the window is no bigger.
+    private fun thinFrame(): android.graphics.drawable.Drawable {
+        val line = dp(1)
+        val corner = dp(WINDOW_CORNER_DP).toFloat()
+        val outer = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(line, Palette.EDGE)
+            cornerRadius = corner
+        }
+        val inner = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(line, Palette.BORDER)
+            cornerRadius = corner - line
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(outer, inner)).apply { setLayerInset(1, line, line, line, line) }
     }
 
     private fun hideMenu() {
@@ -611,12 +711,19 @@ class BubbleService : Service() {
         val web = wikiWeb
         wikiReturnIndex = web?.copyBackForwardList()?.currentIndex ?: -1   // the page before the one we're opening
         if (web == null) pendingWikiUrl = url else web.loadUrl(url)   // built with this page if new
+        // (opening the window may first do a waiting dark mode or text size change, which builds the tools again:
+        // the Wiki is then built afresh on this page, see rebuildToolWindows)
+        wikiLinkOpening = url
         if (currentTool != Tool.WIKI || shownWindow == null) openTool(Tool.WIKI)
+        wikiLinkOpening = null
+        if (wikiWeb !== web) wikiReturnIndex = -1   // (built afresh: there's no page before this one)
         wikiReturnTo = returnTo
+        backButtonSoon()   // (◀ goes back to the tool that sent you, or the page before)
     }
 
     private var wikiReturnTo: Tool? = null
     private var wikiReturnIndex = -1
+    private var wikiLinkOpening: String? = null   // the page openWikiLink is opening the Wiki window on, while it does
 
     // The Wiki window's ◀ button
     private fun wikiBack(web: WebView) {
@@ -635,10 +742,11 @@ class BubbleService : Service() {
         showToolWindow()
     }
 
-    // A tool's ✓/✗ sync tag was tapped: open Bubble Sync, with ◀ going back to that tool
+    // A tool's "Synced" / "Not synced" tag was tapped: open Bubble Sync, with ◀ going back to that tool
     private fun openSync(from: Tool) {
         openTool(Tool.SYNC)
         syncReturnTo = from
+        updateBackButton()   // (◀ goes back to that tool)
     }
 
     private fun toggleToolWindow() {
@@ -659,20 +767,42 @@ class BubbleService : Service() {
         if (textSizeWaiting) rebuildForTextSize.run()
         val window = toolWindows.getOrPut(currentTool) { buildToolWindow(currentTool) }
         if (currentTool == Tool.GAMES) applyFrameless(window)
+        if (currentTool == Tool.ZULRAH) placeResizeCorner(window)
         val params = makeWindowParams()
+        fitToContents(window, params)
         rememberWanted(params)
         placeClearOfBars(params)
         windowManager.addView(window, params)
         shownWindow = window
         shownParams = params
+        updateBackButton()
+        stepBubbleAside(params)
         setWebPagesRunning(true)
         // re-add the bubble so it stays on top of the window
         windowManager.removeView(bubble)
         windowManager.addView(bubble, bubbleParams)
+        updateRunningTag()   // (a tool's own window open: its line leaves the tag)
+    }
+
+    // Tools with little in them start only as tall as what's in them (until you resize them yourself), so they don't
+    // cover the game with empty window; what's in them can still scroll if it grows later
+    private fun fitToContents(window: View, params: WindowManager.LayoutParams) {
+        if (currentTool !in FIT_TO_CONTENTS || sizes.contains(sizeKey(currentTool) + "_w") || params.height <= 0) return
+        window.measure(View.MeasureSpec.makeMeasureSpec(params.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val wanted = window.measuredHeight + dp(10)   // (a little room under the last line, clear of the resize corner)
+        if (wanted <= 0 || wanted >= params.height) return
+        val screenH = screenHeight()
+        val centred = (screenH - params.height) / 2
+        params.height = maxOf(minWindowHeight, wanted)
+        // (still in the middle, if it was put there for its full height and not moved since)
+        if (windowY == null && params.y == centred) params.y = (screenH - params.height) / 2
     }
 
     private fun hideToolWindow() {
         if (compactSaved != null) setWindowCompact(COMPACT_OFF)   // a shrunk window opens whole, at its normal size, next time
+        liftedFrom = null   // (moved up for the keyboard: it opens at its own place next time, which wasn't changed)
+        notesNarrow = null  // (the same for the Notepad widened for typing)
         val wasShowing = shownWindow != null
         shownWindow?.let { windowManager.removeView(it) }
         shownWindow = null
@@ -680,7 +810,40 @@ class BubbleService : Service() {
         if (wasShowing) {
             setWebPagesRunning(false)
             toolParts[currentTool]?.onClosed?.invoke()
+            // the bubble waited beside the window: back home now (not while the bubble itself is closing)
+            if (bubbleAside && !destroyed) {
+                bubbleGoHome()
+                windowManager.updateViewLayout(bubble, bubbleParams)
+            }
+            updateRunningTag()   // (a tool that keeps going with its window closed shows in the tag)
         }
+    }
+
+    // ---------------- Keeping the bubble off the open window ----------------
+
+    // A window opens where you last left it, and that may be right where the bubble sits, so the bubble would hide the
+    // start of its writing and catch taps meant for it. The bubble then waits beside the window's top bar (right if
+    // there's room, else left) and goes back home when the window closes. Dragging it while it waits there makes that
+    // spot its new home (a drag saves the bubble's place).
+    private var bubbleAside = false
+
+    private fun stepBubbleAside(params: WindowManager.LayoutParams) {
+        val (sw, sh) = fullScreenSize(windowManager)
+        val spot = ScreenBars.bubbleBeside(bubbleParams.x, bubbleParams.y, bubbleSize(),
+            Box(params.x, params.y, params.width, params.height), dp(BAR_HEIGHT_DP), dp(6), sw, sh, bars) ?: return
+        bubbleParams.x = spot.x
+        bubbleParams.y = spot.y
+        bubbleAside = true
+        windowManager.updateViewLayout(bubble, bubbleParams)
+    }
+
+    // The bubble back where you left it (or where it starts, if it was never moved)
+    private fun bubbleGoHome() {
+        bubbleAside = false
+        bubbleParams.x = dp(8)
+        bubbleParams.y = dp(100)
+        restoreBubblePlace()
+        clampBubble()
     }
 
     // The Game Room's Zen Garden shows with no window around it: no top bar or background. Its move and resize
@@ -689,21 +852,34 @@ class BubbleService : Service() {
     // tray's corners (see pinGamesCorners). Asked for while the window is being built, so it's remembered and
     // applied once the window exists.
     private var gamesFrameless = false
+    private var gamesMover = true   // the window's own move corner answers (the garden); chess moves by its top bar
 
-    private fun setGamesFrameless(on: Boolean) {
+    private fun setGamesFrameless(on: Boolean, mover: Boolean) {
         gamesFrameless = on
+        gamesMover = mover
         toolWindows[Tool.GAMES]?.let { applyFrameless(it) }
+    }
+
+    // Chess's top bar was dragged (dx, dy from where the finger went down; start: the drag is beginning)
+    private var gamesDragX = 0
+    private var gamesDragY = 0
+
+    private fun dragGamesWindow(dx: Int, dy: Int, start: Boolean) {
+        val params = shownParams ?: return
+        if (start) { gamesDragX = params.x; gamesDragY = params.y; return }
+        moveWindowTo(params, gamesDragX + dx, gamesDragY + dy, moveY = true)
     }
 
     private fun applyFrameless(window: LinearLayout) {
         val on = gamesFrameless
-        window.getChildAt(0).visibility = if (on) View.GONE else View.VISIBLE
+        topBarOf(window).visibility = if (on) View.GONE else View.VISIBLE
         window.background?.alpha = if (on) 0 else 255
-        (window.getChildAt(1) as? ViewGroup)?.let { body ->
-            if (body.childCount < 3) return@let
-            val corner = body.getChildAt(1)
-            val mover = body.getChildAt(2)
-            mover.visibility = if (on) View.VISIBLE else View.GONE
+        window.clipToOutline = !on
+        window.foreground = if (on) null else thinFrame()   // (the Zen Garden shows with no window round it)
+        val corner = resizeCornerOf(window)
+        val mover = moveCornerOf(window)
+        if (corner != null && mover != null) {
+            mover.visibility = if (on && gamesMover) View.VISIBLE else View.GONE
             // carved into the frame (invisible here, and only their triangle answers), or the window's own symbols
             val carved = dp((SandGardenView.CORNER_DP + SandGardenView.FRAME_DP).roundToInt())
             for ((v, size) in listOf(corner to dp(26), mover to dp(30))) {
@@ -722,10 +898,10 @@ class BubbleService : Service() {
     // The Zen Garden's tray may not fill its window (it keeps its shape when scaled): put the move and resize
     // symbols on the tray's own top-right and bottom-right corners (given in the window's content; -1 = the window's)
     private fun pinGamesCorners(left: Int, top: Int, right: Int, bottom: Int) {
-        val body = toolWindows[Tool.GAMES]?.getChildAt(1) as? ViewGroup ?: return
-        if (body.childCount < 3) return
-        val corner = body.getChildAt(1)
-        val mover = body.getChildAt(2)
+        val window = toolWindows[Tool.GAMES] ?: return
+        val body = bodyOf(window) ?: return
+        val corner = resizeCornerOf(window) ?: return
+        val mover = moveCornerOf(window) ?: return
         gamesTray[0] = left; gamesTray[1] = top; gamesTray[2] = right; gamesTray[3] = bottom
         // the window shrinks to the tray (then the symbols sit in its own corners)
         val reset = right < 0 || (!resizingWindow && fitGamesWindowToTray())
@@ -754,7 +930,7 @@ class BubbleService : Service() {
         val window = shownWindow ?: return false
         if (window !== toolWindows[Tool.GAMES]) return false
         val params = shownParams ?: return false
-        val body = window.getChildAt(1) as? ViewGroup ?: return false
+        val body = bodyOf(window) ?: return false
         val (l, t, r, b) = gamesTray
         if (l !in 0 until r || b <= t) return false
         // already a snug fit (a few pixels either way is just rounding)
@@ -791,8 +967,8 @@ class BubbleService : Service() {
         val on = place != COMPACT_OFF
         val params = shownParams ?: return
         val window = shownWindow ?: return
-        val bar = window.getChildAt(0)
-        val corner = (window.getChildAt(1) as? ViewGroup)?.let { if (it.childCount > 1) it.getChildAt(1) else null }
+        val bar = topBarOf(window)
+        val corner = resizeCornerOf(window)
         if (!on) {
             val saved = compactSaved ?: return
             compactSaved = null
@@ -963,15 +1139,16 @@ class BubbleService : Service() {
         bubble.post {
             if (destroyed) return@post
             // the bubble: clear of the bars while they show, back where you left it when they hide
-            restoreBubblePlace()
-            clampBubble()
+            bubbleGoHome()
             windowManager.updateViewLayout(bubble, bubbleParams)
+            if (runningNow.isNotEmpty()) updateRunningTag(again = true)   // (below the status bar while it shows)
             val params = shownParams ?: return@post
             // a shrunk window (a ToA answer) goes back into its corner, against the bars as they are now (after the
             // phone turns, the new bars are only read a moment after it was put there)
             if (compactSaved != null) { setWindowCompact(compactPlace); return@post }
             placeClearOfBars(params)
             shownWindow?.let { windowManager.updateViewLayout(it, params) }
+            stepBubbleAside(params)   // and off the window again, if it's now on it
         }
     }
 
@@ -991,7 +1168,29 @@ class BubbleService : Service() {
 
     private fun buildToolWindow(tool: Tool): LinearLayout {
         val parts = partsFor(tool)
-        return buildFrame(parts.buildView(), parts.onBack)
+        val content = parts.buildView()
+        return buildFrame(content, parts.onBack, tool.label).also { backButtons[tool] = it.findViewWithTag(BACK_TAG) }
+    }
+
+    // ◀ shows only where it would do something: on a tool's inner pages (a quest, a rumour, a note, search results, a
+    // game) or after following a link in a web page, not on the first page, where it did nothing. Checked when the
+    // window opens and after every tap in it, page loaded or ◀ (pages change in answer to those).
+    private val backButtons = HashMap<Tool, View?>()
+
+    private fun updateBackButton() {
+        val parts = toolParts[currentTool] ?: return
+        val button = backButtons[currentTool] ?: return
+        if (parts.onBack == null) return
+        button.visibility = if (parts.canGoBack()) View.VISIBLE else View.INVISIBLE   // (keeps its space: the title stays put)
+    }
+
+    private val checkBackButton = Runnable { if (!destroyed) updateBackButton() }
+
+    // After a tap or a page load: now, and again a moment later (some pages change just after the tap)
+    private fun backButtonSoon() {
+        bubble.removeCallbacks(checkBackButton)
+        bubble.post(checkBackButton)
+        bubble.postDelayed(checkBackButton, 400)
     }
 
     // Every tool, and how the bubble works with it. This is the one place a new tool gets set up.
@@ -1000,17 +1199,24 @@ class BubbleService : Service() {
             buildView = {
                 buildWebView(pendingWikiUrl ?: WIKI_URL, PAGE_ZOOM_PERCENT).also { wikiWeb = it; pendingWikiUrl = null }
             },
-            onBack = { wikiWeb?.let { wikiBack(it) } }
+            onBack = { wikiWeb?.let { wikiBack(it) } },
+            canGoBack = { wikiReturnTo != null || wikiWeb?.canGoBack() == true }
         )
         Tool.XP_CALCULATOR -> webPage(XP_CALCULATOR_URL, XP_CALCULATOR_ZOOM_PERCENT)
         Tool.SHOOTING_STARS -> webPage(SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
         Tool.TEARS_OF_GUTHIX -> webPage(TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
         Tool.PRICES -> webPage(PRICES_URL, PRICES_ZOOM_PERCENT)
+        // (closing the window keeps it watching; tap the bubble to stop it)
+        Tool.BETTER_GE -> BetterGeTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+            ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
+        }
         Tool.DPS_CALCULATOR -> DpsTool(toolContext, capture, ::setOverlaysVisible).let { t ->
             var web: WebView? = null
             ToolParts(
                 buildView = { t.buildView(buildWebView(DPS_CALCULATOR_URL, DPS_ZOOM_PERCENT).also { web = it }) },
-                onBack = { web?.let { if (it.canGoBack()) it.goBack() } }
+                onBack = { web?.let { if (it.canGoBack()) it.goBack() } },
+                onDestroy = t::destroy,
+                canGoBack = { web?.canGoBack() == true }
             )
         }
         Tool.PUZZLE_BOX -> PuzzleBoxTool(toolContext, windowManager, capture, ::setOverlaysVisible) { hideToolWindow() }.let { t ->
@@ -1023,12 +1229,12 @@ class BubbleService : Service() {
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isGuiding)
         }
         Tool.INVENTORY_SETUPS -> GearLoadoutsTool(toolContext, capture, ::setWindowCompact).let { t ->
-            ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy)
+            ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
-        Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack) }
+        Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, heightFor = t::heightFor) }
         Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setOverlaysVisible, ::setWindowCompact).let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
-                isBusy = t::isWatching)
+                isBusy = t::isWatching, canGoBack = t::canGoBack)
         }
         Tool.FARMING -> FarmingTool(toolContext).let { t ->
             ToolParts(t::buildView, onBack = null, onClosed = t::onWindowClosed, onDestroy = t::destroy)
@@ -1039,25 +1245,28 @@ class BubbleService : Service() {
                 isBusy = t::isWatching)
         }
         // (closing the window keeps it watching; tap the bubble to see what it sees, or to stop)
-        Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+        Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture, runningTag) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
         }
         Tool.QUESTS -> QuestHelperTool(toolContext, openWiki = { url -> openWikiLink(url, returnTo = Tool.QUESTS) },
             hideWindow = { hideToolWindow() }, openSync = { openSync(Tool.QUESTS) }).let { t ->
-            ToolParts(t::buildView, t::goBack)
+            ToolParts(t::buildView, t::goBack, canGoBack = t::canGoBack)
         }
         Tool.SYNC -> ToolParts(SyncTool(toolContext, hideWindow = { hideToolWindow() })::buildView,
-            onBack = { syncReturnTo?.let { openTool(it) } })
+            onBack = { syncReturnTo?.let { openTool(it) } }, canGoBack = { syncReturnTo != null })
         Tool.CALCULATOR -> ToolParts(CalculatorTool(toolContext)::buildView, onBack = null)
-        Tool.NOTES -> NotesTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed) }
-        Tool.GAMES -> GameRoomTool(toolContext, ::setGamesFrameless, ::pinGamesCorners).let { t ->
-            ToolParts(t::buildView, t::goBack, onDestroy = t::destroy)
+        Tool.NOTES -> NotesTool(toolContext, onTyping = { if (!it) narrowNotes() }).let { t ->
+            notesEditing = t::isEditing
+            ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, canGoBack = t::canGoBack)
+        }
+        Tool.GAMES -> GameRoomTool(toolContext, ::setGamesFrameless, ::pinGamesCorners, { hideToolWindow() }, ::dragGamesWindow).let { t ->
+            ToolParts(t::buildView, t::goBack, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.HUNTER -> HunterRumourTool(toolContext, openSync = { openSync(Tool.HUNTER) }).let { t ->
-            ToolParts(t::buildView, t::goBack)
+            ToolParts(t::buildView, t::goBack, canGoBack = t::canGoBack)
         }
         Tool.TELEPORTS -> TeleportFinderTool(toolContext, openSync = { openSync(Tool.TELEPORTS) }).let { t ->
-            ToolParts(t::buildView, t::goBack, onDestroy = t::destroy)
+            ToolParts(t::buildView, t::goBack, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.SETTINGS -> ToolParts(SettingsTool(toolContext)::buildView, onBack = null)
     }
@@ -1067,34 +1276,45 @@ class BubbleService : Service() {
         var web: WebView? = null
         return ToolParts(
             buildView = { buildWebView(url, zoomPercent).also { web = it } },
-            onBack = { web?.let { if (it.canGoBack()) it.goBack() } }
+            onBack = { web?.let { if (it.canGoBack()) it.goBack() } },
+            canGoBack = { web?.canGoBack() == true }
         )
     }
 
-    // The shared window frame: button bar on top, tool content below
+    // The parts of a window buildFrame made, found by where it put them (so that's written down only here): the top
+    // bar, then the body; in the body the tool's content, then the resize corner and the move corner (those two only in
+    // windows that can be resized: null otherwise)
+    private fun topBarOf(window: LinearLayout): View = window.getChildAt(0)
+    private fun bodyOf(window: LinearLayout): ViewGroup? = window.getChildAt(1) as? ViewGroup
+    private fun resizeCornerOf(window: LinearLayout): View? = bodyOf(window)?.getChildAt(1)
+    private fun moveCornerOf(window: LinearLayout): View? = bodyOf(window)?.getChildAt(2)
+
+    // The shared window frame: a slim top bar (back, the tool's name, close), with the tool's content below it
     @SuppressLint("ClickableViewAccessibility")
-    private fun buildFrame(content: View, onBack: (() -> Unit)?): LinearLayout {
-        fun barButton(label: String, onClick: () -> Unit) = TextView(this).apply {
-            text = label
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(dp(BAR_BUTTON_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT)
-        }
-
-        val backButton = barButton("◀") { onBack?.invoke() }
+    private fun buildFrame(content: View, onBack: (() -> Unit)?, title: String): LinearLayout {
+        val ui = Ui(toolContext)
+        val backButton = ui.iconButton("back", "Back", Palette.ON_HEAD) { onBack?.invoke(); backButtonSoon() }
+        backButton.tag = BACK_TAG
         if (onBack == null) backButton.visibility = View.INVISIBLE // keep its space, hide it
-        val closeButton = barButton("✕") { hideToolWindow() }
+        val closeButton = ui.iconButton("close", "Close", Palette.ON_HEAD) { hideToolWindow() }
 
-        // Middle section: drag left/right to move the window
-        val dragHandle = TextView(this).apply {
-            text = "↔"
-            textSize = 15f
-            setTextColor("#D8C8A8".toColorInt())
+        // The tool's name: drag it to move the window
+        val dragHandle = ui.text(title, 14f, Palette.ON_HEAD, 700).apply {
             gravity = Gravity.CENTER
-            setBackgroundColor("#54401F".toColorInt())
+            maxLines = 1
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            // a long name in a narrow window gets smaller instead of being cut off
+            setAutoSizeTextTypeUniformWithConfiguration(dp(10), textSize.toInt().coerceAtLeast(dp(11)), 1, android.util.TypedValue.COMPLEX_UNIT_PX)
+            // and if even its smallest size won't fit, just the first word ("Zulrah" for a very thin Zulrah Helper)
+            val short = title.substringBefore(' ')
+            addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+                val tv = v as TextView
+                val room = r - l - tv.paddingLeft - tv.paddingRight
+                if (room <= 0) return@addOnLayoutChangeListener
+                val fits = android.graphics.Paint(tv.paint).apply { textSize = dp(10).toFloat() }.measureText(title) <= room
+                val wanted = if (fits) title else short
+                if (tv.text.toString() != wanted) tv.post { tv.text = wanted }
+            }
         }
 
         var downRawX = 0f
@@ -1102,7 +1322,6 @@ class BubbleService : Service() {
         var startWindowX = 0
         var startWindowY = 0
         val canResize = isResizable(currentTool)
-        if (canResize) dragHandle.text = "✥"   // these windows move up and down too
         dragHandle.setOnTouchListener { _, event ->
             val params = shownParams ?: return@setOnTouchListener false
             when (event.action) {
@@ -1113,17 +1332,25 @@ class BubbleService : Service() {
                     startWindowY = params.y
                 }
                 MotionEvent.ACTION_MOVE -> moveWindowTo(params, startWindowX + (event.rawX - downRawX).toInt(),
-                    startWindowY + (event.rawY - downRawY).toInt(), moveY = isResizable(currentTool))
+                    startWindowY + (event.rawY - downRawY).toInt(), moveY = true)
+                // the Zulrah Helper settles against whichever side of the screen it was let go nearer to; the Puzzle
+                // Box and Light Box Solvers remember their own spot
+                MotionEvent.ACTION_UP -> when {
+                    currentTool == Tool.ZULRAH -> dockZulrah(ScreenBars.nearerRight(params.x, params.width, screenWidth()))
+                    isSolver(currentTool) -> saveSolverPlace(params)
+                }
             }
             true
         }
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor("#3E2C12".toColorInt())
-            addView(backButton)
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Palette.HEAD)   // the charcoal title bar, in light and dark
+            // the buttons keep their full width to be easy to hit, but are only as tall as the bar
+            addView(backButton, LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), ViewGroup.LayoutParams.MATCH_PARENT))
             addView(dragHandle)
-            addView(closeButton)
+            addView(closeButton, LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), ViewGroup.LayoutParams.MATCH_PARENT))
         }
 
         // The content, with a resize corner at the bottom right (for the tools that can be resized)
@@ -1142,13 +1369,17 @@ class BubbleService : Service() {
                     MotionEvent.ACTION_OUTSIDE -> { setWindowTakesKeyboard(false); return true }
                     MotionEvent.ACTION_DOWN -> if (takesTyping(viewAt(this, event.x, event.y))) setWindowTakesKeyboard(true)
                 }
-                return super.dispatchTouchEvent(event)
+                val handled = super.dispatchTouchEvent(event)
+                // a tap may have opened or left an inner page: ◀ shows or hides to match
+                if (event.actionMasked == MotionEvent.ACTION_UP) backButtonSoon()
+                return handled
             }
         }.apply {
             // a tool puts you in a text box itself (the Notepad's new note): the window takes the keyboard too
             viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
                 if (now is EditText) keyboardBesideTheGame(now)
                 if (now != null && shownWindow === this && now.onCheckIsTextEditor()) setWindowTakesKeyboard(true)
+                if (now is EditText && shownWindow === this) post { liftForTyping(now) }
             }
             // once the window has the keyboard, show it for the text box you tapped (asked for too early, it's lost).
             // Only right after a tap handed it over: not when the window gets it back later (from the Sync camera,
@@ -1161,6 +1392,12 @@ class BubbleService : Service() {
             }
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Palette.WINDOW)
+            outlineProvider = object : android.view.ViewOutlineProvider() {   // gently rounded corners
+                override fun getOutline(view: View, outline: android.graphics.Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(WINDOW_CORNER_DP).toFloat())
+            }
+            clipToOutline = true
+            foreground = thinFrame()
             addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(BAR_HEIGHT_DP)))
             addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
@@ -1180,11 +1417,84 @@ class BubbleService : Service() {
         val window = shownWindow ?: return
         val params = shownParams ?: return
         val hasIt = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+        // (a note's box tapped again after Done: the window may still have the keyboard, but widens again)
+        if (on && currentTool == Tool.NOTES && notesEditing()) widenNotes()
         if (hasIt == on) return
         keyboardJustTaken = on
         if (!on) inputMethods.hideSoftInputFromWindow(window.windowToken, 0)   // the tool's keyboard goes away
-        params.flags = if (on) params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                       else params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (!on) { lowerAfterTyping(); narrowNotes() }
+        // (UNDER_KEYBOARD goes with it: on a window that takes typing it would stop the keyboard working)
+        val both = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or UNDER_KEYBOARD
+        params.flags = if (on) params.flags and both.inv() else params.flags or both
+        windowManager.updateViewLayout(window, params)
+    }
+
+    // The keyboard comes up from the bottom of the screen, so a text box in a window sitting low would be under it. When
+    // you tap a box in the lower part of the screen, the window moves up to the top while you type, and goes back to
+    // where it was when you're done (you tap the game, which puts the keyboard away). Dragged somewhere else while you
+    // type, it stays where you put it. The place the window remembers (windowY) isn't changed by this.
+    // Writing a note sideways, the keyboard leaves only a strip across the top of the screen, so the Notepad window
+    // widens across it while you type (more words to a line) and goes back to its own size when you tap Done or the
+    // game. Resized by hand while wide, it keeps the size you gave it. The size it remembers isn't changed by this.
+    private var notesEditing: () -> Boolean = { false }
+    private var notesNarrow: IntArray? = null   // its x and width before it widened
+    private var notesWideW = 0
+
+    private fun widenNotes() {
+        val window = shownWindow ?: return
+        val params = shownParams ?: return
+        if (notesNarrow != null || compactSaved != null) return
+        val screenW = screenWidth()
+        if (screenW <= screenHeight()) return   // (upright, the window is already nearly as wide as the screen)
+        val wide = (screenW * NOTES_TYPING_WIDTH).toInt()
+        if (params.width >= wide) return
+        notesNarrow = intArrayOf(params.x, params.width)
+        notesWideW = wide
+        params.width = wide
+        params.x = params.x.coerceAtMost(maxOf(0, bars.clearRight(screenW) - wide))
+        shownWantX = params.x; shownWantW = wide
+        windowManager.updateViewLayout(window, params)
+        stepBubbleAside(params)
+    }
+
+    private fun narrowNotes() {
+        val narrow = notesNarrow ?: return
+        notesNarrow = null
+        val window = shownWindow ?: return
+        val params = shownParams ?: return
+        if (currentTool != Tool.NOTES || params.width != notesWideW) return   // (resized by hand: left as it is)
+        params.x = narrow[0]; params.width = narrow[1]
+        shownWantX = params.x; shownWantW = params.width
+        windowManager.updateViewLayout(window, params)
+    }
+
+    private var liftedFrom: Int? = null   // where the window was before it moved up for the keyboard
+    private var liftedTo = 0
+
+    private fun liftForTyping(box: View) {
+        val window = shownWindow ?: return
+        val params = shownParams ?: return
+        if (liftedFrom != null || !box.isAttachedToWindow) return
+        val at = IntArray(2)
+        box.getLocationOnScreen(at)
+        if (at[1] + box.height <= screenHeight() * KEYBOARD_FREE_PART) return   // (already above the keyboard)
+        val top = bars.top
+        if (params.y <= top) return
+        liftedFrom = params.y
+        liftedTo = top
+        params.y = top
+        shownWantY = top
+        windowManager.updateViewLayout(window, params)
+    }
+
+    private fun lowerAfterTyping() {
+        val from = liftedFrom ?: return
+        liftedFrom = null
+        val window = shownWindow ?: return
+        val params = shownParams ?: return
+        if (params.y != liftedTo) return   // moved by hand while typing: left there
+        params.y = from
+        shownWantY = from
         windowManager.updateViewLayout(window, params)
     }
 
@@ -1209,7 +1519,7 @@ class BubbleService : Service() {
             val c = v.getChildAt(i)
             val cx = x + v.scrollX - c.left
             val cy = y + v.scrollY - c.top
-            if (c.visibility == View.VISIBLE && cx >= 0 && cy >= 0 && cx < c.width && cy < c.height) return viewAt(c, cx, cy)
+            if (c.isVisible && cx >= 0 && cy >= 0 && cx < c.width && cy < c.height) return viewAt(c, cx, cy)
         }
         return v
     }
@@ -1217,60 +1527,61 @@ class BubbleService : Service() {
     // ---------------- Resizing windows ----------------
 
     // The Light Box and Puzzle Box Solvers are already small
-    private fun isResizable(tool: Tool) = tool != Tool.LIGHT_BOX && tool != Tool.PUZZLE_BOX
+    private fun isResizable(tool: Tool) = !isSolver(tool)
+
+    // The Puzzle Box and Light Box Solvers: small, a fixed size, starting in the top-right corner (clear of the box,
+    // which opens in the middle of the game). They can be dragged by their top bar, and each remembers its own spot
+    // for each way round (not the spot the other tools share, so moving one doesn't move the others).
+    private fun isSolver(tool: Tool) = tool == Tool.LIGHT_BOX || tool == Tool.PUZZLE_BOX
+    private val solverPlaces by lazy { getSharedPreferences("solver_place", MODE_PRIVATE) }
+    private fun solverKey(tool: Tool) = tool.name + if (screenWidth() > screenHeight()) "_land" else "_port"
+
+    private fun saveSolverPlace(params: WindowManager.LayoutParams) {
+        val key = solverKey(currentTool)
+        solverPlaces.edit { putInt(key + "_x", params.x).putInt(key + "_y", params.y) }
+    }
 
     // Each tool remembers its own size, separately for landscape and portrait
     private fun sizeKey(tool: Tool): String {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        return tool.name + if (landscape) "_land" else "_port"
+        // (the Zulrah Helper's sizes from before it became a thin strip are left behind)
+        return tool.name + (if (tool == Tool.ZULRAH) "_strip" else "") + if (landscape) "_land" else "_port"
     }
 
-    private val minWindowWidth get() = dp(150)
+    // The window's height for a tool that fits its contents (the top bar and what's under it), or null
+    private fun fittedHeight(windowW: Int): Int? {
+        val fit = toolParts[currentTool]?.heightFor ?: return null
+        val inside = fit(windowW)
+        return if (inside > 0) dp(BAR_HEIGHT_DP) + inside else null
+    }
+
+    private val minWindowWidth get() = dp(if (currentTool == Tool.ZULRAH) ZULRAH_MIN_WIDTH_DP else 150)
     private val minWindowHeight get() = dp(140)
 
     // Moves the open window while it's dragged (by its top bar or its move symbol), up and down too if moveY. Not under
     // the status bar or the navigation bar while they're showing (you couldn't grab it there).
     private fun moveWindowTo(params: WindowManager.LayoutParams, x: Int, y: Int, moveY: Boolean) {
         val (sw, sh) = fullScreenSize(windowManager)   // (once per finger movement, both at once)
-        val spot = ScreenBars.drag(x, y, params.width, params.height, sw, sh, bars, moveY)
+        // (a window as tall as its contents, like the two solvers, by its height on screen)
+        val h = if (params.height < 0) shownWindow?.height ?: 0 else params.height
+        val spot = ScreenBars.drag(x, y, params.width, h, sw, sh, bars, moveY)
         params.x = spot.x
-        if (currentTool != Tool.LIGHT_BOX && currentTool != Tool.PUZZLE_BOX) windowX = params.x  // others share one position
+        // (others share one position; the solvers keep their own, saveSolverPlace)
+        if (!isSolver(currentTool) && currentTool != Tool.ZULRAH) windowX = params.x
         shownWantX = params.x
         if (moveY) {
             params.y = spot.y
-            windowY = params.y
+            if (!isSolver(currentTool) && currentTool != Tool.ZULRAH) windowY = params.y
             shownWantY = params.y
         }
         shownWindow?.let { windowManager.updateViewLayout(it, params) }
     }
 
-    // The move symbol (for windows without a top bar): drag it to move the window anywhere
+    // The move corner (for the Zen Garden, which shows without a top bar): drag it to move the window anywhere. It
+    // draws nothing itself: it's only shown carved into the garden's frame (applyFrameless), and the garden draws the
+    // move symbol there.
     @SuppressLint("ClickableViewAccessibility")
-    private fun moveCorner(): View = object : View(this) {
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            strokeWidth = dp(2).toFloat()
-            strokeCap = android.graphics.Paint.Cap.ROUND
-            style = android.graphics.Paint.Style.STROKE
-        }
-        private val back = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = "#B33E2C12".toColorInt() }
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            if (tag == CARVED) return   // (carved into the garden's frame instead)
-            val w = width.toFloat()
-            val c = w / 2
-            // a dark circle with a four-way arrow, like the top bar's move symbol
-            canvas.drawCircle(c, c, c * 0.95f, back)
-            paint.color = "#F2E3C0".toColorInt()
-            val r = w * 0.3f
-            val head = w * 0.1f
-            canvas.drawLine(c - r, c, c + r, c, paint)
-            canvas.drawLine(c, c - r, c, c + r, paint)
-            for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
-                val tx = c + dx * r; val ty = c + dy * r
-                canvas.drawLine(tx, ty, tx - dx * head + dy * head, ty - dy * head + dx * head, paint)
-                canvas.drawLine(tx, ty, tx - dx * head - dy * head, ty - dy * head - dx * head, paint)
-            }
-        }
-    }.apply {
+    private fun moveCorner(): View = View(this).apply {
         var downRawX = 0f; var downRawY = 0f
         var startX = 0; var startY = 0
         setOnTouchListener { _, e ->
@@ -1290,30 +1601,33 @@ class BubbleService : Service() {
         }
     }
 
-    // Drag the corner to resize. Double-tap it to go back to the normal size.
+    // Drag the corner to resize. It's only three thin see-through lines, so what's under it shows; a tap on it isn't a
+    // resize, so it goes through to whatever is under it (the Calculator's + key, a list's last row...).
     @SuppressLint("ClickableViewAccessibility")
     private fun resizeCorner(): View = object : View(this) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            strokeWidth = dp(2).toFloat()
+            strokeWidth = dp(1.5f)
             strokeCap = android.graphics.Paint.Cap.ROUND
         }
-        private val back = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = "#B33E2C12".toColorInt() }
         override fun onDraw(canvas: android.graphics.Canvas) {
             if (tag == CARVED) return   // (carved into the garden's frame instead)
             val w = width.toFloat(); val h = height.toFloat()
-            // a dark quarter-circle in the corner with three diagonal lines, like a window's resize grip
-            canvas.drawCircle(w, h, w * 0.95f, back)
-            paint.color = "#F2E3C0".toColorInt()
+            // three short diagonal lines in the corner, at half strength (full while it's being dragged)
+            paint.color = if (isPressed) Palette.TEXT else (Palette.MUTED and 0x00FFFFFF) or (0x80 shl 24)
+            val edge = dp(4f)
             for (i in 1..3) {
-                val d = w * 0.22f * i
-                canvas.drawLine(w - d, h - dp(3), w - dp(3), h - d, paint)
+                val d = w * 0.2f * i
+                canvas.drawLine(w - d, h - edge, w - edge, h - d, paint)
             }
         }
     }.apply {
         var downX = 0f; var downY = 0f
         var startW = 0; var startH = 0
-        var lastTap = 0L
+        var startRight = 0   // (a window against the right side grows to the left, keeping its right edge there)
         var moved = false
+        var downAt = 0L
+        var tapX = 0f; var tapY = 0f
+        var lastTap = 0L   // (the Zen Garden's carved corner still goes back to the normal size on a double-tap)
         setOnTouchListener { _, e ->
             val params = shownParams ?: return@setOnTouchListener false
             // carved into the garden's frame: only its bottom-right triangle (the sand beside it is still raked)
@@ -1322,21 +1636,29 @@ class BubbleService : Service() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY
+                    tapX = e.x; tapY = e.y
+                    downAt = e.downTime
                     startW = params.width; startH = params.height
+                    startRight = params.x + params.width
                     moved = false
                     resizingWindow = true
+                    isPressed = true; invalidate()
                 }
-                MotionEvent.ACTION_CANCEL -> resizingWindow = false
+                MotionEvent.ACTION_CANCEL -> { resizingWindow = false; isPressed = false; invalidate() }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (e.rawX - downX).toInt()
                     val dy = (e.rawY - downY).toInt()
                     if (abs(dx) > dp(3) || abs(dy) > dp(3)) moved = true
                     if (moved) {
                         val (sw, sh) = fullScreenSize(windowManager)
-                        val size = ScreenBars.resize(startW + dx, startH + dy, params.x, params.y, minWindowWidth, minWindowHeight,
-                            sw, sh, bars)
+                        val onRight = currentTool == Tool.ZULRAH && zulrahOnRight
+                        val size = ScreenBars.resize(if (onRight) startW - dx else startW + dx, startH + dy,
+                            if (onRight) bars.left else params.x, params.y, minWindowWidth, minWindowHeight, sw, sh, bars)
                         params.width = size.w
                         params.height = size.h
+                        // a window that fits its contents (Zulrah): the drag sets the width, and the height follows
+                        fittedHeight(size.w)?.let { params.height = it.coerceAtMost(maxOf(minWindowHeight, bars.clearBottom(sh) - params.y)) }
+                        if (onRight) { params.x = startRight - size.w; shownWantX = params.x }
                         shownWantW = params.width
                         shownWantH = params.height
                         shownWindow?.let { windowManager.updateViewLayout(it, params) }
@@ -1344,6 +1666,7 @@ class BubbleService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     resizingWindow = false
+                    isPressed = false; invalidate()
                     // the Zen Garden: once the tray has settled into the new size, the window shrinks to it
                     if (gamesFrameless) postDelayed({ fitGamesWindowToTray() }, 150)
                     if (moved) {
@@ -1352,23 +1675,40 @@ class BubbleService : Service() {
                             putInt(sizeKey(currentTool) + "_h", params.height)
                         }
                         refitWebPages()
+                        stepBubbleAside(params)   // (grown under the bubble: it moves beside the top bar again)
+                    } else if (tag != CARVED) {
+                        // a tap, not a drag: it goes to whatever is under the corner, as if the corner weren't there
+                        tapThrough(this, tapX, tapY, downAt, e.eventTime)
                     } else {
                         val now = System.currentTimeMillis()
                         if (now - lastTap < 350) {
-                            // double-tap: back to the normal size
+                            // the garden's corner double-tapped: back to the normal size
                             sizes.edit { remove(sizeKey(currentTool) + "_w").remove(sizeKey(currentTool) + "_h") }
                             windowY = null   // and back to the middle of the screen
                             val fresh = makeWindowParams()
                             rememberWanted(fresh)
                             placeClearOfBars(params)
                             shownWindow?.let { windowManager.updateViewLayout(it, params) }
-                            refitWebPages()
                             lastTap = 0
                         } else lastTap = now
                     }
                 }
             }
             true
+        }
+    }
+
+    // Passes a tap on the resize corner (at x, y on it) to the tool's contents under it: a press and a let-go there
+    private fun tapThrough(corner: View, x: Float, y: Float, downAt: Long, upAt: Long) {
+        val parent = corner.parent as? ViewGroup ?: return
+        val under = parent.getChildAt(0) ?: return
+        if (under === corner) return
+        val ux = x + corner.left - under.left
+        val uy = y + corner.top - under.top
+        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(downAt, if (action == MotionEvent.ACTION_DOWN) downAt else upAt, action, ux, uy, 0)
+            under.dispatchTouchEvent(event)
+            event.recycle()
         }
     }
 
@@ -1402,14 +1742,16 @@ class BubbleService : Service() {
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.START or Gravity.TOP
-                x = maxOf(0, screenW - w - margin)
-                y = margin
+                // where you last dragged it this way round, or the top-right corner
+                val key = solverKey(currentTool)
+                x = solverPlaces.getInt(key + "_x", screenW - w - margin).coerceIn(0, maxOf(0, screenW - w))
+                y = solverPlaces.getInt(key + "_y", margin).coerceIn(0, maxOf(0, screenH - dp(80)))
                 allowScreenEdges(this)
             }
         }
 
         val width = when {
-            currentTool == Tool.ZULRAH -> (ZULRAH_WIDTH_INCHES * metrics.xdpi).toInt()
+            currentTool == Tool.ZULRAH -> dp(ZULRAH_WIDTH_DP)
             !landscape -> (screenW * 0.9f).toInt()
             currentTool == Tool.DPS_CALCULATOR -> (screenW * DPS_WIDTH_FRACTION).toInt()
             else -> (AppSettings.windowWidthInches(this) * metrics.xdpi).toInt()
@@ -1420,6 +1762,7 @@ class BubbleService : Service() {
         // so the keyboard doesn't cover what you're typing
         val notesTop = NotesTool.topOffset(this)
         var h = if (currentTool == Tool.NOTES) ((screenH * 0.48f).toInt() - notesTop).coerceAtLeast(minWindowHeight)
+                else if (currentTool == Tool.ZULRAH) screenH   // (its height then fits its contents: fittedHeight)
                 else (screenH * 0.9f).toInt()
         // a size you've dragged this tool to
         if (isResizable(currentTool)) {
@@ -1430,6 +1773,7 @@ class BubbleService : Service() {
             }
         }
         windowX = windowX.coerceIn(0, maxOf(0, screenW - w))
+        fittedHeight(w)?.let { h = it.coerceAtMost(screenH) }
 
         return WindowManager.LayoutParams(
             w,
@@ -1439,13 +1783,51 @@ class BubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.START or Gravity.TOP
-            x = windowX
+            x = if (currentTool == Tool.ZULRAH) zulrahDockX(w) else windowX
             // windows sit where you last dragged them. To start with they're centred, except the Notepad,
             // which starts at the top, just below the status bar (it catches touches at the very top).
             val start = if (currentTool == Tool.NOTES) notesTop else (screenH - h) / 2
-            y = (windowY ?: start).coerceIn(0, maxOf(0, screenH - h))
+            y = (if (currentTool == Tool.ZULRAH) zulrahPrefs.getInt("dock_y", 0) else windowY ?: start).coerceIn(0, maxOf(0, screenH - h))
             allowScreenEdges(this)
         }
+    }
+
+    // ---------------- The Zulrah Helper: a thin strip against the left or right side of the screen ----------------
+
+    private val zulrahPrefs by lazy { getSharedPreferences("zulrah", MODE_PRIVATE) }
+    private val zulrahOnRight get() = zulrahPrefs.getBoolean("dock_right", false)
+
+    private fun zulrahDockX(w: Int): Int {
+        var left = 0
+        var right = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val hole = windowManager.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.displayCutout())
+            left = hole.left
+            right = hole.right
+        }
+        return ScreenBars.dockX(w, zulrahOnRight, screenWidth(), bars, left, right)
+    }
+
+    private fun dockZulrah(onRight: Boolean) {
+        val params = shownParams ?: return
+        val window = shownWindow ?: return
+        zulrahPrefs.edit { putBoolean("dock_right", onRight).putInt("dock_y", params.y) }
+        params.x = zulrahDockX(params.width)
+        shownWantX = params.x
+        shownWantY = params.y
+        placeResizeCorner(window)
+        windowManager.updateViewLayout(window, params)
+        stepBubbleAside(params)   // the strip moved to where the bubble is: it waits beside it instead
+    }
+
+    // Against the right side, the resize corner goes to the window's bottom left, the corner that's free to move
+    private fun placeResizeCorner(window: LinearLayout) {
+        val corner = resizeCornerOf(window) ?: return
+        (corner.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.gravity = Gravity.BOTTOM or if (zulrahOnRight) Gravity.START else Gravity.END
+            corner.layoutParams = it
+        }
+        corner.scaleX = if (zulrahOnRight) -1f else 1f
     }
 
     // Hide/show everything we draw, so it doesn't end up in screenshots
@@ -1454,6 +1836,39 @@ class BubbleService : Service() {
         bubble.visibility = v
         shownWindow?.visibility = v
         menu?.visibility = v
+        runningTag.setVisible(visible)
+    }
+
+    // ---------------- The "… Is Running" tag ----------------
+
+    // A tool still reading the screen with its window closed (a puzzle guide, the Idle Notifier, Mastering Mixology,
+    // Better GE) gets a line in a small tag at the top of the screen (RunningTag), so you can see it's still on. Checked when a
+    // window opens or closes, and once a second while the tag shows, since a tool can stop by itself (a puzzle
+    // solved, the phone turned). The ToA Puzzle Helper never needs one: it stops watching when its window closes.
+    private lateinit var runningTag: RunningTag   // (no window until it has something to show)
+    private var runningNow = emptyList<Tool>()   // the tools the tag shows now
+
+    // again = place it afresh even if the same tools are running (the phone turned, or the bars came or went)
+    private fun updateRunningTag(again: Boolean = false) {
+        bubble.removeCallbacks(recheckRunning)
+        if (destroyed) return
+        val open = if (shownWindow != null) currentTool else null   // (its own window already says it's running)
+        val running = Tool.entries.filter { it != open && toolParts[it]?.isBusy() == true }
+        if (running != runningNow || again) {
+            runningNow = running
+            runningTag.show(running.map { "${runningName(it)} Is Running" }, screenWidth(), screenHeight(), bars.top)
+        }
+        if (running.isNotEmpty()) bubble.postDelayed(recheckRunning, RUNNING_CHECK_MS)
+    }
+    private val recheckRunning = Runnable { updateRunningTag() }
+
+    // Short names, so the line fits between the game's chat tabs and its XP tracker
+    private fun runningName(tool: Tool) = when (tool) {
+        Tool.PUZZLE_BOX -> "Puzzle Box"
+        Tool.LIGHT_BOX -> "Light Box"
+        Tool.TOA_PUZZLES -> "ToA Helper"
+        Tool.MIXOLOGY -> "Mixology"
+        else -> tool.label
     }
 
     // ---------------- Web tools: OSRS Wiki and XP Calculator ----------------
@@ -1476,6 +1891,10 @@ class BubbleService : Service() {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     if (url?.contains("prices.runescape.wiki") == true) view.evaluateJavascript(PASSIVE_TOUCH_JS, null)
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    backButtonSoon()   // (a link was followed: ◀ can go back now)
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
@@ -1522,14 +1941,15 @@ class BubbleService : Service() {
             AppSettings.BUBBLE_SIZE -> {
                 bubbleParams.width = bubbleSize()
                 bubbleParams.height = bubbleSize()
-                restoreBubblePlace()
-                clampBubble()
+                bubbleGoHome()
                 windowManager.updateViewLayout(bubble, bubbleParams)
+                shownParams?.let { if (compactSaved == null) stepBubbleAside(it) }   // (bigger, it may reach the window)
             }
             AppSettings.BUBBLE_FADE -> if (AppSettings.bubbleFades(this)) fadeBubbleLater() else unfadeBubble()
             AppSettings.WINDOW_WIDTH -> resetShownWindow()
             AppSettings.WINDOWS_RESET -> {
                 // every window back to its normal size (Settings already forgot the sizes), in the middle of the screen
+                // (Settings forgot the two solvers' spots and the Zulrah strip's side and height too, AppSettings.resetWindows)
                 windowX = dp(8)
                 windowY = null
                 resetShownWindow()
@@ -1544,9 +1964,16 @@ class BubbleService : Service() {
         textSizeWaiting = toolParts.values.any { it.isBusy() }
         if (textSizeWaiting) return@Runnable
         updateToolTextSize()
+        builtTextSize = AppSettings.toolTextSize(this)
         rebuildToolWindows()
     }
     private var textSizeWaiting = false
+    private var builtTextSize = AppSettings.TEXT_NORMAL   // the Tool text size the tools were last built with
+
+    // The tools still running that a new Tool text size waits for (none once it's done, or with none running)
+    private fun toolsHoldingTextSize(): List<String> =
+        if (destroyed || AppSettings.toolTextSize(this) == builtTextSize) emptyList()
+        else toolParts.filterValues { it.isBusy() }.keys.map { it.label }
 
     // The open window goes to its normal place and size again (after a Settings change to those)
     private fun resetShownWindow() {
@@ -1599,12 +2026,15 @@ class BubbleService : Service() {
     // the bubble). The window that was open opens again, and the Wiki keeps the page it was on.
     private fun rebuildToolWindows() {
         val reopen = if (shownWindow != null) currentTool else null
-        val wikiPage = wikiWeb?.url
+        // (a wiki link being opened right now wins: the old Wiki may not have started on it, or not been built yet)
+        val wikiPage = wikiLinkOpening ?: wikiWeb?.url ?: pendingWikiUrl
         hideMenu()
         hideToolWindow()
         toolParts.values.forEach { it.onDestroy() }
         toolParts.clear()
         toolWindows.clear()
+        backButtons.clear()   // (each would keep its whole old window in memory)
+        notesEditing = { false }   // (the same for the old Notepad)
         webViews.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         webViews.clear()
         webZoom.clear()
@@ -1614,6 +2044,7 @@ class BubbleService : Service() {
         syncReturnTo = null
         gamesFrameless = false
         reopen?.let { openTool(it) }
+        updateRunningTag()
     }
 
     // ---------------- Housekeeping ----------------
@@ -1636,6 +2067,7 @@ class BubbleService : Service() {
         clampBubble()
         windowManager.updateViewLayout(bubble, bubbleParams)
         toolParts.values.forEach { it.onRotated() }
+        updateRunningTag(again = true)   // (placed for the new way round; a tool may have stopped when the phone turned)
         val shrunk = compactSaved
         if (shownWindow != null && shrunk != null) {
             // a shrunk window (a ToA answer) stays shrunk in its corner; when it's done it goes back to its
@@ -1644,24 +2076,45 @@ class BubbleService : Service() {
             backToSize(shrunk, fresh)
             setWindowCompact(compactPlace)
         } else if (shownWindow != null) {
+            // the window's fresh place and size below can't take the keyboard: if you were typing, the keyboard goes
+            // away, and the window being moved up or the Notepad widened for it is forgotten (or the next tap in a
+            // text box wouldn't do either)
+            val wasTyping = shownParams?.let { it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
+            if (wasTyping) shownWindow?.let { inputMethods.hideSoftInputFromWindow(it.windowToken, 0) }
+            liftedFrom = null
+            notesNarrow = null
+            keyboardJustTaken = false
             val params = makeWindowParams()
+            shownWindow?.let { fitToContents(it, params) }
             rememberWanted(params)
             placeClearOfBars(params)
             shownParams = params
             shownWindow?.let { windowManager.updateViewLayout(it, params) }
+            // the bubble was waiting beside the window: from its home for this way round, beside the window again
+            if (bubbleAside) {
+                bubbleGoHome()
+                windowManager.updateViewLayout(bubble, bubbleParams)
+            }
+            stepBubbleAside(params)
         }
     }
 
     override fun onDestroy() {
         destroyed = true
         isRunning = false
+        runningChanged?.invoke()
+        textSizeHeldBy = { emptyList() }   // (lets go of this bubble)
         // close the window first, while the tools can still tidy up after it
         hideMenu()
         hideToolWindow()
         toolParts.values.forEach { it.onDestroy() }
+        bubble.removeCallbacks(recheckRunning)
+        runningTag.hide()
         AppSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsChanged)
         capture.shutdown()
         CalculatorItems.releaseShared()
+        QuestSolverViews.forget()
+        CalculatorTool.forget()
         windowManager.removeView(bubble)
         barProbes.forEach { windowManager.removeView(it) }
         webViews.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
