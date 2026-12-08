@@ -125,20 +125,6 @@ class ZulrahFight {
         return groups.map { Option(it.first, it.second, restart = false) }
     }
 
-    // The phases after the next one, for as long as the rotation is certain
-    fun upcoming(): List<Phase> {
-        if (nextOptions().size != 1 || nextOptions().first().restart) return emptyList()
-        val later = mutableListOf<Phase>()
-        var index = state.index + 2
-        while (state.candidates.all { index < ROTATIONS[it].size }) {
-            val phase = ROTATIONS[state.candidates.first()][index]
-            if (!state.candidates.all { ROTATIONS[it][index].sameLook(phase) }) break
-            later.add(phase)
-            index++
-        }
-        return later
-    }
-
     fun choose(option: Option) {
         history.addLast(state)
         state = if (option.restart) fresh(looped = true) else State(option.rotations, state.index + 1, state.looped)

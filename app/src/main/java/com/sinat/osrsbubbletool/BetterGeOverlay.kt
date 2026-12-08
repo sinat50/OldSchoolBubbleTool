@@ -70,7 +70,7 @@ class BetterGeOverlay(private val context: Context, private val windowManager: W
         graphView?.invalidate()
     }
 
-    private fun rect(r: DoubleArray) = Rect(r[0].roundToInt(), r[1].roundToInt(), r[2].roundToInt(), r[3].roundToInt())
+    private fun rect(a: GeReader.Area) = Rect(a.left.roundToInt(), a.top.roundToInt(), a.right.roundToInt(), a.bottom.roundToInt())
 
     fun hidePanels() {
         remove(pricesView); pricesView = null

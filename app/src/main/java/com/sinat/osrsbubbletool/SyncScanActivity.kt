@@ -1,7 +1,6 @@
 package com.sinat.osrsbubbletool
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -12,7 +11,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -48,6 +46,9 @@ class SyncScanActivity : ComponentActivity() {
     private val hints = mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)
     @Volatile private var finished = false
     private var lastBadCode = ""   // a code that couldn't be read, so its message isn't shown again every picture
+    // the camera picture's brightness, copied out for ZXing: one array kept and reused while it's the same size, rather
+    // than a new one for every picture (only used on the reading thread)
+    private var frame = ByteArray(0)
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera()
@@ -120,8 +121,9 @@ class SyncScanActivity : ComponentActivity() {
         if (finished) return
         val plane = image.planes[0]
         val buffer = plane.buffer
-        val data = ByteArray(buffer.remaining()).also { buffer.get(it) }
-        val source = PlanarYUVLuminanceSource(data, plane.rowStride, image.height, 0, 0, image.width, image.height, false)
+        if (frame.size != buffer.remaining()) frame = ByteArray(buffer.remaining())
+        buffer.get(frame)
+        val source = PlanarYUVLuminanceSource(frame, plane.rowStride, image.height, 0, 0, image.width, image.height, false)
         val text = try {
             reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
         } catch (e: ReaderException) {
@@ -135,9 +137,8 @@ class SyncScanActivity : ComponentActivity() {
     private fun found(text: String) {
         if (finished || text == lastBadCode) return
         try {
-            val account = AccountSync(this).save(text)
+            SyncScreens.save(this, text)
             finished = true
-            Toast.makeText(this, "Synced " + account.name.ifEmpty { "your account" }, Toast.LENGTH_SHORT).show()
             finish()
         } catch (e: SyncCode.BadCode) {
             lastBadCode = text
@@ -148,10 +149,7 @@ class SyncScanActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         work.shutdown()
-        // closed (scanned, or Cancel / back): bring the bubble's Bubble Sync window back, if that's where this came
-        // from (from the app's main screen, that screen is simply back in front)
-        if (isFinishing && intent.getBooleanExtra(SyncFileActivity.EXTRA_FROM_BUBBLE, false) && BubbleService.isRunning) {
-            startService(Intent(this, BubbleService::class.java).setAction(BubbleService.ACTION_SYNC_SCAN_DONE))
-        }
+        // closed (scanned, or Cancel / back): bring the bubble's Bubble Sync window back, if that's where this came from
+        SyncScreens.closing(this)
     }
 }

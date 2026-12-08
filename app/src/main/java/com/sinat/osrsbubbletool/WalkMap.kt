@@ -16,7 +16,7 @@ import kotlin.math.max
 // walks:     assets/walks.txt, "@ name" lines and "% requirement" lines, then one line per door/ladder/etc:
 //            from x y plane, to x y plane, ticks, goes far or into another area (1/0), name number,
 //            requirement number (-1 = none), estimate (1/0). Estimates are joins into areas the walking map
-//            has no way into, worked out ahead of time (see the Teleport Finder notes in the README).
+//            has no way into, worked out ahead of time (see docs/teleport-finder.md and tools/README.md).
 // dungeons:  assets/dungeons.txt, one line per dungeon entrance on the surface: x y name.
 class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
 
@@ -91,12 +91,17 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
     private fun s(x: Int, y: Int, z: Int) = n(x, y - 1, z)
     private fun w(x: Int, y: Int, z: Int) = e(x - 1, y, z)
     private fun blocked(x: Int, y: Int, z: Int) = !n(x, y, z) && !s(x, y, z) && !e(x, y, z) && !w(x, y, z)
-    fun open(x: Int, y: Int, z: Int) = !blocked(x, y, z)   // a tile you can stand on
 
     // ---------------- Doors, ladders and the rest ----------------
 
     private class Walk(val from: Int, val cost: Int, val far: Boolean, val name: Int, val req: Int, val guess: Boolean)
-    private val walksTo = HashMap<Int, MutableList<Walk>>()   // by where they come out
+    // The walks by where they come out, looked up for every tile the search reaches (up to 3,000,000 a search), so
+    // without a HashMap<Int, …>, which would wrap each tile's number in an object: exits = every tile a walk comes
+    // out at, sorted; the walks coming out at exits[i] are exitWalks[exitStart[i]] up to (not including)
+    // exitWalks[exitStart[i + 1]], in the order walks.txt lists them.
+    private val exits: IntArray
+    private val exitStart: IntArray
+    private val exitWalks: Array<Walk>
     private val names = ArrayList<String>()                   // walk names, then dungeon names
     // What shortcuts, doors and boats need, like "70 Agility" or a quest. The Teleport Finder checks these
     // against your levels and quests (Bubble Sync), and the search leaves out the ones you can't use yet.
@@ -106,6 +111,7 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
     private val entrances = ArrayList<Dungeon>()
 
     init {
+        val walksTo = HashMap<Int, MutableList<Walk>>()   // by where they come out (only while reading)
         for (line in walks.lineSequence()) {
             if (line.startsWith("@ ")) { names.add(line.substring(2).trim()); continue }
             if (line.startsWith("% ")) { requirements.add(line.substring(2).trim()); continue }
@@ -118,6 +124,12 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
             walksTo.getOrPut(to) { ArrayList(1) }.add(Walk(from, max(1, f[6] * 2), f[7] == 1, f.getOrElse(8) { NO_WAY },
                 f.getOrElse(9) { -1 }, f.getOrElse(10) { 0 } == 1))
         }
+        exits = walksTo.keys.toIntArray().also { it.sort() }
+        exitStart = IntArray(exits.size + 1)
+        val flat = ArrayList<Walk>()
+        for (i in exits.indices) { exitStart[i] = flat.size; flat.addAll(walksTo.getValue(exits[i])) }
+        exitStart[exits.size] = flat.size
+        exitWalks = flat.toTypedArray()
         for (line in dungeons.lineSequence()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val parts = line.trim().split(' ', limit = 3)
@@ -193,6 +205,16 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
         val sizes = IntArray(maxCost + 1)
         var pending = 0
         var cutOff = false   // somewhere was left unexplored because it's further than maxCost
+        // puts tile p (packed) in the bucket for cost c, to be worked on when the search gets to that cost
+        fun queue(p: Int, c: Int) {
+            var b = buckets[c]
+            if (b == null) { b = IntArray(64); buckets[c] = b }
+            if (sizes[c] == b.size) { b = b.copyOf(b.size * 2); buckets[c] = b }
+            b[sizes[c]++] = p
+            pending++
+        }
+        // how far a tile already reached (packed) is
+        fun costOf(p: Int) = cost[slot(px(p), py(p), pz(p))]!![idx(px(p), py(p))].toInt()
         fun push(x: Int, y: Int, z: Int, c: Int, v: Int, g: Boolean) {
             if (c > maxCost) { cutOff = true; return }
             val k = slot(x, y, z); if (k < 0) return
@@ -206,11 +228,7 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
             via[k]!![i] = v.toShort()
             guess[k]!![i] = g
             if (start != null) start[k]!![i] = origin.toShort()
-            var b = buckets[c]
-            if (b == null) { b = IntArray(64); buckets[c] = b }
-            if (sizes[c] == b.size) { b = b.copyOf(b.size * 2); buckets[c] = b }
-            b[sizes[c]++] = pack(x, y, z)
-            pending++
+            queue(pack(x, y, z), c)
         }
         // The open tiles close by: map pins and dungeon entrance marks aren't always on a tile you can stand on
         // (an NPC behind a counter, a monster spawn inside a rock, the middle of a cave mouth)
@@ -256,7 +274,9 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
                     if (start != null) origin = start[k]!![ix].toInt()
 
                     // doors, ladders and the rest that come out here: the way back goes to where they start
-                    walksTo[p]?.forEach { wk ->
+                    val exit = java.util.Arrays.binarySearch(exits, p)
+                    if (exit >= 0) for (j in exitStart[exit] until exitStart[exit + 1]) {
+                        val wk = exitWalks[j]
                         if (locked != null && wk.req >= 0 && wk.req < locked.size && locked[wk.req]) skipped.add(wk.req)
                         else push(px(wk.from), py(wk.from), pz(wk.from), c + wk.cost, if (wk.far) wk.name else v, g || wk.guess)
                     }
@@ -318,7 +338,6 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
         // likely dungeon entrance: one named like the area, or failing that, a cave's nearest entrance above
         // it, or failing that, straight above the cave. Those routes are marked as guesses.
         if (shutIn) {
-            fun costOf(p: Int) = cost[slot(px(p), py(p), pz(p))]!![idx(px(p), py(p))].toInt()
             var minX = Int.MAX_VALUE; var maxX = 0; var minY = Int.MAX_VALUE; var maxY = 0
             settledBelow.forEach { p -> minX = minOf(minX, px(p)); maxX = max(maxX, px(p)); minY = minOf(minY, py(p) - 6400); maxY = max(maxY, py(p) - 6400) }
             fun above(d: Dungeon) = settledBelow.isNotEmpty() &&
@@ -359,12 +378,8 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
             leaky = true
             var low = Int.MAX_VALUE
             settled.forEach { p ->
-                val c = cost[slot(px(p), py(p), pz(p))]!![idx(px(p), py(p))].toInt()
-                var b = buckets[c]
-                if (b == null) { b = IntArray(64); buckets[c] = b }
-                if (sizes[c] == b.size) { b = b.copyOf(b.size * 2); buckets[c] = b }
-                b[sizes[c]++] = p
-                pending++
+                val c = costOf(p)
+                queue(p, c)
                 low = minOf(low, c)
             }
             settled.clear()

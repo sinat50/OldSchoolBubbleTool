@@ -127,7 +127,9 @@ object GeReader {
     }
 
     // Every name the reader can give, with the items that have it (a few names belong to several items, like the
-    // four colours of "Pirate bandana") and each name's width; shapes are worked out when first needed and kept
+    // four colours of "Pirate bandana") and each name's width; shapes are worked out when first needed and kept.
+    // Everything but the kept shapes is fixed once made; the shapes are locked, as two threads can read at once (just
+    // after Stop then Start, the old look can still be finishing on its own thread while the new one starts).
     class Catalog(items: List<Item>, val letters: Map<Char, Letter>) {
         val byName: Map<String, List<Item>> = items.groupBy { it.name }.mapValues { (_, list) -> list.sortedBy { it.id } }
         private val names: List<String> = byName.keys.filter { inkOf(it, letters) != null } + NO_ITEM
@@ -136,9 +138,9 @@ object GeReader {
 
         fun namesOfWidth(width: Int): List<String> = byWidth[width] ?: emptyList()
 
-        fun shape(name: String): Array<DoubleArray> {
+        fun shape(name: String): Array<DoubleArray> = synchronized(shapes) {
             if (shapes.size > 1500) shapes.clear()   // (enough for many reads; don't keep every name forever)
-            return shapes.getOrPut(name) { shapeOf(name, letters)!! }
+            shapes.getOrPut(name) { shapeOf(name, letters)!! }
         }
     }
 
@@ -232,17 +234,19 @@ object GeReader {
         return Fit(name, -best - WIDTH_COST * abs(seen[0].size - width), width, bestShift)
     }
 
-    // The name `seen` is, and how well it fits (null name: not sure, or not an item)
-    class Match(val name: String?, val score: Double)
+    // The name `seen` is, and how well it fits (null name: not sure, or not an item). `unsure`: something is written
+    // there but it matches no name surely (an item missing from the list, or a blurred look), as opposed to
+    // "Choose an item...", which is read surely and means no item is picked.
+    class Match(val name: String?, val score: Double, val unsure: Boolean = false)
 
     fun match(seen: Array<DoubleArray>, catalog: Catalog): Match {
         val w = seen[0].size
         val fits = ArrayList<Fit>()
         for (width in w - 2..w + 2) for (name in catalog.namesOfWidth(width)) fits.add(fit(seen, name, catalog.shape(name)))
-        if (fits.isEmpty()) return Match(null, -9.0)
+        if (fits.isEmpty()) return Match(null, -9.0, unsure = true)
         fits.sortByDescending { it.score }
         val best = fits[0]
-        if (best.score < MIN_SCORE) return Match(null, best.score)
+        if (best.score < MIN_SCORE) return Match(null, best.score, unsure = true)
         // Nearly as good: compare only the columns where those names differ from each other, each lined up on its own
         val close = fits.filter { it.score > best.score - TIE }
         var winner = best
@@ -451,9 +455,12 @@ object GeReader {
 
     // ---------------- Where the prices go ----------------
 
-    // Screen rectangles (left, top, right, bottom) for the prices and their small graph. `graph` null: the graph
-    // shares `prices` (prices on the left, graph on the right), or there's no room for it (`graphShown` false).
-    class Layout(val prices: DoubleArray, val graph: DoubleArray?, val graphShown: Boolean)
+    // A rectangle on the screen, in screen pixels (right and bottom just outside it)
+    class Area(val left: Double, val top: Double, val right: Double, val bottom: Double)
+
+    // Where the prices and their small graph go. `graph` null: the graph shares `prices` (prices on the left, graph on
+    // the right), or there's no room for it (`graphShown` false).
+    class Layout(val prices: Area, val graph: Area?, val graphShown: Boolean)
 
     // Finds the empty part of the name box: under the item's description (one line, or two when it's long), or beside
     // a line of writing under it (a sell offer's "Convenience fee: 2%"). The graph goes in with the prices when they
@@ -476,14 +483,14 @@ object GeReader {
         }
         val freeTop = if (textBottom < 0) window.y(FREE_FROM) else textBottom + 3 * s
         val confirmRight = if (window.screen == Screen.SET_UP)
-            doubleArrayOf(window.x(CONFIRM_RIGHT_LEFT), window.y(CONFIRM_RIGHT_TOP), right, window.y(CONFIRM_RIGHT_BOTTOM))
+            Area(window.x(CONFIRM_RIGHT_LEFT), window.y(CONFIRM_RIGHT_TOP), right, window.y(CONFIRM_RIGHT_BOTTOM))
         else null
         if ((bottom - freeTop) / s >= PANEL_MIN) {
-            return Layout(doubleArrayOf(left, freeTop, right, bottom), null, true)
+            return Layout(Area(left, freeTop, right, bottom), null, true)
         }
         val besideLeft = textRight + 6 * s
         if (textRight >= 0 && (right - besideLeft) / s >= BESIDE_MIN) {
-            return Layout(doubleArrayOf(besideLeft, window.y(FREE_FROM + 1), right, bottom), confirmRight, confirmRight != null)   // (clear of the description's tails: 61.6)
+            return Layout(Area(besideLeft, window.y(FREE_FROM + 1), right, bottom), confirmRight, confirmRight != null)   // (clear of the description's tails: 61.6)
         }
         return confirmRight?.let { Layout(it, null, false) }
     }

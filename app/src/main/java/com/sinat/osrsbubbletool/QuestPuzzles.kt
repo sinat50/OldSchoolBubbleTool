@@ -22,14 +22,23 @@ object QuestPuzzles {
         val tableHeader: Pair<String, String>? = null,
         val diagram: Diagram? = null,                       // a map drawn for each step
         val outro: String? = null,
-        val section: String? = null,                        // shown on guide steps in this section…
-        val stepText: String? = null,                       // …or on steps containing this text
-        val solver: String? = null,                         // you enter what you see (QuestSolverViews)
+        // Shown on guide steps in this section (only for a short section that's all puzzle)…
+        val section: String? = null,
+        // …or on steps containing this text (or any of several, split by "|"): only the steps where it's done
+        val stepText: String? = null,
+        val solver: Solver? = null,                         // you enter what you see (QuestSolverViews)
         // a button that opens a wiki page in the Wiki window (◀ there comes back to this puzzle).
         // The app ships no game pictures: a puzzle whose answer is a picture links to the wiki's page for it.
         val link: Pair<String, String>? = null
     ) {
         val key: String get() = "puzzle_${quest}_$title"
+    }
+
+    // The puzzles where you enter what you see and the app works out the answer. Each has its own page in
+    // QuestSolverViews.build, and the build stops if one is missing there, so no puzzle can show an empty page.
+    enum class Solver {
+        POTION, DICE, CRYPT, TOMB, METAL_DOOR, HOD_CHEST, BAXTORIAN, SINS_GRID, ENCHANTED_KEY, MAGE_ARENA,
+        RIFT_TRACKER, CLOUD_TRACKER, DISCS, TUMBLERS
     }
 
     sealed class Diagram {
@@ -112,7 +121,7 @@ object QuestPuzzles {
             "from each side, so the order matters. Brown squares are rubble still standing; the blue dot is where to stand.",
         steps = steps.map { it.text },
         diagram = Diagram.Tiles(steps, "rubble"),
-        section = "Fort Invasion"
+        stepText = "Mine the rubble"
     )
 
     // ---------------- Screenshots that would make a guide better ----------------
@@ -142,11 +151,9 @@ object QuestPuzzles {
         "The Blood Moon Rises" to listOf(ScreenshotRequest("Gilded bookcase",
             "The app could read the book order and show the next swap.",
             listOf("The shuffled bookcase just opened", "The shelf after one swap"))),
-        "Desert Treasure II - The Fallen Empire" to listOf(
-            ScreenshotRequest("Golem charges", "The app could show which charge to drag to which square.",
-                listOf("The golem puzzle just opened", "The solved grid")),
-            ScreenshotRequest("Luminescent growths", "We'd learn whether the game hints at the order, to make the tracker smarter.",
-                listOf("A few screenshots while repairing the four growths, including any message or light change"))),
+        "Desert Treasure II - The Fallen Empire" to listOf(ScreenshotRequest("Golem charges",
+            "The app could show which charge to drag to which square.",
+            listOf("The golem puzzle just opened", "The solved grid"))),
         "King's Ransom" to listOf(ScreenshotRequest("Cell door lock",
             "The app could spot the green circles itself and say which tumblers to raise.",
             listOf("The lock after a try, with the tumblers showing a mix of green, red and blue circles"))),
@@ -201,7 +208,7 @@ object QuestPuzzles {
         Puzzle("The Blood Moon Rises", "Grandfather clocks",
             intro = "Set the hands on the two grandfather clocks in Castle Drakan:",
             table = listOf("Western clock" to "Big hand on 11, small hand on 9", "Eastern clock" to "Big hand on 12, small hand on 4"),
-            section = "Escaping Castle Drakan - Fixing the clocks"),
+            stepText = "Grandfather clock|Tap the western clock|Tap the eastern clock|Set the big hand|Close the clock"),
 
         Puzzle("The Blood Moon Rises", "Gilded bookcase",
             intro = "Use the gilded book on the western gilded bookcase and inspect the books. Swap them until the " +
@@ -240,7 +247,7 @@ object QuestPuzzles {
             intro = "Peer's riddle starts \"My first is in…\". Find the word it starts with and set the lock to its answer:",
             tableHeader = "Riddle starts with" to "Answer",
             table = listOf("mage" to "MIND", "tar" to "TREE", "well" to "LIFE", "fish" to "FIRE", "water" to "TIME", "wizard" to "WIND"),
-            section = "Peer's task"),
+            stepText = "solution to Peer's door"),
 
         Puzzle("Recruitment Drive", "Sir Ren Itchood's lock",
             intro = "Ask Sir Ren for his clue. The answer is the first letter of each sentence of the clue. It's always " +
@@ -327,7 +334,7 @@ object QuestPuzzles {
             intro = "Drag the charges so there's one on each green square, then press the power-on button. " +
                 "(The rule is one charge in every row, column and coloured section, with no two touching.)",
             diagram = Diagram.Marked(8, 8, setOf(47, 62, 5, 52, 33, 27, 10, 16)),
-            section = "Learning of the Ancients"),
+            stepText = "Inspect the golem again|Drag the charges|power-on button"),
 
         // ---- Pictures on the wiki: the app ships no game pictures, so these pages link to them ----
         Puzzle("Between a Rock...", "Schematic pieces",
@@ -388,34 +395,34 @@ object QuestPuzzles {
         rubble(1, ARRAV_RUBBLE_1), rubble(2, ARRAV_RUBBLE_2), rubble(3, ARRAV_RUBBLE_3), rubble(4, ARRAV_RUBBLE_4),
 
         // ---- You enter what you see, the app works it out ----
-        Puzzle("The Forsaken Tower", "Potions (refinery)", solver = "potion",
+        Puzzle("The Forsaken Tower", "Potions (refinery)", solver = Solver.POTION,
             intro = "Read the old notes, then pick how \"Cleansing fluid\" appears in them.",
             section = "Potion puzzle"),
-        Puzzle("Lunar Diplomacy", "Dice", solver = "dice",
+        Puzzle("Lunar Diplomacy", "Dice", solver = Solver.DICE,
             intro = "Each die shows one of two faces. Flip them until they add up to the Fluke's number.",
             stepText = "Solve the dice challenge"),
-        Puzzle("Dragon Slayer II", "Crypt busts", solver = "crypt",
+        Puzzle("Dragon Slayer II", "Crypt busts", solver = Solver.CRYPT,
             intro = "Inspect the tomb in the south room for the story, then place the four busts.",
             section = "Kourend key piece"),
-        Puzzle("Beneath Cursed Sands", "Tomb riddle", solver = "tomb", stepText = "Solve the tomb riddle"),
-        Puzzle("The Curse of Arrav", "Metal door", solver = "metal_door",
-            intro = "Open the chest for the code key, then open the metal doors.", section = "Hearty Heist"),
-        Puzzle("The Heart of Darkness", "Chest code", solver = "hod_chest",
-            intro = "The south-west chest upstairs opens with four letters hidden in the book.", section = "First Trial"),
-        Puzzle("Song of the Elves", "Baxtorian's pillars", solver = "baxtorian",
-            intro = "Six pillars in Baxtorian's tomb each need an item.", section = "Freeing Baxtorian"),
-        Puzzle("Sins of the Father", "Tomb door grid", solver = "sins_grid",
+        Puzzle("Beneath Cursed Sands", "Tomb riddle", solver = Solver.TOMB, stepText = "Solve the tomb riddle"),
+        Puzzle("The Curse of Arrav", "Metal door", solver = Solver.METAL_DOOR,
+            intro = "Open the chest for the code key, then open the metal doors.", stepText = "code key|metal doors and try|On the decoder strips"),
+        Puzzle("The Heart of Darkness", "Chest code", solver = Solver.HOD_CHEST,
+            intro = "The south-west chest upstairs opens with four letters hidden in the book.", stepText = "Read the book|south-west chest|code from the book"),
+        Puzzle("Song of the Elves", "Baxtorian's pillars", solver = Solver.BAXTORIAN,
+            intro = "Six pillars in Baxtorian's tomb each need an item.", stepText = "pillar puzzle|ending of a hint|wording of its hint"),
+        Puzzle("Sins of the Father", "Tomb door grid", solver = Solver.SINS_GRID,
             intro = "A marked square adds its column's number (1–5, left to right) to its row, and its row's number " +
                 "(1–5, top to bottom) to its column. Enter the totals and the app finds the squares.",
             stepText = "mausoleum's door"),
-        Puzzle("The Enchanted Key", "Where to dig", solver = "enchanted_key",
+        Puzzle("The Enchanted Key", "Where to dig", solver = Solver.ENCHANTED_KEY,
             intro = "Rub the key, then add where you are and what it said. Each reading narrows down where to dig. " +
                 "Places are rough, so it allows for being a few squares out."),
-        Puzzle("Desert Treasure II - The Fallen Empire", "Rune rift order", solver = "rift_tracker",
+        Puzzle("Desert Treasure II - The Fallen Empire", "Rune rift order", solver = Solver.RIFT_TRACKER,
             intro = "The six rifts have to be activated in a hidden order, and a wrong one resets it. Nobody can work it out " +
                 "in advance, so this keeps track of what you've found as you go.",
             stepText = "correct order to activate the runes"),
-        Puzzle("Lunar Diplomacy", "Cloud tiles", solver = "cloud_tracker",
+        Puzzle("Lunar Diplomacy", "Cloud tiles", solver = Solver.CLOUD_TRACKER,
             intro = "Only a hidden path across the cloud tiles is safe, and it's found by trial and error. Mark the tiles as " +
                 "you learn them so you don't forget after falling.",
             section = "Memory challenge"),
@@ -437,34 +444,32 @@ object QuestPuzzles {
                 "1, 6, 2, 5" to "3, 4", "1, 9, 2, 8" to "3, 7", "2, 3, 5, 6" to "8, 9", "2, 6, 3, 7" to "4, 8",
                 "3, 4, 2, 5" to "1, 6", "7, 3, 6, 2" to "5, 1", "8, 6, 4" to "2, 0", "9, 7, 5" to "3, 1", "9, 8, 7, 6" to "5, 4"),
             section = "Number challenge"),
-        Puzzle("The Eyes of Glouphrie", "Disc machine", solver = "discs",
+        Puzzle("The Eyes of Glouphrie", "Disc machine", solver = Solver.DISCS,
             intro = "A disc is worth its colour (red 1 up to violet 7) times its shape (circle 1, triangle 3, square 4, pentagon 5). " +
                 "Unlock the front panel with one disc worth the green number, then fill the slots inside (1, 2 and 3 discs).",
             stepText = "Unlock the machine"),
-        Puzzle("The Path of Glouphrie", "Yewnock's machine", solver = "discs",
+        Puzzle("The Path of Glouphrie", "Yewnock's machine", solver = Solver.DISCS,
             intro = "Put discs on the left of the machine that add up to the discs shown on the right. A disc is worth its colour " +
                 "(red 1 up to violet 7) times its shape (circle 1, triangle 3, square 4, pentagon 5)."),
-        Puzzle("Desert Treasure II - The Fallen Empire", "Luminescent growths", solver = "growth_tracker",
-            intro = "If the four growths need doing in a hidden order, keep track of it here as you find it."),
         Puzzle("Desert Treasure II - The Fallen Empire", "Catalyst nerves",
             intro = "Destroy each form the catalyst takes with the right nerve. For combined nerves, use the two nerves on each other first:",
             tableHeader = "Catalyst form" to "Nerves to combine",
             table = listOf("Smoke" to "Fire + Air", "Soul" to "Mind + Mind", "Blood" to "Mind + Water", "Nature" to "Water + Earth",
                 "Cosmic" to "Soul + Nature", "Astral" to "Cosmic + Earth", "Wrath" to "Smoke + Blood")),
-        Puzzle("King's Ransom", "Cell door lock", solver = "tumblers",
+        Puzzle("King's Ransom", "Cell door lock", solver = Solver.TUMBLERS,
             intro = "Set all four tumblers to the lowest height and try the lock. A tumbler that shows a green circle is right: " +
                 "leave it. Raise the rest by one and try again. It takes at most six tries.",
             stepText = "Pick the door's lock"),
         Puzzle("The Curse of Arrav", "Coloured floor tiles",
             intro = "Cross the coloured tiles on the south side, stepping only on blue and green tiles, or only on yellow and " +
                 "red tiles. Stepping on the wrong pair after you start hurts. Then pull the lever on the other side to turn them off.",
-            section = "Tomb Raiding"),
+            stepText = "coloured floor tiles"),
         Puzzle("Dragon Slayer II", "Map puzzle",
             intro = "Tap a piece to turn it, and drag pieces to swap them, until the map matches the solved picture:",
             link = "Solved map on the wiki" to "https://oldschool.runescape.wiki/w/File:Dragon_Slayer_II_map_puzzle_solution.png",
             stepText = "incomplete map"),
 
-        Puzzle("Mage Arena II", "Finding the bosses", solver = "mage_arena",
+        Puzzle("Mage Arena II", "Finding the bosses", solver = Solver.MAGE_ARENA,
             intro = "Use the enchanted symbol, then add where you are and what it said. Each reading narrows down where the boss is.",
             stepText = "Enchanted Symbol"),
 

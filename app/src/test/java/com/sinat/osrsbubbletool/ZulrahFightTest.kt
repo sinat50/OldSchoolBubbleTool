@@ -98,17 +98,6 @@ class ZulrahFightTest {
         assertEquals("Tanz", fight.title)
     }
 
-    @Test fun later_phases_show_only_once_the_rotation_is_certain() {
-        val fight = ZulrahFight()
-        assertTrue(fight.upcoming().isEmpty())                     // three choices
-        fight.choose(fight.nextOptions().first { it.phase.title == "Magma" })
-        assertTrue(fight.upcoming().isEmpty())                     // Magma A and B split right after the next phase
-        val tanz = ZulrahFight()
-        tanz.choose(tanz.nextOptions().first { it.phase.title == "Tanz" })
-        assertEquals(9, tanz.upcoming().size)                      // phase 2 of 12: the next is 3, then 4 to 12
-        assertEquals(Form.BLUE, tanz.upcoming().first().form)
-    }
-
     // The island from the game cache: 69 floor tiles, as Shortest Path's walking map also has them
     @Test fun every_place_to_stand_is_one_floor_tile_of_the_island() {
         assertEquals(69, ZulrahFight.Arena.tiles.size)

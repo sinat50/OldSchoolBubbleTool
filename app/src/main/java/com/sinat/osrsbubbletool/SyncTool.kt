@@ -80,7 +80,7 @@ class SyncTool(
 
         val data = sync.cached
         if (data != null) {
-            // (UI trial: your account as a ruled table under a header bar with its name)
+            // your account as a ruled table under a header bar with its name
             val table = ui.table(data.name.ifEmpty { "Your account" })
             val quests = QuestBook.tally(data, miniquests = false)
             val miniquests = QuestBook.tally(data, miniquests = true)
@@ -164,7 +164,7 @@ class SyncTool(
         hideKeyboard()
         if (inBubble) hideWindow()
         // from the bubble (a service), the screen opens on its own; from the main screen, on top of it
-        context.startActivity(Intent(context, screen).putExtra(SyncFileActivity.EXTRA_FROM_BUBBLE, inBubble)
+        context.startActivity(Intent(context, screen).putExtra(SyncScreens.EXTRA_FROM_BUBBLE, inBubble)
             .apply { if (inBubble) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     }
 

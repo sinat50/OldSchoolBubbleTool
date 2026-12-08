@@ -1,10 +1,7 @@
 package com.sinat.osrsbubbletool
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -112,9 +109,9 @@ class GameRoomTool(
     private val ui = Ui(context)
     private val prefs = context.getSharedPreferences("game_room", Context.MODE_PRIVATE)
 
-    // The Zen Garden's and chess's own round buttons sit on the game's wooden frame, so they keep these colours
+    // The Zen Garden's Automatic button is this green while it's raking (its icons sit on the garden's wooden frame,
+    // so they keep their own colours)
     private val frameGreen get() = (if (Palette.dark) "#3F7F33" else "#2F6B34").toColorInt()
-    private val frameRed get() = (if (Palette.dark) "#B5473A" else "#A32D25").toColorInt()
 
     private var screen = Screen.MENU
     private lateinit var holder: FrameLayout
@@ -188,10 +185,10 @@ class GameRoomTool(
         addView(ui.note("Something to play while you wait."), full(1))
         // the games, two to a row
         val games = listOf(
-            Triple(GameIcon.G2048, "2048", "Join the tiles, reach 2048") to { open(Screen.G2048) },
-            Triple(GameIcon.FLYER, "Wing It", "Tap to fly through the gaps") to { open(Screen.FLYER) },
-            Triple(GameIcon.SAND, "Zen Garden", "Rake lines in the sand") to { open(Screen.SAND) },
-            Triple(GameIcon.CHESS, "Chess", "Play the computer, six levels") to { open(Screen.CHESS) },
+            Triple("game_2048", "2048", "Join the tiles, reach 2048") to { open(Screen.G2048) },
+            Triple("wing_it", "Wing It", "Tap to fly through the gaps") to { open(Screen.FLYER) },
+            Triple("zen_garden", "Zen Garden", "Rake lines in the sand") to { open(Screen.SAND) },
+            Triple("chess", "Chess", "Play the computer, six levels") to { open(Screen.CHESS) },
         )
         for (row in games.chunked(2)) {
             addView(LinearLayout(context).apply {
@@ -205,12 +202,13 @@ class GameRoomTool(
         }
     }
 
-    private fun tile(icon: Int, name: String, about: String, onClick: () -> Unit) = LinearLayout(context).apply {
+    // A game on the menu: its line icon (from Icons, like every menu), name and a few words about it
+    private fun tile(icon: String, name: String, about: String, onClick: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dp(6), dp(10), dp(6), dp(10))
         ui.press(this, Palette.BG, Ui.CORNER, Palette.RULE)
-        addView(GameIcon(context, icon), LinearLayout.LayoutParams(dp(48), dp(48)))
+        addView(ui.icon(icon, Palette.TEXT, 32), LinearLayout.LayoutParams(dp(32), dp(32)).apply { topMargin = dp(4); bottomMargin = dp(4) })
         addView(label(name, 13f, bold = true).apply { gravity = Gravity.CENTER }, full(6))
         addView(ui.note(about).apply { gravity = Gravity.CENTER }, full(2))
         setOnClickListener { onClick() }
@@ -324,8 +322,10 @@ class GameRoomTool(
             addView(scoreBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
             addView(bestBox)
         }, full())
-        val game = FlyerView(context, best = { prefs.getInt("flyer_best", 0) }) { score, over ->
-            if (over && score > prefs.getInt("flyer_best", 0)) prefs.edit { putInt("flyer_best", score) }
+        val game = FlyerView(context, best = { prefs.getInt("flyer_best", 0) }) { score, _ ->
+            // a new best is saved as soon as it's reached, not only when the run ends, so it isn't lost if the run is
+            // left unfinished (◀ mid-run, or a paused run cut short when the window changes size)
+            if (score > prefs.getInt("flyer_best", 0)) prefs.edit { putInt("flyer_best", score) }
             showScores(score)
         }
         flyerView = game
@@ -337,7 +337,7 @@ class GameRoomTool(
 
     private var sandView: SandGardenView? = null
     private var zenScreen: ZenScreen? = null
-    private val iconBack = Color.argb(190, 62, 44, 18)
+    private val iconBack = "#BE3E2C12".toColorInt()   // the garden icons' see-through dark brown
 
     // Zen mode: just the tray, with round icons in the bottom left that come and go (see ZenScreen). The garden
     // scales to fit the window (or, with scaling off in the settings, grows and shrinks with it).
@@ -671,13 +671,15 @@ class GameRoomTool(
         fun sq(s: Int) = "${'a' + ChessGame.file(s)}${ChessGame.rank(s) + 1}"
         if (piece == Piece.WKING && kotlin.math.abs(ChessGame.file(move.to) - ChessGame.file(move.from)) == 2)
             return if (ChessGame.file(move.to) > ChessGame.file(move.from)) "Castle kingside" else "Castle queenside"
-        val name = when (piece) {
-            Piece.WKING -> "King"; Piece.WQUEEN -> "Queen"; Piece.WROOK -> "Rook"
-            Piece.WBISHOP -> "Bishop"; Piece.WKNIGHT -> "Knight"; else -> "Pawn"
-        }
         val takes = game.piece(move.to) != Piece.EMPTY ||
             (piece == Piece.WPAWN && ChessGame.file(move.to) != ChessGame.file(move.from))   // (en passant)
-        return "$name ${sq(move.from)} ${if (takes) "takes" else "to"} ${sq(move.to)}"
+        return "${pieceName(piece)} ${sq(move.from)} ${if (takes) "takes" else "to"} ${sq(move.to)}"
+    }
+
+    // A piece's name (either colour), for the move question and the promotion buttons
+    private fun pieceName(piece: Int) = when (Piece.makeWhite(piece)) {
+        Piece.WKING -> "King"; Piece.WQUEEN -> "Queen"; Piece.WROOK -> "Rook"
+        Piece.WBISHOP -> "Bishop"; Piece.WKNIGHT -> "Knight"; else -> "Pawn"
     }
 
     // The board in its frame, with no window around it (like the Zen Garden's zen mode, see ChessScreen): the top
@@ -781,7 +783,7 @@ class GameRoomTool(
                     for (kind in listOf(Piece.WQUEEN, Piece.WROOK, Piece.WBISHOP, Piece.WKNIGHT)) {
                         val m = moves.first { Piece.makeWhite(it.promoteTo) == kind }
                         row(PieceButton(context, m.promoteTo, Palette.BOARD_LIGHT).apply {
-                            contentDescription = when (kind) { Piece.WQUEEN -> "Queen"; Piece.WROOK -> "Rook"; Piece.WBISHOP -> "Bishop"; else -> "Knight" }
+                            contentDescription = pieceName(kind)
                             setOnClickListener { play(m) }
                         }, dp(30))
                     }
@@ -959,112 +961,11 @@ class GameRoomTool(
     private fun button(text: String, style: Ui.ButtonStyle = Ui.ButtonStyle.PLAIN, onClick: () -> Unit) =
         ui.button(text, style, onClick).apply { minWidth = 0 }
 
-    // The option that's in use is filled in the header colour with a drawn tick, like every picked option (UI trial:
-    // gold is kept for "do this now")
+    // The option that's in use is filled in the header colour with a drawn tick, like every picked option
+    // (gold is kept for "do this now")
     private fun pickButton(text: String, picked: Boolean, onClick: () -> Unit) =
         button(text, onClick = onClick).apply { ui.pickLook(this, text, picked, Palette.RAISED) }
 
     private fun label(text: String, size: Float, bold: Boolean = false) =
         ui.text(text, size, Palette.TEXT, if (bold) 700 else 400)
-}
-
-// The little pictures on the Game Room menu, drawn in code so they're sharp at any size.
-// (Only ever made in code, so it doesn't need the extra setup Android Studio's layout designer uses.)
-@android.annotation.SuppressLint("ViewConstructor")
-class GameIcon(context: Context, private val kind: Int) : View(context) {
-
-    companion object {
-        const val G2048 = 2
-        const val FLYER = 3
-        const val SAND = 4
-        const val CHESS = 5
-    }
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val s = minOf(width, height).toFloat()
-        canvas.translate((width - s) / 2, (height - s) / 2)
-        // dark rounded square behind
-        paint.style = Paint.Style.FILL
-        paint.color = "#4A3518".toColorInt()
-        canvas.drawRoundRect(0f, 0f, s, s, s * 0.18f, s * 0.18f, paint)
-        when (kind) {
-            G2048 -> tiles(canvas, s)
-            FLYER -> flyer(canvas, s)
-            SAND -> sand(canvas, s)
-            CHESS -> chess(canvas, s)
-        }
-    }
-
-    // four little 2048 tiles
-    private fun tiles(canvas: Canvas, s: Float) {
-        val values = intArrayOf(2, 8, 64, 2048)
-        val gap = s * 0.08f
-        val cell = (s - gap * 3) / 2
-        for (i in 0 until 4) {
-            val x = gap + (i % 2) * (cell + gap)
-            val y = gap + (i / 2) * (cell + gap)
-            paint.color = Game2048View.colorOf(values[i])
-            canvas.drawRoundRect(x, y, x + cell, y + cell, cell * 0.15f, cell * 0.15f, paint)
-            val label = values[i].toString()
-            text.color = if (values[i] <= 4) "#3E2C12".toColorInt() else Color.WHITE
-            text.textSize = cell * if (label.length >= 4) 0.3f else 0.5f
-            canvas.drawText(label, x + cell / 2, y + cell / 2 - (text.descent() + text.ascent()) / 2, text)
-        }
-    }
-
-    // raked sand: straight lines at the top, rings around a stone below
-    private fun sand(canvas: Canvas, s: Float) {
-        paint.color = "#DCC594".toColorInt()
-        canvas.drawRoundRect(s * 0.08f, s * 0.08f, s * 0.92f, s * 0.92f, s * 0.1f, s * 0.1f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = s * 0.035f
-        paint.color = "#A88D60".toColorInt()
-        canvas.drawLine(s * 0.14f, s * 0.2f, s * 0.86f, s * 0.2f, paint)
-        canvas.drawLine(s * 0.14f, s * 0.29f, s * 0.86f, s * 0.29f, paint)
-        canvas.drawCircle(s * 0.6f, s * 0.64f, s * 0.19f, paint)
-        canvas.drawCircle(s * 0.6f, s * 0.64f, s * 0.27f, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = "#55000000".toColorInt()
-        canvas.drawCircle(s * 0.62f, s * 0.67f, s * 0.11f, paint)
-        paint.color = "#7A746C".toColorInt()
-        canvas.drawCircle(s * 0.6f, s * 0.64f, s * 0.1f, paint)
-        paint.color = "#A39C92".toColorInt()
-        canvas.drawCircle(s * 0.57f, s * 0.61f, s * 0.04f, paint)
-    }
-
-    // a corner of a chess board with a knight and a pawn
-    private fun chess(canvas: Canvas, s: Float) {
-        val inset = s * 0.08f
-        val cell = (s - inset * 2) / 4
-        for (r in 0 until 4) for (c in 0 until 4) {
-            paint.color = if ((r + c) % 2 == 0) Palette.BOARD_LIGHT else Palette.BOARD_DARK
-            canvas.drawRect(inset + c * cell, inset + r * cell, inset + (c + 1) * cell, inset + (r + 1) * cell, paint)
-        }
-        ChessPieces.draw(canvas, Piece.BKNIGHT, inset + cell * 0.2f, inset + cell * 0.1f, cell * 1.7f)
-        ChessPieces.draw(canvas, Piece.WPAWN, inset + cell * 2.1f, inset + cell * 2.1f, cell * 1.7f)
-    }
-
-    // a little bird between two pillars
-    private fun flyer(canvas: Canvas, s: Float) {
-        paint.color = "#F2E3C0".toColorInt()
-        canvas.drawRoundRect(s * 0.08f, s * 0.08f, s * 0.92f, s * 0.92f, s * 0.1f, s * 0.1f, paint)
-        paint.color = "#6B4B24".toColorInt()
-        canvas.drawRect(s * 0.62f, s * 0.08f, s * 0.80f, s * 0.32f, paint)
-        canvas.drawRect(s * 0.62f, s * 0.64f, s * 0.80f, s * 0.92f, paint)
-        paint.color = "#C9A24A".toColorInt()
-        canvas.drawRect(s * 0.59f, s * 0.29f, s * 0.83f, s * 0.35f, paint)
-        canvas.drawRect(s * 0.59f, s * 0.61f, s * 0.83f, s * 0.67f, paint)
-        paint.color = "#D8573A".toColorInt()
-        canvas.drawOval(s * 0.18f, s * 0.38f, s * 0.46f, s * 0.60f, paint)
-        paint.color = "#E8A62C".toColorInt()
-        canvas.drawRect(s * 0.44f, s * 0.46f, s * 0.52f, s * 0.51f, paint)
-        paint.color = Color.WHITE
-        canvas.drawCircle(s * 0.38f, s * 0.45f, s * 0.04f, paint)
-        paint.color = "#3E2C12".toColorInt()
-        canvas.drawCircle(s * 0.39f, s * 0.45f, s * 0.02f, paint)
-    }
 }

@@ -54,4 +54,27 @@ class PuzzleSolverTest {
         }
         println("20 puzzles solved, ${total / 20} moves on average, ${System.currentTimeMillis() - started} ms")
     }
+
+    // Stop tapped while a hard scramble is being worked out: the search gives up straight away (no answer),
+    // instead of running on in the background next to the next scan's search
+    @Test
+    fun givesUpWhenStopped() {
+        val random = Random(11)
+        repeat(20) {
+            val board = scramble(random, 2000)
+            // Never stopped: the same answer as without the check, and how often it asked whether to stop
+            var asks = 0
+            val unstopped = PuzzleSolver.solve(board) { asks++; false }
+            assertEquals("the check mustn't change the answer", PuzzleSolver.solve(board), unstopped)
+            if (asks < 3) return@repeat   // solved too quickly to stop part way: try a harder scramble
+
+            // Stopped from the second ask on: no answer, and no more work after a couple of asks
+            var asked = 0
+            val moves = PuzzleSolver.solve(board) { asked++ >= 1 }
+            assertEquals("a stopped search gives no answer", null, moves)
+            assertTrue("it gave up at once, not at the end ($asked of $asks asks)", asked <= 4)
+            return
+        }
+        throw AssertionError("no scramble was hard enough to stop part way")
+    }
 }

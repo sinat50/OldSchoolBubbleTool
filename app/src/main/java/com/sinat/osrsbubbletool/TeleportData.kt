@@ -141,16 +141,16 @@ object TeleportData {
         return rank(all.mapNotNull { t -> (route(t, s, links, costs) ?: distance(t, s))?.let { (d, via) -> Result(t, d, via) } }, count, locked)
     }
 
-    // The closest teleports by real walking distance (walls, rivers, doors and ladders counted), from the
-    // walking map spread out from the target. Empty when none are within reach of it.
-    // The tiles around each teleport's landing spot, for the walking search to stop once enough are reached
     // Whether a search from here gives any teleports: the walking map covers it (a route can be
     // worked out), or a teleport is close enough for a straight-line guess
     fun hasResults(s: Spot, all: List<Teleport>, links: List<Link>, map: WalkMap?): Boolean =
         map?.covers(s.x, s.y) == true || closest(all, s, 1, links).isNotEmpty()
 
+    // Each teleport's landing tile, for the walking search to stop once enough are reached
     fun landingTiles(all: List<Teleport>): Set<Int> = all.mapTo(HashSet()) { WalkMap.pack(it.x, it.y, it.plane) }
 
+    // The closest teleports by real walking distance (walls, rivers, doors and ladders counted), from the
+    // walking map spread out from the target. Empty when none are within reach of it.
     fun closestOnFoot(all: List<Teleport>, map: WalkMap, field: WalkMap.Field, count: Int = 10,
                       locked: (Teleport) -> Boolean = { false }): List<Result> {
         val found = all.mapNotNull { t ->
@@ -235,7 +235,7 @@ object TeleportData {
     // Every stop of the network a wiki page is about, as places to search from; null for any other page
     fun stations(all: List<Teleport>, title: String): Page? {
         val kind = network(title) ?: return null
-        return Page(all.filter { it.category == kind }.map { Spot(it.name, it.x, it.y, it.plane) }, any = true)
+        return Page(all.filter { it.category == kind }.map { Spot(it.name, it.x, it.y, it.plane) }, closestOfMany = true)
     }
 
     // The teleports that count in a search for the closest of a page's many places. For a network (the closest fairy
@@ -293,6 +293,7 @@ object TeleportData {
     private val TAG_RE = Regex("<[^>]*>")
     private val SPACES_RE = Regex("\\s+")
     private val SKILL_REQ = Regex("""^(\d+)\s+([A-Za-z]+)$""")   // "70 Agility" (made once: checked very often)
+    private val MAX_REQ = Regex("""^Max\s+([A-Za-z]+)$""")   // "Max Total", "Max Quest", "Max Music": a skill cape's teleports
     private val YEAR = Regex("""\b(19|20)\d\d\b""")   // "Santa (2019)": a holiday event from that year
 
     // The suggestions worth showing: pages that are places, one line per place. "Black dragon" already
@@ -354,10 +355,10 @@ object TeleportData {
 
     // ---------------- Reading a wiki page ----------------
 
-    // What a wiki page gives the finder. any: the page is about one kind of thing found in many places (fairy rings,
+    // What a wiki page gives the finder. closestOfMany: the page is about one kind of thing found in many places (fairy rings,
     // furnaces, bank deposit boxes), so the search is for the closest of them all, not for one you pick first.
     // kind: what the page is about, from its information box ("NPC", "Shop", "Scenery"…)
-    class Page(val spots: List<Spot>, val any: Boolean = false, val kind: String = "")
+    class Page(val spots: List<Spot>, val closestOfMany: Boolean = false, val kind: String = "")
 
     private const val MANY = 3          // this many places with no name of their own: one kind of thing in many places
     private const val MIN_COORD = 1000  // the game's map starts beyond this; anything lower is a placeholder ("x=0000")
@@ -407,7 +408,7 @@ object TeleportData {
         val loose = HashSet<Spot>()            // maps in the page's text, not its information box: no name from the page
         val overview = HashSet<Spot>()         // the information box's own map
         val placeOf = HashMap<Spot, String>()  // what the wiki calls a loose map's place, if it says
-        for ((start, body) in templates(wikitext, "Map")) {
+        for ((start, body) in templates(wikitext, MAP_OPENER)) {
             val mapKey = MAP_KEY_RE.find(wikitext.substring(maxOf(0, start - 20), start))
             var x: Int? = null; var y: Int? = null; var plane = 0
             for (part in topLevelParts(body)) {
@@ -449,7 +450,7 @@ object TeleportData {
         }
 
         // {{LocLine|location=[[Slayer Tower]]|…|x:3437,y:9964|x:…}}: monsters, one spot per area
-        for ((_, body) in templates(wikitext, "LocLine")) {
+        for ((_, body) in templates(wikitext, LOCLINE_OPENER)) {
             val coords = COORDS_RE.findAll(body).mapNotNull { m ->
                 val cx = m.groupValues[1].toIntOrNull(); val cy = m.groupValues[2].toIntOrNull()
                 if (cx != null && cy != null) cx to cy else null
@@ -484,7 +485,7 @@ object TeleportData {
             // (only the same name a few steps apart is one place here: with no list to keep short, merging wider
             // would lose real places)
             val all = mergeSameName(sameBuilding(oncePerTile(places)), FLOORS_APART)
-            if (all.size >= MANY) return Page(all, any = true, kind = kind)
+            if (all.size >= MANY) return Page(all, closestOfMany = true, kind = kind)
         }
 
         val named = nameApart(mergeSameName(sameBuilding(oncePerTile(spots))))
@@ -634,27 +635,38 @@ object TeleportData {
         return if (lo == hi) "Level $lo" else "Levels $lo–$hi"
     }
 
-    // Every {{Name|…}} template in the text (with any templates nested inside it), as (where it starts, what's inside)
-    private fun templates(text: String, name: String): List<Pair<Int, String>> {
+    // The start of a {{Name|…}} template, for templates() (made once rather than on every call)
+    private fun opener(name: String) = Regex("""\{\{\s*""" + Regex.escape(name) + """\s*(\||\n|\}\})""", RegexOption.IGNORE_CASE)
+    private val MAP_OPENER = opener("Map")
+    private val LOCLINE_OPENER = opener("LocLine")
+
+    // Every template the opener finds in the text (with any templates nested inside it), as (where it starts, what's
+    // inside)
+    private fun templates(text: String, opener: Regex): List<Pair<Int, String>> {
         val found = ArrayList<Pair<Int, String>>()
-        val opener = Regex("""\{\{\s*""" + Regex.escape(name) + """\s*(\||\n|\}\})""", RegexOption.IGNORE_CASE)
         var from = 0
         while (true) {
             val m = opener.find(text, from) ?: break
-            var depth = 0
-            var i = m.range.first
-            var end = -1
-            while (i < text.length - 1) {
-                if (text[i] == '{' && text[i + 1] == '{') { depth++; i += 2; continue }
-                if (text[i] == '}' && text[i + 1] == '}') { depth--; i += 2; if (depth == 0) { end = i; break }; continue }
-                i++
-            }
+            val end = templateEnd(text, m.range.first)
             if (end < 0) break
             val inner = text.substring(m.range.first + 2, end - 2)
             found.add(m.range.first to inner.substringAfter('|', ""))
             from = end
         }
         return found
+    }
+
+    // Where the template starting at `start` ("{{") ends: just past its matching "}}", counting any templates inside
+    // it. -1 if it never closes.
+    private fun templateEnd(text: String, start: Int): Int {
+        var depth = 0
+        var i = start
+        while (i < text.length - 1) {
+            if (text[i] == '{' && text[i + 1] == '{') { depth++; i += 2; continue }
+            if (text[i] == '}' && text[i + 1] == '}') { depth--; i += 2; if (depth == 0) return i; continue }
+            i++
+        }
+        return -1
     }
 
     // Splits "a|b={{x|y}}|c" at the top-level bars only. links: also keep "[[Grand Tree|The Grand Tree]]" whole
@@ -691,12 +703,8 @@ object TeleportData {
         var s = text.replace(REF_RE, "")
         while (true) {
             val start = NOTE_RE.find(s)?.range?.first ?: return s
-            var depth = 0; var i = start; var end = s.length
-            while (i < s.length - 1) {   // to the matching "}}", past any templates inside it
-                if (s[i] == '{' && s[i + 1] == '{') { depth++; i += 2; continue }
-                if (s[i] == '}' && s[i + 1] == '}') { depth--; i += 2; if (depth == 0) { end = i; break }; continue }
-                i++
-            }
+            // to the matching "}}", past any templates inside it (or to the end, if it never closes)
+            val end = templateEnd(s, start).let { if (it < 0) s.length else it }
             s = s.removeRange(start, end)
         }
     }
@@ -717,19 +725,28 @@ object TeleportData {
     // ---------------- What you can use ----------------
 
     // Quests and skill levels the teleport needs, from its requirement text ("25 Magic; Priest in Peril")
-    fun unmet(t: Teleport, levels: (String) -> Int?, questDone: (String) -> Boolean?): List<String> =
-        unmet(t.requirements, levels, questDone)
+    fun unmet(t: Teleport, levels: (String) -> Int?, questDone: (String) -> Boolean?,
+              maxed: (String) -> Boolean? = { null }): List<String> =
+        unmet(t.requirements, levels, questDone, maxed)
 
-    // The same for any list of requirements ("70 Agility; Regicide"), such as a shortcut's
-    fun unmet(requirements: String, levels: (String) -> Int?, questDone: (String) -> Boolean?): List<String> {
+    // The same for any list of requirements ("70 Agility; Regicide"), such as a shortcut's.
+    // levels: your level in a skill, or "Combat" for your combat level ("40 Combat", the Pest Control teleport).
+    // maxed: for "Max Total" (the max cape), "Max Quest" (the quest point cape) and "Max Music" (the music cape), gets
+    // "Total", "Quest" or "Music" and says whether you have all of it. Each of the three gives null when it isn't known,
+    // and that counts as met (nothing is faded on a guess).
+    fun unmet(requirements: String, levels: (String) -> Int?, questDone: (String) -> Boolean?,
+              maxed: (String) -> Boolean? = { null }): List<String> {
         if (requirements.isBlank()) return emptyList()
         val missing = ArrayList<String>()
         for (part in requirements.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
             val skill = SKILL_REQ.find(part)
+            val max = if (skill == null) MAX_REQ.find(part) else null
             if (skill != null) {
                 val need = skill.groupValues[1].toIntOrNull() ?: continue
                 val have = levels(skill.groupValues[2])
                 if (have != null && have < need) missing.add(part)
+            } else if (max != null) {
+                if (maxed(max.groupValues[1]) == false) missing.add(part)
             } else if (questDone(part) == false) missing.add(part)
         }
         return missing

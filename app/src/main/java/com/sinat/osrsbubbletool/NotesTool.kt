@@ -114,7 +114,7 @@ class NotesTool(private val context: Context, private val onTyping: (Boolean) ->
                 addView(ui.note("No notes yet. Tap New note to write one: a shopping list, a drop you're chasing, " +
                     "what to do next time you log in…"), full(10))
             }
-            // (UI trial: the notes as a ruled table, newest first)
+            // the notes as a ruled table, newest first
             val table = ui.table("Notes (${notes.size})")
             for (note in notes.sortedByDescending { it.updated }) {
                 table.addView(LinearLayout(context).apply {
@@ -141,11 +141,13 @@ class NotesTool(private val context: Context, private val onTyping: (Boolean) ->
 
     private fun titleOf(n: Note) = n.title.trim().ifEmpty { n.body.lines().firstOrNull { it.isNotBlank() }?.trim() ?: "Untitled" }
 
+    // When a note was last changed: the time today (12- or 24-hour, as the phone is set, like the Timers), else the date
     private fun dateOf(time: Long): String {
         val now = System.currentTimeMillis()
-        val pattern = if (now - time < 24 * 3600_000L && SimpleDateFormat("yyyyMMdd", Locale.getDefault()).let { it.format(Date(now)) == it.format(Date(time)) })
-            "h:mm a" else "MMM d"
-        return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
+        val today = now - time < 24 * 3600_000L &&
+            SimpleDateFormat("yyyyMMdd", Locale.getDefault()).let { it.format(Date(now)) == it.format(Date(time)) }
+        return if (today) android.text.format.DateFormat.getTimeFormat(context).format(Date(time))
+            else SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(time))
     }
 
     // ---------------- Writing a note ----------------

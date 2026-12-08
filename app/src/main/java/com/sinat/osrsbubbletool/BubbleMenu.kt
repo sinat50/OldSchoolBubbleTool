@@ -33,9 +33,8 @@ class BubbleMenu(
 
     fun build() = LinearLayout(ui.context).apply {
         orientation = LinearLayout.VERTICAL
-        // (UI trial: a thin ruled line between every row and bar, like a fan site's menu box; folded rows get none)
-        dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setColor(Palette.RULE); setSize(1, ui.dp(1)) }
-        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        // (a thin ruled line between every row and bar, like a fan site's menu box; folded rows get none)
+        ui.ruled(this)
         val shown = BubbleService.Tool.entries.filter { it.inMenu && it.name !in hidden }
 
         addView(heading("Favourites"))
@@ -54,12 +53,14 @@ class BubbleMenu(
             if (tools.isEmpty()) continue
             var open = group in openGroups
             val rows = tools.map { toolRow(it) }
-            val head = groupHeading(group, tools.size)
+            val count = ui.text("${tools.size}", 12f, Palette.ON_HEAD_MUTED, 500).apply { setPadding(0, 0, ui.dp(6), 0) }
+            val arrow = ui.icon("down", Palette.ON_HEAD_MUTED, 16)
+            val head = groupHeading(group, count, arrow)
             fun look() {
                 rows.forEach { it.visibility = if (open) View.VISIBLE else View.GONE }
                 head.contentDescription = group.label + if (open) ", open" else ", folded"
-                head.getChildAt(1).visibility = if (open) View.GONE else View.VISIBLE   // (the count, while folded)
-                (head.getChildAt(2) as android.widget.ImageView).rotation = if (open) 0f else -90f
+                count.visibility = if (open) View.GONE else View.VISIBLE   // (the count, while folded)
+                arrow.rotation = if (open) 0f else -90f
             }
             head.setOnClickListener {
                 open = !open
@@ -107,15 +108,15 @@ class BubbleMenu(
         const val HEADING_DP = 36   // a heading's height: it's tapped to fold, but kept slimmer than a tool's row
     }
 
-    // (UI trial: every heading is a navy bar with white writing, like a fan site's menu box)
+    // (every heading is a charcoal bar with white writing, like a fan site's menu box)
     private fun heading(label: String) = ui.headBar(label).apply {
         minHeight = ui.dp(HEADING_DP)
         setPadding(ui.dp(12), 0, ui.dp(12), 0)
     }
 
-    // A heading you can tap to fold or unfold its tools: its name, how many tools it holds (shown while folded), and
-    // an arrow (down when open, pointing right when folded)
-    private fun groupHeading(group: ToolGroup, count: Int) = LinearLayout(ui.context).apply {
+    // A heading you can tap to fold or unfold its tools: its name, how many tools it holds (`count`, shown while
+    // folded), and an arrow (`arrow`: down when open, pointing right when folded)
+    private fun groupHeading(group: ToolGroup, count: View, arrow: View) = LinearLayout(ui.context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = ui.dp(HEADING_DP)
@@ -126,8 +127,8 @@ class BubbleMenu(
         isFocusable = true
         background = ui.box(Palette.HEAD)
         addView(ui.text(group.label, 12f, Palette.ON_HEAD, 700), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ui.text("$count", 12f, Palette.ON_HEAD_MUTED, 500).apply { setPadding(0, 0, ui.dp(6), 0) })
-        addView(ui.icon("down", Palette.ON_HEAD_MUTED, 16))
+        addView(count)
+        addView(arrow)
     }
 
     private fun toolRow(tool: BubbleService.Tool) = row(tool.icon, tool.label, tool == openTool, beta = tool.beta).apply {
@@ -149,11 +150,7 @@ class BubbleMenu(
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (beta) addView(ui.text("Beta", 12f, Palette.MUTED, 500).apply {
             setPadding(ui.dp(5), 0, ui.dp(5), 0)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Palette.BG)
-                setStroke(ui.dp(1), Palette.RULE)
-                cornerRadius = ui.dp(Ui.CORNER).toFloat()
-            }
+            background = ui.box(Palette.BG, Palette.RULE)
         })
     }
 }

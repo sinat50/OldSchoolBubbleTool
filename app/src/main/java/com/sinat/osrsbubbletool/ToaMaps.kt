@@ -33,7 +33,7 @@ import com.sinat.osrsbubbletool.ToaColours.YELLOW
 import com.sinat.osrsbubbletool.ToaPuzzles.Symbol
 
 // How the ToA Puzzle Helper's maps look: the game's colours, the tiles, plates and carved symbols the puzzle maps
-// (ToaPuzzleTool's Board) are drawn with, and the Path of Het map. Drawn like the game, so the colours stay the same in
+// (ToaPuzzleTool's TapMap) are drawn with, and the Path of Het map. Drawn like the game, so the colours stay the same in
 // dark mode.
 
 // The maps, in the game's colours: plates and symbol tiles are purple with yellow on them, and anything lit (a plate,
@@ -215,6 +215,13 @@ class HetMapView(
     private val maxHeight: Int,
     onTap: (() -> Unit)? = null
 ) : View(context) {
+    companion object {
+        // (made once, so drawing makes no new lists)
+        private val DOOR_XS = floatArrayOf(0f, ToaPuzzles.HET_SIZE.toFloat())   // the west and east doors
+        // the caster, Het's seal and the shielded statue: each one's west column
+        private val STATUE_XS = intArrayOf(ToaPuzzles.HET_CASTER_X, ToaPuzzles.HET_SEAL_X, ToaPuzzles.HET_TARGET_X)
+    }
+
     private val mirrors = ToaPuzzles.HET_ANSWERS.getOrElse(map.answer) { emptyList() }
     private val squares = if (map.answer < 0) emptyList() else ToaPuzzles.hetBeam(mirrors)
     private val turn = -90f * map.top
@@ -287,7 +294,7 @@ class HetMapView(
             drawPath(floorShape, stroke)
             for (a in ToaPuzzles.HET_ALCOVE_WALLS) drawLine(sx(a[0].toFloat()), sy(a[2].toFloat()), sx(a[1].toFloat()), sy(a[2].toFloat()), stroke)
             fill.color = HET_FLOOR
-            for (doorX in listOf(0f, ToaPuzzles.HET_SIZE.toFloat())) {
+            for (doorX in DOOR_XS) {
                 box.set(sx(doorX) - cell * 0.5f, sy(ToaPuzzles.HET_DOOR_TO_Y.toFloat()), sx(doorX) + cell * 0.5f, sy(ToaPuzzles.HET_DOOR_FROM_Y.toFloat()))
                 drawRect(box, fill)
             }
@@ -299,7 +306,7 @@ class HetMapView(
                 drawRect(box, fill)
             }
             // the caster, Het's seal and the shielded statue, 3×3 each
-            for (x in listOf(ToaPuzzles.HET_CASTER_X, ToaPuzzles.HET_SEAL_X, ToaPuzzles.HET_TARGET_X)) {
+            for (x in STATUE_XS) {
                 val seal = x == ToaPuzzles.HET_SEAL_X
                 box.set(sx(x + 0.3f), sy(ToaPuzzles.HET_MIDDLE_Y + 2.7f), sx(x + 2.7f), sy(ToaPuzzles.HET_MIDDLE_Y + 0.3f))
                 fill.color = if (seal) HET_SEAL else HET_STONE

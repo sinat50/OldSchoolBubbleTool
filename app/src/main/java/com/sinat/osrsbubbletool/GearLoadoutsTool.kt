@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -63,6 +64,7 @@ class GearLoadoutsTool(
     private var nameField: EditText? = null
     private var notesField: EditText? = null
     private var readMessage: String? = null   // what the last Scan Current Loadout saved, shown on the loadout once
+    private var destroyed = false             // the bubble closed or the tools were rebuilt
 
     private fun dp(value: Int) = ui.dp(value)
 
@@ -90,11 +92,14 @@ class GearLoadoutsTool(
     }
 
     fun onWindowClosed() {
-        stopScan()
+        // Closing the window mid-scan ends the scan as Done would: the parts already saved are kept, and the
+        // window opens next time on the loadout, saying what was saved (not on a checklist that no longer works)
+        if (scan.progress != null) finishScan() else stopScan()
         saveTyping()
     }
 
     fun destroy() {
+        destroyed = true
         stopScan()
         saveTyping()
         writer.shutdown()   // (screenshots already taken are still written)
@@ -146,7 +151,7 @@ class GearLoadoutsTool(
             list.addView(ui.text("No loadouts yet. Tap New loadout, then Scan Current Loadout to save screenshots of " +
                 "your inventory, equipment, rune pouch and spellbook.", 13f, Palette.MUTED), fullWidth(10))
         }
-        // (UI trial: the loadouts as a ruled table)
+        // the loadouts as a ruled table
         val table = ui.table("Loadouts (${loadouts.size})")
         for (l in loadouts) {
             val row = LinearLayout(context).apply {
@@ -204,7 +209,7 @@ class GearLoadoutsTool(
         // pouch and spellbook under them the same way
         fun part(p: Part): View? {
             val file = pictures[p] ?: return null
-            // (UI trial: each screenshot under a header bar with its name, like a guide's picture box)
+            // each screenshot under a header bar with its name, like a guide's picture box
             return column().apply {
                 addView(ui.headBar(p.label), if (p == Part.SPELLBOOK)
                     LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), ViewGroup.LayoutParams.WRAP_CONTENT) else fullWidth())
@@ -335,6 +340,7 @@ class GearLoadoutsTool(
         if (!capture.isActive) {
             say("Waiting for screen-capture permission...")
             capture.request { ok ->
+                if (destroyed) return@request   // (the tool was closed while the permission was being asked)
                 if (ok) startScan(l, status)
                 else say("Couldn't turn on screen capture: ${capture.lastError}.")
             }
@@ -377,7 +383,7 @@ class GearLoadoutsTool(
         val lines = checklistLines ?: return
         val pouchLine = when {
             has(Part.RUNE_POUCH) -> "Rune pouch"
-            else -> sc.pouchSecondsLeft(System.currentTimeMillis())?.let { "Rune pouch, if you have one: tap it, Open (finishing in $it s)" }
+            else -> sc.pouchSecondsLeft(SystemClock.uptimeMillis())?.let { "Rune pouch, if you have one: tap it, Open (finishing in $it s)" }
                 ?: "Rune pouch, if you have one: tap it, Open"
         }
         showLine(lines[0], has(Part.SPELLBOOK), if (has(Part.SPELLBOOK)) "Spellbook" else "Spellbook: keep the side panel open")
@@ -458,7 +464,8 @@ class GearLoadoutsTool(
     @Suppress("DEPRECATION")
     private fun webp() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
-    // Saved pictures are full size; shown on screen, half size is plenty on high-resolution phones
+    // Saved pictures are cut from the screen, so they're about as big as they're shown, and are decoded at full size
+    // (a smaller decode would blur them). Only a picture at least twice the screen's width is decoded smaller.
     private fun decodeForScreen(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)

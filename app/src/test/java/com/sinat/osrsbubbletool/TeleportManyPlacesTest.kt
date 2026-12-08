@@ -43,7 +43,7 @@ class TeleportManyPlacesTest {
             |}
         """.trimIndent()
         val found = TeleportData.page("Fairy ring", page)
-        assertTrue(found.any)
+        assertTrue(found.closestOfMany)
         assertEquals(listOf("Fairy ring (AIQ)", "Fairy ring (AIR)", "Fairy ring (AIS)"), found.spots.map { it.label })
         assertEquals(listOf(2996, 2700, 1430), found.spots.map { it.x })
     }
@@ -78,7 +78,7 @@ class TeleportManyPlacesTest {
             |}
         """.trimIndent()
         val found = TeleportData.page("Furnace", page)
-        assertTrue(found.any)
+        assertTrue(found.closestOfMany)
         assertEquals(listOf("Wyrmscraig", "Shilo Village", "Prifddinas"), found.spots.map { it.label })
     }
 
@@ -94,7 +94,7 @@ class TeleportManyPlacesTest {
             {{Map|name=Slayer Master|x=3110|y=3516|plane=0|r=3|width=250|height=250|align=right|caption=The location of Krystilia.|mtype=square}}
         """.trimIndent()
         val found = TeleportData.page("Slayer Master", page)
-        assertTrue(found.any)
+        assertTrue(found.closestOfMany)
         assertEquals(listOf("Turael/Aya", "Spria", "Krystilia"), found.spots.map { it.label })
     }
 
@@ -114,7 +114,7 @@ class TeleportManyPlacesTest {
             |{{Map|name=Wilderness Obelisk|x=3106|y=3794|r=4|caption=South of the [[Lava Maze]]|mtype=square|group=1}}
         """.trimIndent()
         val found = TeleportData.page("Wilderness Obelisk", page)
-        assertTrue(found.any)
+        assertTrue(found.closestOfMany)
         assertEquals(listOf("South-east of the Ferox Enclave", "East of the Graveyard of Shadows",
             "South of the Wilderness God Wars Dungeon entrance", "South of the Lava Maze"), found.spots.map { it.label })
         assertEquals(listOf(3620, 3667, 3732, 3794), found.spots.map { it.y })
@@ -132,7 +132,7 @@ class TeleportManyPlacesTest {
             {{Map|align=right|width=250|height=400|zoom=1|x=1640|y=3911}}
         """.trimIndent()
         val found = TeleportData.page("Wintertodt", page)
-        assertFalse(found.any)
+        assertFalse(found.closestOfMany)
         assertEquals(listOf("Wintertodt, north", "Wintertodt, south"), found.spots.map { it.label })
     }
 
@@ -145,7 +145,7 @@ class TeleportManyPlacesTest {
             {{LocLine|name = Guard|location = [[Edgeville]]|levels = 21|plane = 0|x:3109,y:3513}}
         """.trimIndent()
         val found = TeleportData.page("Guard", page)
-        assertFalse(found.any)
+        assertFalse(found.closestOfMany)
         assertEquals(listOf("Ardougne", "Falador", "Edgeville"), found.spots.map { it.label })
     }
 
@@ -189,7 +189,7 @@ class TeleportManyPlacesTest {
     @Test
     fun aNetworksPlacesAreItsOwnStops() {
         val page = TeleportData.stations(listOf(ringDkr, canoe, glory, ringBlr, varrock), "Fairy ring")!!
-        assertTrue(page.any)
+        assertTrue(page.closestOfMany)
         assertEquals(listOf("Fairy ring DKR", "Fairy ring BLR"), page.spots.map { it.label })
         assertEquals("Canoe", TeleportData.network("canoe"))
         assertEquals("Hot air balloon", TeleportData.network("Balloon transport system"))

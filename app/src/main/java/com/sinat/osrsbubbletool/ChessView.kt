@@ -511,7 +511,7 @@ class ChessScreen(
         val w = tray.width(); val h = tray.height()
         if (w <= 0f) return
         val k = corner * 1.1f
-        val r = dp(WINDOW_CORNER_DP)
+        val r = dp(BubbleService.WINDOW_CORNER_DP.toFloat())   // as rounded as the tool windows
         val line = dp(1f)
         // the frame, with rounded corners like the tool windows
         paint.style = Paint.Style.FILL
@@ -577,7 +577,6 @@ class ChessScreen(
         private const val ARROW = 2
         private const val CLOSE = 3
         private const val BAR = 4
-        private const val WINDOW_CORNER_DP = 12f   // as rounded as the tool windows (BubbleService.WINDOW_CORNER_DP)
         // the top bar's writing: normal, a win (green) and a loss or check (red), in the app's colours
         val TEXT get() = Palette.TEXT
         val GOOD get() = Palette.OK

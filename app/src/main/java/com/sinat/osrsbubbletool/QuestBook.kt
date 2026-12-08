@@ -33,17 +33,19 @@ object QuestBook {
     class DiaryTier(val tier: String, val requirements: List<Req>, val rewards: List<String>, val tasks: List<DiaryTask>)
     class Diary(val region: String, val tiers: List<DiaryTier>)
 
-    val quests: List<QuestInfo> by lazy { load().first }
-    val diaries: List<Diary> by lazy { load().second }
+    // Read from QuestData once, the first time anything asks (about 400 KB of writing to go through, so the Quest
+    // Helper has it read on a worker thread: isLoaded). Only one thread reads it; any other waits for it.
+    private val loaded = lazy { load() }
+    val isLoaded: Boolean get() = loaded.isInitialized()
+    fun readNow() { loaded.value }
+
+    val quests: List<QuestInfo> get() = loaded.value.first
+    val diaries: List<Diary> get() = loaded.value.second
     private val byName: Map<String, QuestInfo> by lazy { quests.associateBy { it.name } }
 
     fun quest(name: String): QuestInfo? = byName[name]
 
-    private var loaded: Pair<List<QuestInfo>, List<Diary>>? = null
-
-    @Synchronized
     private fun load(): Pair<List<QuestInfo>, List<Diary>> {
-        loaded?.let { return it }
         val root = JSONObject(QuestData.json)
         val q = root.getJSONArray("quests")
         val quests = List(q.length()) { i ->
@@ -67,7 +69,7 @@ object QuestBook {
                     })
             })
         }
-        return (quests to diaries).also { loaded = it }
+        return quests to diaries
     }
 
     // Every item the tier's unfinished tasks need (all tasks if the account isn't synced: done = null), each once,
@@ -215,6 +217,9 @@ object QuestBook {
     // The requirements you definitely don't meet (boostable skills count as met)
     fun missing(reqs: List<Req>, data: Account?): List<Req> =
         reqs.filter { r -> check(r, data).met.let { it == Met.NO || (it == Met.PARTLY && r is Req.QuestDone) } }
+
+    // The wiki's guide to a quest: its quick guide, or a miniquest's main page (miniquests have no quick guides)
+    fun guideUrl(name: String): String = wikiUrl(if (quest(name)?.miniquest == true) name else "$name/Quick_guide")
 
     fun wikiUrl(page: String): String =
         "https://oldschool.runescape.wiki/w/" + java.net.URLEncoder.encode(page.replace(' ', '_'), "UTF-8")

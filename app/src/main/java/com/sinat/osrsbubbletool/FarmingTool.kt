@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.net.toUri
+import androidx.core.view.doOnLayout
 import java.util.Calendar
 import java.util.Date
 
@@ -146,7 +147,7 @@ class FarmingTool(private val context: Context) {
         }
 
         // Adding timers: the choices come first, so they're in view straight away
-        // (UI trial: the choices and the timers are ruled tables; a timer that's ready is in the gold "do this now" box)
+        // (the choices and the timers are ruled tables; a timer that's ready is in the gold "do this now" box)
         if (addingTimer) {
             val choose = ui.table("Choose a timer")
             for (kind in FarmingTimers.KINDS) choose.addView(kindRow(kind))
@@ -197,7 +198,7 @@ class FarmingTool(private val context: Context) {
         val details = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)   // (UI trial: tighter rows, one line between each)
+            minimumHeight = dp(52)   // (tight rows, one line between each)
             setPadding(dp(8), dp(4), dp(4), dp(4))
             addView(ui.oneLine(ui.text(kind.label, 14f, Palette.TEXT, 600)))
             if (hasCrops) addView(LinearLayout(context).apply {
@@ -264,7 +265,17 @@ class FarmingTool(private val context: Context) {
             addView(top)
             if (choosingCropFor == t.id && showCropsNext) {
                 showCropsNext = false
-                post { scroll.smoothScrollTo(0, this.top) }
+                // once the row has its place, scroll it to the top: its place in the whole scrolling list is its own
+                // place in the Timers table plus the table's place in the list (anything above the table counts too)
+                doOnLayout { row ->
+                    var y = 0
+                    var v: View = row
+                    while (v !== scroll) {
+                        y += v.top
+                        v = v.parent as? View ?: return@doOnLayout   // (taken off the screen meanwhile)
+                    }
+                    scroll.smoothScrollTo(0, y)
+                }
             }
             if (choosingCropFor == t.id) {
                 kind.crops.forEachIndexed { i, c -> addView(cropRow(c, kind, picked = i == t.crop) {

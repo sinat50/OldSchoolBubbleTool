@@ -1,8 +1,6 @@
 package com.sinat.osrsbubbletool
 
 import android.content.Context
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -10,7 +8,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.core.content.edit
 import com.sinat.osrsbubbletool.QuestSolvers as S
@@ -19,33 +16,46 @@ import com.sinat.osrsbubbletool.QuestSolvers as S
 // while the bubble is running, so you can close the window and come back to it.
 class QuestSolverViews(private val context: Context, private val refresh: () -> Unit) {
 
-    private val choices = HashMap<String, Int>()          // which option is picked in each question
-    private val texts = HashMap<String, String>()         // what's typed in each box
-    private val keyReadings = ArrayList<S.Reading>()
-    private val mageReadings = ArrayList<S.Reading>()
-    private val prefs = context.getSharedPreferences("quest_helper", Context.MODE_PRIVATE)
+    companion object {
+        // What's been entered is kept here, not in the tool, so it outlives the tools being rebuilt when dark mode or
+        // the text size changes (the bubble lets it go when it closes: forget). Used on the main thread only.
+        private val choices = HashMap<String, Int>()          // which option is picked in each question
+        private val texts = HashMap<String, String>()         // what's typed in each box
+        private val keyReadings = ArrayList<S.Reading>()
+        private val mageReadings = ArrayList<S.Reading>()
+
+        // The bubble closed: start fresh next time
+        fun forget() {
+            choices.clear(); texts.clear(); keyReadings.clear(); mageReadings.clear()
+        }
+    }
+
+    private val prefs = context.getSharedPreferences(QuestHelperTool.PREFS, Context.MODE_PRIVATE)
 
     private val ui = Ui(context)
     private fun dp(v: Int) = ui.dp(v)
 
     // Adds the solver's questions and answer to the page
-    fun build(solver: String, column: LinearLayout) {
+    // (every solver must be listed here: the build stops if one is missing)
+    fun build(solver: QuestPuzzles.Solver, column: LinearLayout) {
         when (solver) {
-            "potion" -> potion(column)
-            "dice" -> dice(column)
-            "crypt" -> crypt(column)
-            "tomb" -> tomb(column)
-            "metal_door" -> metalDoor(column)
-            "hod_chest" -> hodChest(column)
-            "baxtorian" -> baxtorian(column)
-            "sins_grid" -> sinsGrid(column)
-            "enchanted_key" -> hotCold(column, key = true)
-            "mage_arena" -> hotCold(column, key = false)
-            "rift_tracker" -> riftTracker(column)
-            "cloud_tracker" -> cloudTracker(column)
-            "growth_tracker" -> orderTracker(column, "growth", listOf("South-west", "North-west", "North-east", "South-east"))
-            "discs" -> discs(column)
-            "tumblers" -> tumblers(column)
+            QuestPuzzles.Solver.POTION -> potion(column)
+            QuestPuzzles.Solver.DICE -> dice(column)
+            QuestPuzzles.Solver.CRYPT -> crypt(column)
+            QuestPuzzles.Solver.TOMB -> tomb(column)
+            QuestPuzzles.Solver.METAL_DOOR -> metalDoor(column)
+            QuestPuzzles.Solver.HOD_CHEST -> hodChest(column)
+            QuestPuzzles.Solver.BAXTORIAN -> baxtorian(column)
+            QuestPuzzles.Solver.SINS_GRID -> sinsGrid(column)
+            QuestPuzzles.Solver.ENCHANTED_KEY -> hotCold(column, HotColdSearch("k", S.KEY_SPOTS, S.KEY_PLACES, S.KEY_TEMPERATURES,
+                keyReadings, question = "What did the key say?", found = "Dig here:", tickOff = true))
+            QuestPuzzles.Solver.MAGE_ARENA -> hotCold(column, HotColdSearch("m", S.MAGE_SPOTS, S.MAGE_PLACES, S.MAGE_TEMPERATURES,
+                mageReadings, question = "What did the symbol say?", found = "The boss is here:",
+                note = "The bosses move about every 25 minutes, so clear the readings when you start looking for the next one."))
+            QuestPuzzles.Solver.RIFT_TRACKER -> riftTracker(column)
+            QuestPuzzles.Solver.CLOUD_TRACKER -> cloudTracker(column)
+            QuestPuzzles.Solver.DISCS -> discs(column)
+            QuestPuzzles.Solver.TUMBLERS -> tumblers(column)
         }
     }
 
@@ -193,9 +203,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                         gravity = Gravity.CENTER
                         row.forEach { on ->
                             addView(View(context).apply {
-                                background = GradientDrawable().apply {
-                                    setColor(if (on) Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(Ui.CORNER).toFloat()
-                                }
+                                background = ui.box(if (on) Palette.TAG_GREEN else Palette.BG)
                             }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                         }
                     })
@@ -210,35 +218,46 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
         update()
     }
 
-    // The Enchanted Key and Mage Arena II: say roughly where you are and how hot it is
-    private fun hotCold(c: LinearLayout, key: Boolean) {
-        val readings = if (key) keyReadings else mageReadings
-        val places = if (key) S.KEY_PLACES else S.MAGE_PLACES
-        val temps = if (key) S.KEY_TEMPERATURES else S.MAGE_TEMPERATURES
-        var spots = if (key) S.KEY_SPOTS else S.MAGE_SPOTS
+    // What one hot-and-cold search is made of: The Enchanted Key's or Mage Arena II's
+    private class HotColdSearch(
+        val id: String,                         // ends the names its two picks are kept under ("hc_place_k")
+        val spots: List<S.Place>,               // where it can be
+        val places: List<S.Place>,              // where you might be standing
+        val temps: List<S.Temperature>,         // what the item can say
+        val readings: MutableList<S.Reading>,   // the readings added so far
+        val question: String,                   // asks what the item said
+        val found: String,                      // over the one place left
+        val tickOff: Boolean = false,           // places you've dug up can be ticked off (kept even if you close the app)
+        val note: String? = null                // shown above the readings
+    )
 
-        if (key) {
+    // The Enchanted Key and Mage Arena II: say roughly where you are and how hot it is
+    private fun hotCold(c: LinearLayout, search: HotColdSearch) {
+        val readings = search.readings
+        var spots = search.spots
+
+        if (search.tickOff) {
             c.addView(label("Tick the places you've already dug up:", 13f, bold = true), full(8))
-            S.KEY_SPOTS.forEachIndexed { i, spot ->
+            search.spots.forEachIndexed { i, spot ->
                 val found = prefs.getBoolean("key_found_$i", false)
                 c.addView(pick(spot.name, found) {
                     prefs.edit { putBoolean("key_found_$i", !found) }; refresh()
                 }.apply { textSize = 12f; gravity = Gravity.START or Gravity.CENTER_VERTICAL }, full(2))
             }
-            spots = S.KEY_SPOTS.filterIndexed { i, _ -> !prefs.getBoolean("key_found_$i", false) }
-        } else {
-            c.addView(label("The bosses move about every 25 minutes, so clear the readings when you start looking for the next one.", 12f)
-                .apply { setTextColor(Palette.MUTED) }, full(6))
+            spots = search.spots.filterIndexed { i, _ -> !prefs.getBoolean("key_found_$i", false) }
         }
+        search.note?.let { c.addView(label(it, 12f).apply { setTextColor(Palette.MUTED) }, full(6)) }
 
+        val placeKey = "hc_place_${search.id}"
+        val tempKey = "hc_temp_${search.id}"
         c.addView(label("Add a reading: where are you, roughly?", 13f, bold = true), full(10))
-        val place = choiceGrid(c, if (key) "hc_place_k" else "hc_place_m", places.map { it.name }, perRow = 2)
-        c.addView(label(if (key) "What did the key say?" else "What did the symbol say?", 13f, bold = true), full(8))
-        val temp = choiceGrid(c, if (key) "hc_temp_k" else "hc_temp_m", temps.map { it.text }, perRow = 3)
+        val place = choiceGrid(c, placeKey, search.places.map { it.name }, perRow = 2)
+        c.addView(label(search.question, 13f, bold = true), full(8))
+        val temp = choiceGrid(c, tempKey, search.temps.map { it.text }, perRow = 3)
         c.addView(button("Add this reading", GOLD) {
             if (place >= 0 && temp >= 0) {
-                readings.add(S.Reading(places[place], temps[temp]))
-                choices.remove(if (key) "hc_place_k" else "hc_place_m"); choices.remove(if (key) "hc_temp_k" else "hc_temp_m")
+                readings.add(S.Reading(search.places[place], search.temps[temp]))
+                choices.remove(placeKey); choices.remove(tempKey)
                 refresh()
             }
         }.apply { alpha = if (place >= 0 && temp >= 0) 1f else 0.5f }, full(6))
@@ -254,7 +273,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
             addView(label(when {
                 readings.isEmpty() -> "It could be any of these:"
                 fits.isEmpty() -> "Nothing fits every reading. Clear them and try again."
-                fits.size == 1 -> if (key) "Dig here:" else "The boss is here:"
+                fits.size == 1 -> search.found
                 else -> "It's one of these (most likely first):"
             }, 13f, bold = true))
             fits.forEach { addView(label("• " + it.name, 13f).apply { if (fits.size == 1) setTextColor(Palette.OK) }, full(2)) }
@@ -305,7 +324,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
                         addView(button("Reset", DANGER) { save(order, wrong + r) }.apply { textSize = 12f })
                     } else {
-                        // tapped ✗ by mistake: put it back, without losing the order found so far
+                        // tapped Reset by mistake: put it back, without losing the order found so far
                         addView(button("Undo") { save(order, wrong - r) }.apply { textSize = 12f })
                     }
                 }, full(3))
@@ -353,9 +372,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                     for (row in 0 until 8) addView(LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
                         for (col in 0 until 4) addView(View(context).apply {
-                            background = GradientDrawable().apply {
-                                setColor(if (path[row * 4 + col] == '1') Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(Ui.CORNER).toFloat()
-                            }
+                            background = ui.box(if (path[row * 4 + col] == '1') Palette.TAG_GREEN else Palette.BG)
                         }, LinearLayout.LayoutParams(dp(30), dp(22)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                     })
                 }
@@ -523,11 +540,11 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
         addView(label(b, 13f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f))
     }
 
-    // The answer: a lighter block, no outline
+    // The answer: a lighter block in a thin ruled outline
     private fun card(fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(8), dp(10), dp(10))
-        background = GradientDrawable().apply { setColor(Palette.RAISED); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
+        background = ui.box(Palette.RAISED, Palette.RULE)
         fill()
     }
 
@@ -541,8 +558,8 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
     private fun button(text: String, style: Ui.ButtonStyle = PLAIN, onClick: () -> Unit) =
         ui.button(text, style, onClick).apply { minWidth = 0; minimumWidth = 0 }
 
-    // An option to pick (or tick): the picked one is filled in the header colour with a drawn tick, like every picked
-    // option (UI trial: gold is kept for "do this now")
+    // An option to pick (or tick): the picked one gets the charcoal fill and a drawn tick, like every picked option
+    // (gold is kept for "do this now")
     private fun pick(text: String, on: Boolean, onClick: () -> Unit) =
         button(text, PLAIN, onClick).apply { ui.pickLook(this, text, on, Palette.RAISED) }
 

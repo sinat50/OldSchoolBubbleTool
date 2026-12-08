@@ -18,7 +18,7 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class ZenScreen(
     context: Context,
-    private val garden: SandGardenView,   // the tray of sand, filling the screen
+    private val garden: SandGardenView,   // the tray of sand (the view fills the window; the tray sits in its top-left corner)
     private val dock: View,               // the icons, with any open slider and the pattern's name above them
 ) : FrameLayout(context) {
 
@@ -96,7 +96,8 @@ class ZenScreen(
 }
 
 // A round icon for the Zen Garden's controls, drawn in code (sharp at any size): the tools, Undo, Smooth,
-// brightness, volume, settings and help.
+// brightness, volume, settings and help. Brightness and settings are the app's own sun and gear (Icons), and the
+// help's "?" is in the app's writing (PT Sans).
 @SuppressLint("ViewConstructor")
 class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context) {
 
@@ -126,10 +127,18 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
     private val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         textAlign = android.graphics.Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        typeface = Ui(context).font(700)
+    }
+    // the app's own line icons, a touch bolder than in the app's windows to sit with the rest of these
+    private val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
     }
     private val lines = android.graphics.Path()     // drawn as lines
     private val shapes = android.graphics.Path()    // filled in
+    private val appIcon = android.graphics.Path()   // one of the app's icons (Icons), drawn in `outline`
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -138,8 +147,7 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
 
     // The drawing, in a box from -1 to 1 each way around the middle
     private fun rebuild() {
-        lines.reset(); shapes.reset()
-        shapes.fillType = android.graphics.Path.FillType.WINDING
+        lines.reset(); shapes.reset(); appIcon.reset()
         val c = width / 2f
         val g = width * 0.27f
         if (g <= 0f) return
@@ -149,6 +157,14 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
         fun y(v: Float) = c + v * g
         fun line(x0: Float, y0: Float, x1: Float, y1: Float) { lines.moveTo(x(x0), y(y0)); lines.lineTo(x(x1), y(y1)) }
         fun dot(cx: Float, cy: Float, r: Float) = shapes.addCircle(x(cx), y(cy), r * g, android.graphics.Path.Direction.CW)
+        // the app's icon `name`, from its 24 x 24 grid: the 20 middle squares its drawings fill become the box
+        fun shared(name: String) {
+            val k = g / 10f
+            val path = androidx.core.graphics.PathParser.createPathFromPathData(Icons.path(name))
+            path.transform(android.graphics.Matrix().apply { setScale(k, k); postTranslate(c - 12 * k, c - 12 * k) })
+            appIcon.addPath(path)
+            outline.strokeWidth = 2.2f * k
+        }
         fun poly(vararg p: Float) {
             shapes.moveTo(x(p[0]), y(p[1]))
             for (i in 2 until p.size step 2) shapes.lineTo(x(p[i]), y(p[i + 1]))
@@ -220,14 +236,7 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
                 lines.lineTo(x(ex(split, wide)), y(ey(split, wide)))
                 dot(-0.85f, 0.78f, 0.08f); dot(-0.5f, 0.9f, 0.07f); dot(-0.18f, 0.86f, 0.06f)
             }
-            LIGHT -> {
-                dot(0f, 0f, 0.38f)
-                for (k in 0 until 8) {
-                    val a = Math.toRadians(k * 45.0)
-                    line((0.62 * kotlin.math.cos(a)).toFloat(), (0.62 * kotlin.math.sin(a)).toFloat(),
-                        (0.95 * kotlin.math.cos(a)).toFloat(), (0.95 * kotlin.math.sin(a)).toFloat())
-                }
-            }
+            LIGHT -> shared("sun")
             VOLUME -> {
                 poly(-0.9f, -0.3f, -0.5f, -0.3f, 0f, -0.75f, 0f, 0.75f, -0.5f, 0.3f, -0.9f, 0.3f)
                 if (muted) { line(0.3f, -0.35f, 0.9f, 0.35f); line(0.3f, 0.35f, 0.9f, -0.35f) }
@@ -236,18 +245,7 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
                     lines.addArc(x(-0.75f), y(-0.8f), x(0.85f), y(0.8f), -50f, 100f)
                 }
             }
-            GEAR -> {
-                // eight teeth around a ring, with a hole in the middle
-                for (k in 0 until 32) {
-                    val a = Math.toRadians(k * 360.0 / 32 - 360.0 / 64)
-                    val r = if (k % 4 < 2) 0.95 else 0.7
-                    val px = (r * kotlin.math.cos(a)).toFloat(); val py = (r * kotlin.math.sin(a)).toFloat()
-                    if (k == 0) shapes.moveTo(x(px), y(py)) else shapes.lineTo(x(px), y(py))
-                }
-                shapes.close()
-                shapes.addCircle(x(0f), y(0f), 0.32f * g, android.graphics.Path.Direction.CW)
-                shapes.fillType = android.graphics.Path.FillType.EVEN_ODD   // the middle is a hole
-            }
+            GEAR -> shared("gear")
         }
     }
 
@@ -258,6 +256,7 @@ class ZenIcon(context: Context, kind: Int, private val fill: Int) : View(context
         canvas.drawCircle(c, c, c, back)
         canvas.drawPath(shapes, solid)
         canvas.drawPath(lines, ink)
+        canvas.drawPath(appIcon, outline)
         if (kind == HELP) canvas.drawText("?", c, c - (text.descent() + text.ascent()) / 2, text)
     }
 }

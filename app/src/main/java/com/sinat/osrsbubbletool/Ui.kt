@@ -18,8 +18,8 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 
 // The app's building blocks: writing, buttons, icons and the ripple when you tap. Every screen is made from these, so
-// they all match and a change here reaches every one of them. (UI trial: the fan-site guide look, in PT Sans, with
-// square corners, thin ruled outlines and one gold box for "do this now".)
+// they all match and a change here reaches every one of them. (The Warm Charcoal look: PT Sans writing, nearly square
+// corners, thin ruled outlines, charcoal header bars, and gold kept for the one "do this now" box.)
 class Ui(val context: Context) {
 
     // GOLD: the screen's main action. PLAIN: everything else. DANGER: stop, delete and the like.
@@ -55,7 +55,7 @@ class Ui(val context: Context) {
     // A quick ripple where you tap, on top of the view's own colour (fill = null: no colour of its own), with a thin
     // outline in `outline` if given
     fun press(view: View, fill: Int?, radius: Int = 0, outline: Int? = null) {
-        val corner = dp(minOf(radius, CORNER)).toFloat()   // (the trial look keeps every corner nearly square)
+        val corner = dp(minOf(radius, CORNER)).toFloat()   // (every corner is kept nearly square)
         val shape = if (fill == null && outline == null) null else GradientDrawable().apply {
             setColor(fill ?: Color.TRANSPARENT)
             if (outline != null) setStroke(dp(1), outline)
@@ -150,9 +150,14 @@ class Ui(val context: Context) {
         orientation = LinearLayout.VERTICAL
         background = box(Palette.SURFACE, Palette.RULE)
         setPadding(dp(1), dp(1), dp(1), dp(1))
-        dividerDrawable = GradientDrawable().apply { setColor(Palette.RULE); setSize(1, dp(1)) }
-        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        ruled(this)
         if (header != null) addView(headBar(header))
+    }
+
+    // A thin 1 dp line in the rule grey between every row of a column (a table, the menu, the main screen's list)
+    fun ruled(column: LinearLayout) {
+        column.dividerDrawable = GradientDrawable().apply { setColor(Palette.RULE); setSize(1, dp(1)) }
+        column.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
     }
 
     // A drawn mark for a state: "check" (done, met), "close" (missing), "dot" (to do, not known), in `colour`
@@ -207,8 +212,9 @@ class Ui(val context: Context) {
     }
 
     // A row of options to pick one of; the picked one is charcoal with white writing and a drawn tick (tick = false: no
-    // tick, where the words are already short and tight, like the diary tiers)
-    fun <T> choices(options: List<Pair<T, String>>, picked: T, tick: Boolean = true, onPick: (T) -> Unit) = LinearLayout(context).apply {
+    // tick, where the words are already short and tight, like the diary tiers). wide: an option with longer words
+    // ("Match phone"), given a little more of the row than the others.
+    fun <T> choices(options: List<Pair<T, String>>, picked: T, tick: Boolean = true, wide: T? = null, onPick: (T) -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         background = box(Palette.RAISED, Palette.RULE)
         var now = picked
@@ -220,7 +226,7 @@ class Ui(val context: Context) {
                 look()
                 onPick(value)
             }
-            addView(cells[i], LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(cells[i], LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, if (wide != null && value == wide) 1.6f else 1f))
         }
         look()
     }
@@ -268,7 +274,7 @@ class Ui(val context: Context) {
 
     companion object {
         const val TAP_SIZE = 44   // the smallest a button can be, in dp
-        const val CORNER = 2      // how rounded corners are, in dp: nearly square in the trial look
+        const val CORNER = 2      // how rounded corners are, in dp: nearly square (the tool windows and menu too)
         private val fonts = HashMap<Int, Typeface>()   // (each weight is only made once)
     }
 }

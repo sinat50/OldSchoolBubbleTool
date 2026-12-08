@@ -170,24 +170,25 @@ class ScreenCapturer(
     // Makes the capture match the screen again (after the phone turns), without starting over
     fun matchScreenSize() {
         touch()
-        if (singleApp()) return   // Android tells us the game's size itself
+        if (singleAppScreen() != null) return   // Android tells us the game's size itself
         val (w, h, _) = screenSize()
         resizeTo(w, h)
     }
 
-    // True when only one app is shared and its window is smaller than the screen. (A single app
-    // that fills the screen is treated just like the whole screen.)
-    private fun singleApp(): Boolean {
-        if (contentW <= 0 || contentH <= 0) return false
+    // When only one app is shared and its window is smaller than the screen: the screen's size (width to height), so
+    // a look needs to ask for it only once. Otherwise null. (A single app that fills the screen is treated just like
+    // the whole screen; and with the whole screen shared the size isn't asked for at all.)
+    private fun singleAppScreen(): Pair<Int, Int>? {
+        if (contentW <= 0 || contentH <= 0) return null
         val (w, h, _) = screenSize()
-        return !((contentW == w && contentH == h) || (contentW == h && contentH == w))
+        return if ((contentW == w && contentH == h) || (contentW == h && contentH == w)) null else w to h
     }
 
-    // Where the shared app's top-left corner is on the screen. Android doesn't say, so it's
+    // Where the shared app's top-left corner is on the screen (w x h). Android doesn't say, so it's
     // worked out from the gap: a game moved aside for the camera cutout sits next to it,
-    // otherwise it's centred.
-    private fun contentOffset(cw: Int, ch: Int): Pair<Int, Int> {
-        val (w, h, _) = screenSize()
+    // otherwise it's centred. (The cutout is looked up every time: turning the phone right round
+    // moves it to the other side without changing the screen's size.)
+    private fun contentOffset(cw: Int, ch: Int, w: Int, h: Int): Pair<Int, Int> {
         val dx = (w - cw).coerceAtLeast(0)
         val dy = (h - ch).coerceAtLeast(0)
         var left = 0; var right = 0; var top = 0; var bottom = 0
@@ -224,16 +225,23 @@ class ScreenCapturer(
         old?.close()
     }
 
-    // The newest picture of the screen, or null if nothing has changed since the last one
-    fun grab(): Bitmap? {
+    // How grab, sample and copy all start: the capture is used (so it runs, and pauses again later), and the newest
+    // screen image is taken from it. Null while the shared game is hidden, or if nothing has changed since the last one.
+    // The caller closes the image.
+    private fun latestImage(): android.media.Image? {
         touch()
         if (!visible) { drain(); return null }   // the shared game is hidden
         val r = reader ?: return null
-        val image = try {
+        return try {
             r.acquireLatestImage()
         } catch (e: Exception) {
             null
-        } ?: return null
+        }
+    }
+
+    // The newest picture of the screen, or null if nothing has changed since the last one
+    fun grab(): Bitmap? {
+        val image = latestImage() ?: return null
         try {
             val plane = image.planes[0]
             val pixelStride = plane.pixelStride
@@ -244,10 +252,11 @@ class ScreenCapturer(
             val rowBytes = iw * pixelStride
             // Only the game shared: the picture is placed where the game sits on the screen, the rest left black
             var w = iw; var h = ih; var ox = 0; var oy = 0
-            if (singleApp()) {
-                val (sw, sh, _) = screenSize()
+            val screen = singleAppScreen()
+            if (screen != null) {
+                val (sw, sh) = screen
                 if (iw <= sw && ih <= sh) {   // (bigger: the phone is mid-turn, so it's used as it is)
-                    val (x, y) = contentOffset(iw, ih)
+                    val (x, y) = contentOffset(iw, ih, sw, sh)
                     if (x + iw <= sw && y + ih <= sh) { w = sw; h = sh; ox = x; oy = y }
                 }
             }
@@ -328,14 +337,7 @@ class ScreenCapturer(
     }
 
     fun <T> sample(block: (Frame) -> T): T? {
-        touch()
-        if (!visible) { drain(); return null }
-        val r = reader ?: return null
-        val image = try {
-            r.acquireLatestImage()
-        } catch (e: Exception) {
-            null
-        } ?: return null
+        val image = latestImage() ?: return null
         image.use {
             return block(frameOf(image, image.planes[0].buffer))
         }
@@ -345,10 +347,11 @@ class ScreenCapturer(
     // sits on the screen when only the game is shared
     private fun frameOf(image: android.media.Image, buffer: java.nio.ByteBuffer): Frame {
         val plane = image.planes[0]
-        if (singleApp()) {
-            val (w, h, _) = screenSize()
+        val screen = singleAppScreen()
+        if (screen != null) {
+            val (w, h) = screen
             if (image.width <= w && image.height <= h) {
-                val (ox, oy) = contentOffset(image.width, image.height)
+                val (ox, oy) = contentOffset(image.width, image.height, w, h)
                 return Frame(buffer, plane.rowStride, plane.pixelStride, w, h, ox, oy, image.width, image.height)
             }
         }
@@ -366,14 +369,7 @@ class ScreenCapturer(
     // likes: the capture's own image is let go at once, and the capture can pause, rest or change size meanwhile
     // without pulling the pixels from under it. Null if nothing changed (as `sample`).
     fun copy(store: FrameStore): Frame? {
-        touch()
-        if (!visible) { drain(); return null }
-        val r = reader ?: return null
-        val image = try {
-            r.acquireLatestImage()
-        } catch (e: Exception) {
-            null
-        } ?: return null
+        val image = latestImage() ?: return null
         image.use {
             return try {
                 val src = image.planes[0].buffer.duplicate()

@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -154,7 +153,7 @@ class MainActivity : Activity() {
             addView(mainHero(), matchWidth(12))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply { setColor(Palette.SURFACE); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
+                background = ui.box(Palette.SURFACE, Palette.RULE)
                 clipToOutline = true
                 addView(mainList())
                 addView(mainLinks())
@@ -236,7 +235,7 @@ class MainActivity : Activity() {
     // The main screen's list of pages
     private fun mainList() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        // (UI trial: a navy bar over the list and a thin ruled line between rows, like a fan site's menu box)
+        // (a charcoal bar over the list and a thin ruled line between rows, like a fan site's menu box)
         addView(ui.headBar("Old School Bubble Tool", 13f).apply { minHeight = dp(36) })
         val rows = mutableListOf(
             mainRow("sync", "Bubble Sync") { show(Screen.SYNC) },   // your quests, levels and diaries, without starting the bubble
@@ -247,12 +246,11 @@ class MainActivity : Activity() {
             val state = ui.text("", 12f, Palette.MUTED, 600)
             updateStatus = state
             styleUpdateButton()
-            rows += mainRow("download", "Updates", state) { openReleasePage() }
+            rows += mainRow("download", "Updates", state) { tapUpdates() }
         } else updateStatus = null
         rows += mainRow("doc", "Legal") { show(Screen.LEGAL) }
         rows.forEach { addView(it) }
-        dividerDrawable = GradientDrawable().apply { setColor(Palette.RULE); setSize(1, dp(1)) }
-        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        ui.ruled(this)
     }
 
     private fun mainRow(icon: String, title: String, status: TextView? = null, onClick: () -> Unit) = LinearLayout(this).apply {
@@ -271,7 +269,7 @@ class MainActivity : Activity() {
     // The Ko-fi and Discord links, always in view
     private fun mainLinks() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setBackgroundColor(Palette.HEAD)   // (UI trial: a navy footer bar)
+        setBackgroundColor(Palette.HEAD)   // (a charcoal footer bar)
         fun link(icon: String, words: String, onClick: () -> Unit) = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -303,22 +301,31 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun openReleasePage() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, UpdateChecker.RELEASES_PAGE.toUri()))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
+    // The Updates row tapped: with no check that worked yet ("Check now"), it checks now and says how that went;
+    // otherwise it opens the latest release's page
+    private fun tapUpdates() {
+        if (UpdateChecker.state(this) != UpdateChecker.State.NOT_CHECKED) { openReleasePage(); return }
+        updateStatus?.text = "Checking..."
+        UpdateChecker.check(this, now = true) { worked ->
+            if (isDestroyed) return@check
+            styleUpdateButton()
+            if (!worked) updateStatus?.text = "Couldn't check"
         }
     }
 
-    // The owner's Ko-fi page, for anyone who'd like to say thanks
-    private fun openKofi() {
+    // Opens a web page in the phone's browser (or the app that handles it, like Discord), or says it couldn't
+    private fun openPage(address: android.net.Uri, failed: String = "Couldn't open a browser") {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, "https://ko-fi.com/sinat50".toUri()))
+            startActivity(Intent(Intent.ACTION_VIEW, address))
         } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, failed, Toast.LENGTH_SHORT).show()
         }
     }
+
+    private fun openReleasePage() = openPage(UpdateChecker.RELEASES_PAGE.toUri())
+
+    // The owner's Ko-fi page, for anyone who'd like to say thanks
+    private fun openKofi() = openPage("https://ko-fi.com/sinat50".toUri())
 
     // "Report An Issue": a small box asking where to report it, GitHub (the report form) or the Discord server (a chat, the same link as the README's and the release notes')
     private fun chooseWhereToReport() {
@@ -336,21 +343,13 @@ class MainActivity : Activity() {
             // the box's edge like a tool window's (a dark line outside a lighter one), so it shows on the dimmed
             // screen behind it in dark mode too
             window?.setBackgroundDrawable(android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply { setColor(Palette.EDGE); cornerRadius = dp(Ui.CORNER).toFloat() },
-                GradientDrawable().apply { setColor(Palette.BORDER); cornerRadius = dp(Ui.CORNER).toFloat() },
-                GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(Ui.CORNER).toFloat() }
+                ui.box(Palette.EDGE), ui.box(Palette.BORDER), ui.box(Palette.SURFACE)
             )).apply { setLayerInset(1, dp(1), dp(1), dp(1), dp(1)); setLayerInset(2, dp(2), dp(2), dp(2), dp(2)) })
             show()
         }
     }
 
-    private fun openDiscord() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, DISCORD_INVITE.toUri()))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open Discord or a browser", Toast.LENGTH_SHORT).show()
-        }
-    }
+    private fun openDiscord() = openPage(DISCORD_INVITE.toUri(), "Couldn't open Discord or a browser")
 
     // Opens GitHub's "new issue" page with the app's report form (.github/ISSUE_TEMPLATE/report_an_issue.yml),
     // its "Phone and app" box already filled in. The player sees everything before sending it, and can change it.
@@ -359,11 +358,7 @@ class MainActivity : Activity() {
             .appendQueryParameter("template", "report_an_issue.yml")
             .appendQueryParameter("device", deviceDetails())
             .build()
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, address))
-        } catch (e: Exception) {
-            Toast.makeText(this, "Couldn't open a browser", Toast.LENGTH_SHORT).show()
-        }
+        openPage(address)
     }
 
     // The phone and app details that help track down a problem (nothing personal: no account or phone number)
@@ -461,7 +456,7 @@ class MainActivity : Activity() {
 
         addView(permissionCard(
             "Screen capture",
-            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
+            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Mastering Mixology, the Idle Notifier, Better GE, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
             allowed = null, onAllow = null
         ), matchWidth(10))
     }
@@ -513,7 +508,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(Palette.SURFACE); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
+            background = ui.box(Palette.SURFACE, Palette.RULE)
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -583,13 +578,15 @@ class MainActivity : Activity() {
             "It talks to the internet only when you use a tool that needs it: the OSRS Wiki, the DPS and XP calculators, " +
             "GE Prices, the Shooting Star Tracker and Tears of Guthix Worlds load in the app like a browser (they see your internet address and may " +
             "set cookies, as in any browser); the Teleport " +
-            "Finder sends your search words to the wiki; and when the app opens it asks GitHub whether there's a newer " +
+            "Finder sends your search words to the wiki; Better GE asks the OSRS Wiki's Real-time Prices " +
+            "(prices.runescape.wiki) for the prices of the item you're looking at or searched for, one item at a time, " +
+            "saying it's Old School Bubble Tool and which version; and when the app opens it asks GitHub whether there's a newer " +
             "version (you can turn that off in Settings). Bubble Sync uses the camera only while you scan the Bubble Tool " +
             "Sync plugin's QR code, and the account it reads (name, levels, quests and diary tasks) stays on the phone. " +
             "Screenshots are read on the phone and let go straight away. The only ones kept are pictures you save " +
             "with Save picture to phone, and Gear Loadouts' screenshots of your inventory, equipment, rune pouch and " +
             "spellbook, kept inside the app for your loadouts.\n\n" +
-            "Your settings, notes, timers, loadouts (with their screenshots) and synced account are saved on the phone, and go into your phone's normal Android backup if you have that on. Nothing else is stored or sent.")
+            "Your settings, notes, timers, loadouts (with their screenshots), synced account and the Teleport Finder's recent searches are saved on the phone, and go into your phone's normal Android backup if you have that on. Nothing else is stored or sent.")
 
         section("This app's licence",
             "Old School Bubble Tool is free software: (c) 2026 sinat50, licensed under the GNU General Public License, version 3 " +
@@ -730,7 +727,7 @@ class MainActivity : Activity() {
         }
         // (the scroll view stretches short pages to fill the screen, so they can still be centred)
         val root: ViewGroup = ScrollView(this).apply { isFillViewport = true; addView(column) }
-        root.setBackgroundColor(Palette.BG)   // the darkest brown, so the bubble's menu and windows stand out against it
+        root.setBackgroundColor(Palette.BG)   // the deepest shade, so the bubble's menu and windows stand out against it
         keepClearOfBars(root)
         return root
     }
@@ -753,7 +750,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // The top of a page: back to the main screen, and the page's name, on a navy bar (UI trial)
+    // The top of a page: back to the main screen, and the page's name, on a charcoal bar
     private fun pageTop(title: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL

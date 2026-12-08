@@ -6,18 +6,29 @@ package com.sinat.osrsbubbletool
 // data is shared under, CC BY-NC-SA 3.0 (creativecommons.org/licenses/by-nc-sa/3.0).
 object HunterRumours {
 
-    // The guild hunters. Gilman (Novice) can give every rumour.
-    enum class Hunter(val label: String, val tier: String, val level: Int) {
-        GILMAN("Huntmaster Gilman", "Novice", 46),
-        CERVUS("Guild Hunter Cervus", "Adept", 57),
-        ORNUS("Guild Hunter Ornus", "Adept", 57),
-        ACO("Guild Hunter Aco", "Expert", 72),
-        TECO("Guild Hunter Teco", "Expert", 72),
-        WOLF("Guild Hunter Wolf", "Master", 91),
+    // The Hunter Guild's tiers. label: the name as the game writes it (also how the tool saves which one you picked)
+    enum class Tier(val label: String) {
+        NOVICE("Novice"), ADEPT("Adept"), EXPERT("Expert"), MASTER("Master");
+
+        companion object {
+            fun named(label: String?) = entries.firstOrNull { it.label == label }
+        }
     }
 
-    val TIERS = listOf("Novice", "Adept", "Expert", "Master")
-    fun huntersFor(tier: String) = Hunter.entries.filter { it.tier == tier }
+    // The guild hunters. Gilman (Novice) can give every rumour.
+    enum class Hunter(val label: String, val tier: Tier, val level: Int) {
+        GILMAN("Huntmaster Gilman", Tier.NOVICE, 46),
+        CERVUS("Guild Hunter Cervus", Tier.ADEPT, 57),
+        ORNUS("Guild Hunter Ornus", Tier.ADEPT, 57),
+        ACO("Guild Hunter Aco", Tier.EXPERT, 72),
+        TECO("Guild Hunter Teco", Tier.EXPERT, 72),
+        WOLF("Guild Hunter Wolf", Tier.MASTER, 91);
+
+        // just the name ("Cervus"), as on the tool's buttons
+        val shortName: String get() = label.substringAfterLast(' ')
+    }
+
+    fun huntersFor(tier: Tier) = Hunter.entries.filter { it.tier == tier }
 
     class Place(val name: String, val travel: List<String>, val note: String? = null)
 
@@ -29,8 +40,7 @@ object HunterRumours {
         val method: Method,
         val hunters: Set<Hunter>,
         val places: List<Place>,
-        val requires: String? = null,
-        val note: String? = null
+        val requires: String? = null
     )
 
     // ---------------- What to bring, by hunting method ----------------

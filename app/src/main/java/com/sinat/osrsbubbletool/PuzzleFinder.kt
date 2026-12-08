@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 // November 2026), but not the empty space, which is always the same dark brown.
 object PuzzleFinder {
 
-    private const val GRID = 5
+    private const val GRID = TileMatcher.GRID
     private const val MIN_LINE = 40          // a line between tiles is at least this long (in half-size pixels)
     private const val MAX_LINE_WIDTH = 8     // and at most this thick
     private const val FRAME_SPOTS_NEEDED = 8 // of the 12 spots around the tiles, for the frame to count as there
@@ -202,9 +202,7 @@ object PuzzleFinder {
         for (i in before.indices) {
             val a = before[i]; val b = after[i]
             if (a < 0 || b < 0) continue
-            val change = abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) +
-                abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
-            if (change > 12) changed += i / LOOK_SPOTS.size
+            if (colourChange(a, b) > 12) changed += i / LOOK_SPOTS.size
         }
         return changed
     }
@@ -260,14 +258,14 @@ object PuzzleFinder {
             val x = spots[i * 2]
             val y = spots[i * 2 + 1]
             if (colours[i] < 0 || x !in 0 until p.width || y !in 0 until p.height) continue
-            val c = p.rgb(x, y)
-            val was = colours[i]
-            val change = abs(((c shr 16) and 0xFF) - ((was shr 16) and 0xFF)) +
-                abs(((c shr 8) and 0xFF) - ((was shr 8) and 0xFF)) + abs((c and 0xFF) - (was and 0xFF))
-            if (change <= FRAME_CHANGE) same++
+            if (colourChange(p.rgb(x, y), colours[i]) <= FRAME_CHANGE) same++
         }
         return same >= FRAME_SPOTS_NEEDED
     }
+
+    // How far apart two colours are: the red, green and blue differences added up
+    private fun colourChange(a: Int, b: Int) = abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) +
+        abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
 
     // 12 spots in the middle of the frame, just outside the tiles (3 on each side), as x, y, x, y...
     private fun frameSpots(tiles: Box): IntArray {
@@ -296,4 +294,149 @@ object PuzzleFinder {
     // Just inside the tile's edge, clear of the biggest guide dot (radius 0.28 of a tile)
     private val RING = listOf(0.15f to 0.15f, 0.5f to 0.13f, 0.85f to 0.15f, 0.13f to 0.5f,
         0.87f to 0.5f, 0.15f to 0.85f, 0.5f to 0.87f, 0.85f to 0.85f)
+}
+
+// Follows your moves while the Puzzle Box guide shows: PuzzleBoxTool hands it every look at the puzzle and does what
+// it says. It keeps the plan, how far along it you are, where the empty space is and the board as it is now. No Android
+// parts, so it's tested on the PC (MoveFollowerTest). `settleMs`: a move off the plan counts once seen twice, or after
+// this long; `lookahead`: how many planned moves ahead a fast tapper can get.
+class MoveFollower(settleMs: Long, private val lookahead: Int) {
+    var solution: List<Int> = emptyList()
+        private set
+    var step = 0
+        private set
+    var empty = -1          // where the empty space is, as the guide last counted it
+        private set
+    // The board as it is now: the one read, with every move seen since then made on it. A move off the plan then needs
+    // no reading at all when it's one step (the new board is known), and a jump only re-reads the tiles whose look
+    // changed (research: .scratch/puzzle-box-fingerprints/research.md, recommendation 4). Null when not guiding.
+    var board: IntArray? = null
+        private set
+    private var looksAtMove: IntArray? = null   // the tiles' looks since the last move (PuzzleFinder.tileLooks)
+    private var latestLooks: IntArray? = null   // the tiles' looks on the newest screen (a look is skipped while the
+                                                // screen hasn't changed, so this is kept)
+    private val candidate = Settle(settleMs)    // where a look last saw the empty space
+    private var roundTrip = 0                   // moves that look made round and back to the same empty space...
+    private var roundTripSeen = 0               // ...and on how many looks in a row
+
+    // Every planned move is made
+    val done get() = step >= solution.size
+
+    // What a look showed (null from look: nothing to do yet)
+    sealed class Event {
+        object Moved : Event()                          // planned moves were made: step moved on (see done)
+        class OffPlan(val board: IntArray) : Event()    // one step off the plan: the new board, known exactly
+        class Reread(val free: Set<Int>?) : Event()     // something else: read the tiles at these places again (null:
+                                                        // the whole board) and work out a new plan from there
+    }
+
+    // A new plan, from the board `start`. keepLooks: the tiles' looks at the last move still match this board (a
+    // re-plan straight from a known move), so moves made while the new plan was worked out can still be told.
+    fun start(moves: List<Int>, start: IntArray, keepLooks: Boolean) {
+        solution = moves
+        step = 0
+        board = start
+        empty = start.indexOf(TileMatcher.EMPTY)
+        candidate.clear()
+        if (!keepLooks) looksAtMove = null
+        latestLooks = null
+        roundTrip = 0
+    }
+
+    fun stop() {
+        board = null
+        solution = emptyList()
+        step = 0
+    }
+
+    // The tiles' looks on a new screen (PuzzleFinder.tileLooks)
+    fun seeLooks(looks: IntArray) { latestLooks = looks }
+
+    // One look, with the empty space seen at `seen` (null: the screen hasn't changed since the last look). `now`: the
+    // time in milliseconds. Null: nothing to do.
+    fun look(seen: Int?, now: Long): Event? {
+        if (seen != null) candidate.see(seen, now)
+        val newEmpty = candidate.value
+        // the empty space still where it was (or the screen unchanged since it was seen there)
+        if (seen == empty || (seen == null && newEmpty == empty)) return checkRoundTrip(latestLooks)
+        if (newEmpty == -1 || newEmpty == empty) return null
+        // A planned move, with the tiles changed just as the plan says, counts on the first look that shows it, so
+        // the guide moves on as soon as the game does. Anything else (a move off the plan, or the tiles' looks
+        // not known) waits to be seen twice, in case it was a passing glitch.
+        if (!candidate.settled(now) && plannedMoves(newEmpty, latestLooks) == 0) return null
+        return onEmptyMoved(newEmpty, latestLooks)
+    }
+
+    // How many planned moves bring the empty space to `newEmpty`, checked against the tiles that changed (0 = not a
+    // planned move, or the tiles' looks aren't known)
+    private fun plannedMoves(newEmpty: Int, looks: IntArray?): Int {
+        val before = looksAtMove ?: return 0
+        if (looks == null) return 0
+        return PuzzleFinder.movesMade(solution, step, empty, newEmpty, PuzzleFinder.changedTiles(before, looks), lookahead)
+    }
+
+    // The empty space is where it was, but did tiles move? A fast player can go round a square of 4 tiles within one
+    // game tick, and the empty space ends where it started (found on the emulator's practice puzzle, November 2026).
+    // Counts once the same change is seen on two looks in a row (an unchanged screen counts as another look).
+    private fun checkRoundTrip(looks: IntArray?): Event? {
+        if (looks == null) return null
+        val before = looksAtMove
+        if (before == null) { looksAtMove = looks; return null }
+        val made = PuzzleFinder.movesMade(solution, step, empty, empty, PuzzleFinder.changedTiles(before, looks), lookahead)
+        if (made == 0) { roundTrip = 0; return null }
+        if (made != roundTrip) { roundTrip = made; roundTripSeen = 1; return null }
+        if (++roundTripSeen < 2) return null
+        roundTrip = 0
+        looksAtMove = looks
+        makeMoves(made)
+        return Event.Moved
+    }
+
+    // After a move, the empty space sits where the tapped tile was. `looks` = the tiles' looks now, to tell how
+    // many planned moves were made (PuzzleFinder.movesMade)
+    private fun onEmptyMoved(newEmpty: Int, looks: IntArray?): Event {
+        val before = looksAtMove
+        val changed = if (before != null && looks != null) PuzzleFinder.changedTiles(before, looks) else null
+        val made = PuzzleFinder.movesMade(solution, step, empty, newEmpty, changed, lookahead)
+        looksAtMove = looks
+        if (made > 0) {
+            makeMoves(made)
+            empty = newEmpty
+            return Event.Moved
+        }
+        val known = board
+        // One step off the plan, with only those two tiles changed: the tile next to the empty space was tapped
+        // instead of the planned one. The new board is known exactly, so the new plan is worked out straight away,
+        // with no picture to take and nothing to read.
+        if (known != null && changed != null && nextTo(empty, newEmpty) && (changed - setOf(empty, newEmpty)).isEmpty()) {
+            slide(known, newEmpty)
+            empty = newEmpty
+            return Event.OffPlan(known)
+        }
+        // Anything else (several moves at once, an undo): the tiles are read again. Only the tiles whose look changed
+        // are read again, among the tiles that were there (null: the whole board).
+        val free = if (known != null && changed != null) changed + empty + newEmpty else null
+        empty = newEmpty
+        return Event.Reread(free)
+    }
+
+    // Makes `count` planned moves on the kept board, and moves the guide on
+    private fun makeMoves(count: Int) {
+        val b = board
+        if (b != null) for (k in 0 until count) {
+            val tap = solution.getOrNull(step + k) ?: break
+            slide(b, tap)
+        }
+        step += count
+    }
+
+    // The tile at `tap` slides into the empty space next to it
+    private fun slide(b: IntArray, tap: Int) {
+        val at = b.indexOf(TileMatcher.EMPTY)
+        b[at] = b[tap]
+        b[tap] = TileMatcher.EMPTY
+    }
+
+    private fun nextTo(a: Int, b: Int) =
+        (a / TileMatcher.GRID == b / TileMatcher.GRID && abs(a - b) == 1) || abs(a - b) == TileMatcher.GRID
 }

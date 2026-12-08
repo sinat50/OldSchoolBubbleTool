@@ -86,6 +86,24 @@ class GeReaderTest {
     }
 
     @Test
+    fun noItemPickedIsToldApartFromAnUnreadableName() {
+        // a name the list doesn't have (here: a list with only Shark in it) is "unsure", not "no item"
+        val small = GeReader.Catalog(items.filter { it.name == "Shark" }, letters)
+        val unknown = GeReader.match(GeReader.shapeOf("Scythe of Vitur (uncharged)", letters)!!, small)
+        assertNull(unknown.name)
+        assertTrue(unknown.unsure)
+        assertEquals("Shark", GeReader.match(GeReader.shapeOf("Shark", letters)!!, small).name)
+        // "Choose an item..." on the empty offer screen: read surely as no item
+        assumeTrue(dir.isDirectory)
+        val shot = Shot(File(dir, "04_empty_offer.png"))
+        val window = GeReader.findWindow(shot, letters)!!
+        val spot = GeReader.findName(shot, window) ?: return
+        val m = GeReader.readName(shot, window, spot, catalog)
+        assertNull(m.name)
+        assertTrue("score ${m.score}", !m.unsure)
+    }
+
+    @Test
     fun noWindowOnTheRuneLiteShot() {
         // the PC at 1 screen pixel a game pixel: too small to be a phone's (the reader looks for 1 to 5)... it may be
         // found or not, but it must never give a wrong item
@@ -107,22 +125,22 @@ class GeReaderTest {
         val l1 = GeReader.layout(buy, w1)!!
         assertNull(l1.graph)
         assertTrue(l1.graphShown)
-        assertEquals(800.0, l1.prices[0], 8.0)
-        assertTrue("top ${l1.prices[1]}", l1.prices[1] in 500.0..515.0)   // under the description (ends at y 500)
-        assertEquals(615.0, l1.prices[3], 6.0)                          // above the box's bottom edge (620)
+        assertEquals(800.0, l1.prices.left, 8.0)
+        assertTrue("top ${l1.prices.top}", l1.prices.top in 500.0..515.0)   // under the description (ends at y 500)
+        assertEquals(615.0, l1.prices.bottom, 6.0)                          // above the box's bottom edge (620)
         // sell offer: beside "Convenience fee: 2%" (its writing ends at x 1080, its blue (i) at 1100), the graph right of the Confirm button
         val sell = Shot(File(dir, "03_sell_shark.png"))
         val w3 = GeReader.findWindow(sell, letters)!!
         val l3 = GeReader.layout(sell, w3)!!
-        assertTrue("left ${l3.prices[0]}", l3.prices[0] in 1085.0..1125.0)   // (right of its blue (i) too)
+        assertTrue("left ${l3.prices.left}", l3.prices.left in 1085.0..1125.0)   // (right of its blue (i) too)
         assertNotNull(l3.graph)
-        assertTrue("graph left ${l3.graph!![0]}", l3.graph!![0] > 1133)   // clear of the Confirm button
-        assertTrue(l3.graph!![3] < 984)                                    // above the window's bottom edge
+        assertTrue("graph left ${l3.graph!!.left}", l3.graph!!.left > 1133)   // clear of the Confirm button
+        assertTrue(l3.graph!!.bottom < 984)                                    // above the window's bottom edge
         // ...and below the description's last line (its tails end at y 505 on the owner's phone)
         val live = Shot(File(dir, "11_sell_shark_live.png"))
         if (File(dir, "11_sell_shark_live.png").isFile) {
             val l11 = GeReader.layout(live, GeReader.findWindow(live, letters)!!)!!
-            assertTrue("top ${l11.prices[1]}", l11.prices[1] > 506)
+            assertTrue("top ${l11.prices.top}", l11.prices.top > 506)
         }
         // offer status: no Confirm button, and the collection boxes are right of where it would be
         val status = Shot(File(dir, "06_offer_placed.png"))

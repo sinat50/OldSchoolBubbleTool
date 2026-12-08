@@ -58,6 +58,16 @@ object AppSettings {
     fun favourites(context: Context) = Favourites.read(prefs(context).getString(FAVOURITE_TOOLS, null))
     fun setFavourites(context: Context, names: List<String>) = prefs(context).edit { putString(FAVOURITE_TOOLS, Favourites.write(names)) }
     fun checksUpdates(context: Context) = prefs(context).getBoolean(CHECK_UPDATES, true)
+
+    // "Reset all window sizes and places": forgets every size and place you've dragged a window to, whether the bubble
+    // is running or not: the tool windows' sizes, the two solvers' spots, and the Zulrah strip's side and height. The
+    // bubble hears of it (WINDOWS_RESET) and puts the open window back too.
+    fun resetWindows(context: Context) {
+        context.getSharedPreferences("window_sizes", Context.MODE_PRIVATE).edit { clear() }
+        context.getSharedPreferences("solver_place", Context.MODE_PRIVATE).edit { clear() }
+        context.getSharedPreferences("zulrah", Context.MODE_PRIVATE).edit { remove("dock_right").remove("dock_y") }   // (its other settings stay)
+        prefs(context).edit { putLong(WINDOWS_RESET, System.currentTimeMillis()) }
+    }
 }
 
 // The Settings page: the bubble's Settings window, and the Settings screen in the app. Both show the same
@@ -68,6 +78,14 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
 
     companion object {
         private var savedScroll = 0   // where the bubble's Settings window was scrolled to (kept when it's rebuilt)
+
+        // The line under Tool text size while running tools hold the new size back ("" with none)
+        fun textSizeWaitNote(running: List<String>): String = when (running.size) {
+            0 -> ""
+            1 -> "${running[0]} is running: the new size shows once it's stopped."
+            else -> "${running.dropLast(1).joinToString(", ")} and ${running.last()} are running: " +
+                "the new size shows once they've stopped."
+        }
     }
 
     private val ui = Ui(context)
@@ -87,19 +105,33 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         setOnScrollChangeListener { _, _, y, _, _ -> savedScroll = y }
     }
 
-    // The settings themselves, added to a column (the app's screen adds its own title and Back button). (UI trial:
-    // each group is a ruled table under a header bar, one row per setting: its name, its buttons, and a note.)
+    // The settings themselves, added to a column (the app's screen adds its own title and Back button). Each
+    // group is a ruled table under a charcoal header bar, one row per setting: its name, its buttons, and a note.
     fun addSettings(column: LinearLayout) = column.apply {
         // ---- Look ----
         section("Look")
-        setting("Dark mode", choices(listOf(AppSettings.OFF to "Off", AppSettings.ON to "On", AppSettings.MATCH_PHONE to "Match phone"),
+        setting("Dark mode", ui.choices(listOf(AppSettings.OFF to "Off", AppSettings.ON to "On", AppSettings.MATCH_PHONE to "Match phone"),
             AppSettings.darkMode(context), wide = AppSettings.MATCH_PHONE) {
             prefs.edit { putInt(AppSettings.DARK_MODE, it) }
             onRedraw()
         }, "Websites in the tools (the Wiki, GE Prices...) turn dark too, if they have a dark look of their own.")
-        setting("Tool text size", stepper({ AppSettings.toolTextSize(context) }, AppSettings.TOOL_TEXT_MIN, AppSettings.TOOL_TEXT_MAX) {
-            prefs.edit { putInt(AppSettings.TOOL_TEXT_SIZE, it) }
-            onRedraw()
+        // (a tool still running in the bubble holds the new size back, as building the tools again would stop it: a
+        // line under the buttons says so, naming it)
+        val textSizeWait = ui.text("", 12f, Palette.TEXT)
+        fun showTextSizeWait() {
+            val running = BubbleService.textSizeHeldBy()
+            textSizeWait.text = textSizeWaitNote(running)
+            textSizeWait.visibility = if (running.isEmpty()) View.GONE else View.VISIBLE
+        }
+        showTextSizeWait()
+        setting("Tool text size", LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(stepper({ AppSettings.toolTextSize(context) }, AppSettings.TOOL_TEXT_MIN, AppSettings.TOOL_TEXT_MAX) {
+                prefs.edit { putInt(AppSettings.TOOL_TEXT_SIZE, it) }
+                showTextSizeWait()
+                onRedraw()
+            })
+            addView(textSizeWait, full(4))
         }, "The writing in the app's own tools, like the Quest Helper and Notepad.")
         setting("Web page text size", stepper({ AppSettings.textSize(context) }, AppSettings.TEXT_MIN, AppSettings.TEXT_MAX) {
             prefs.edit { putInt(AppSettings.TEXT_SIZE, it) }
@@ -107,25 +139,24 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
 
         // ---- Bubble ----
         section("Bubble")
-        setting("Size", choices(listOf(30 to "Small", 36 to "Normal", 46 to "Large"), AppSettings.bubbleSizeDp(context)) {
+        setting("Size", ui.choices(listOf(30 to "Small", 36 to "Normal", 46 to "Large"), AppSettings.bubbleSizeDp(context)) {
             prefs.edit { putInt(AppSettings.BUBBLE_SIZE, it) }
         })
         setting("Fade when not in use", onOff(AppSettings.bubbleFades(context)) { prefs.edit { putBoolean(AppSettings.BUBBLE_FADE, it) } },
             "The bubble turns see-through a few seconds after you last touched it, so it hides less of the game.")
-        setting("Hold time for the menu", choices(listOf(400 to "Short", 600 to "Normal", 900 to "Long"), AppSettings.longPressMs(context).toInt()) {
+        setting("Hold time for the menu", ui.choices(listOf(400 to "Short", 600 to "Normal", 900 to "Long"), AppSettings.longPressMs(context).toInt()) {
             prefs.edit { putInt(AppSettings.LONG_PRESS, it) }
         })
         setting("Vibrate when the menu opens", onOff(AppSettings.vibrates(context)) { prefs.edit { putBoolean(AppSettings.VIBRATE, it) } })
 
         // ---- Windows ----
         section("Windows")
-        setting("Width in landscape", choices(listOf(160 to "Narrow", 200 to "Normal", 250 to "Wide"), (AppSettings.windowWidthInches(context) * 100).toInt()) {
+        setting("Width in landscape", ui.choices(listOf(160 to "Narrow", 200 to "Normal", 250 to "Wide"), (AppSettings.windowWidthInches(context) * 100).toInt()) {
             prefs.edit { putInt(AppSettings.WINDOW_WIDTH, it) }
         }, "For windows you haven't resized yourself.")
         val reset = ui.button("Reset all window sizes and places") {}
         reset.setOnClickListener {
-            context.getSharedPreferences("window_sizes", Context.MODE_PRIVATE).edit { clear() }
-            prefs.edit { putLong(AppSettings.WINDOWS_RESET, System.currentTimeMillis()) }
+            AppSettings.resetWindows(context)
             reset.text = "Windows reset"
         }
         setting(null, reset)
@@ -179,27 +210,9 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         }
     }
 
-    // A row of options to pick one of; the picked one is filled in the header colour with a drawn tick
-    private fun choices(options: List<Pair<Int, String>>, current: Int, wide: Int? = null, onPick: (Int) -> Unit): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = ui.box(Palette.RAISED, Palette.RULE)
-            var picked = current
-            val cells = options.map { (_, name) -> ui.oneLine(ui.text(name, 13f)).apply { gravity = Gravity.CENTER; minHeight = dp(Ui.TAP_SIZE) } }
-            fun look() = options.forEachIndexed { i, (value, name) -> ui.pickLook(cells[i], name, value == picked) }
-            options.forEachIndexed { i, (value, _) ->
-                cells[i].setOnClickListener {
-                    picked = value
-                    look()
-                    onPick(value)
-                }
-                addView(cells[i], LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (value == wide) 1.6f else 1f))
-            }
-            look()
-        }
-
+    // Off and On, as a row of two options (Ui.choices)
     private fun onOff(on: Boolean, onChange: (Boolean) -> Unit) =
-        choices(listOf(0 to "Off", 1 to "On"), if (on) 1 else 0) { onChange(it == 1) }
+        ui.choices(listOf(0 to "Off", 1 to "On"), if (on) 1 else 0) { onChange(it == 1) }
 
     // − 100% +, side by side
     private fun stepper(get: () -> Int, min: Int, max: Int, onChange: (Int) -> Unit): View = LinearLayout(context).apply {

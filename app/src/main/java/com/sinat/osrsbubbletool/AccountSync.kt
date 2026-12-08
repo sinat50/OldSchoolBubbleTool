@@ -1,14 +1,21 @@
 package com.sinat.osrsbubbletool
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.TouchDelegate
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.edit
 
 // Your quests, levels and achievement diary tasks, as read by the Bubble Tool Sync plugin in RuneLite on a PC.
@@ -216,7 +223,7 @@ object SyncBadge {
     fun view(context: Context, sync: AccountSync, onClick: (() -> Unit)?): View = TextView(context).apply {
         val d = context.resources.displayMetrics.density
         val ok = sync.cached != null
-        // (UI trial: a drawn tick in the writing, the app's font, and square corners like every other box)
+        // (a drawn tick in the writing, the app's font, and square corners like every other box)
         text = if (ok) android.text.SpannableString("  Synced").apply {
             val tick = StrokeIcon(Icons.path("check"), Color.WHITE).apply { setBounds(0, 0, (13 * d).toInt(), (13 * d).toInt()) }
             setSpan(android.text.style.ImageSpan(tick, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE), 0, 1,
@@ -231,7 +238,49 @@ object SyncBadge {
             if (ok) setColor(Palette.TAG_GREEN) else setStroke(d.toInt().coerceAtLeast(1), Palette.MUTED)
             cornerRadius = Ui.CORNER * d
         }
-        if (onClick != null) setOnClickListener { onClick() }
+        if (onClick != null) {
+            setOnClickListener { onClick() }
+            tapTaller(this)
+        }
+    }
+
+    // The tag is drawn small, but taps reach it as on a button of the app's smallest tap size (44 dp tall): the row
+    // it's in, or if that row is too short the row's own parent, hands it the taps just above and below it. So
+    // nothing around it has to move to make room. Worked out again after every layout, as rows move.
+    private fun tapTaller(tag: View) {
+        var host: ViewGroup? = null
+        var given: TouchDelegate? = null
+        val area = Rect()
+        val fit = ViewTreeObserver.OnGlobalLayoutListener {
+            val grow = ((Ui.TAP_SIZE * tag.resources.displayMetrics.density).toInt() - tag.height + 1) / 2
+            var into = tag.parent as? ViewGroup ?: return@OnGlobalLayoutListener
+            if (grow <= 0 || tag.width == 0) return@OnGlobalLayoutListener
+            var left = tag.left
+            var top = tag.top
+            // up to two levels, to the first one tall enough (never a scrolling one: what's in it moves as it scrolls)
+            var steps = 0
+            while (steps++ < 2 && (top - grow < 0 || top + tag.height + grow > into.height)) {
+                val up = into.parent as? ViewGroup ?: break
+                if (up is ScrollView) break
+                left += into.left
+                top += into.top
+                into = up
+            }
+            val now = Rect(left, top - grow, left + tag.width, top + tag.height + grow)
+            if (into === host && now == area && into.touchDelegate === given) return@OnGlobalLayoutListener
+            host?.let { if (it.touchDelegate === given) it.touchDelegate = null }
+            area.set(now)
+            host = into
+            given = TouchDelegate(now, tag).also { into.touchDelegate = it }
+        }
+        tag.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnGlobalLayoutListener(fit) }
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnGlobalLayoutListener(fit)
+                host?.let { if (it.touchDelegate === given) it.touchDelegate = null }
+                host = null; given = null
+            }
+        })
     }
 
     // The tag at the end of a row, after `first` (a heading, or a row of choices), so it never needs a row of its own
@@ -241,5 +290,24 @@ object SyncBadge {
         addView(first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(view(context, sync, onClick), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * context.resources.displayMetrics.density).toInt() })
+    }
+}
+
+// What Bubble Sync's two screens share: the camera (SyncScanActivity) and the file chooser (SyncFileActivity)
+object SyncScreens {
+    const val EXTRA_FROM_BUBBLE = "from_bubble"   // opened from the bubble's Bubble Sync window (not the main screen)
+
+    // Saves the account from a scanned code or a file's text and says so. Throws SyncCode.BadCode (nothing saved).
+    fun save(screen: Activity, text: String) {
+        val account = AccountSync(screen).save(text)
+        Toast.makeText(screen, "Synced " + account.name.ifEmpty { "your account" }, Toast.LENGTH_SHORT).show()
+    }
+
+    // The screen is closing (done or not): bring the bubble's Bubble Sync window back, if that's where it was opened
+    // from (from the app's main screen, that screen is simply back in front)
+    fun closing(screen: Activity) {
+        if (screen.isFinishing && screen.intent.getBooleanExtra(EXTRA_FROM_BUBBLE, false) && BubbleService.isRunning) {
+            screen.startService(Intent(screen, BubbleService::class.java).setAction(BubbleService.ACTION_SYNC_SCAN_DONE))
+        }
     }
 }

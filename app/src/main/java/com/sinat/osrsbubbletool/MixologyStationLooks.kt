@@ -60,27 +60,26 @@ object MixologyStationLooks {
     private const val PALE_PALEST = 235
     private const val PALE_SPREAD = 24
 
-    // What it finds, one thing per station: its middle in the room (east, north and up from the middle ring on
-    // the lever table, in funnel spacings, like MixologyStations' own numbers), its radius in spacings, how far
-    // from that a circle's radius may be, how near the station's path a circle's middle must be (in spacings),
-    // its colour, and whether it's looked for facing south as well as north.
+    // What it finds, one thing per station: the station, the thing's middle in the room (east, north and up from
+    // the middle ring on the lever table, in funnel spacings, like MixologyStations' own numbers), its radius in
+    // spacings, how far from that a circle's radius may be, how near the station's path a circle's middle must be
+    // (in spacings), its colour, and whether it's looked for facing south as well as north.
     // The places were fitted on 680 views from every recording at once, north and south together (spec.md, 16
     // November 2026): one place per thing puts it within 0.035 of a spacing of its circle facing north (the
     // middle of 557 views) and 0.06 to 0.07 facing south (91 views).
-    private class Lump(val at: DoubleArray, val radius: Double, val sizeFits: Double, val onPath: Double,
-                       val colour: Colour, val south: Boolean)
+    private class Lump(val station: MixologyStations.Station, val at: DoubleArray, val radius: Double,
+                       val sizeFits: Double, val onPath: Double, val colour: Colour, val south: Boolean)
 
-    private val LUMPS = listOf(
-        // the Alembic's big bulb
-        Lump(doubleArrayOf(-3.288, 3.245, 0.290), 0.325, 0.12, 0.06, GREY, true),
-        // the Retort's pot
-        Lump(doubleArrayOf(3.378, 3.582, 0.414), 0.325, 0.12, 0.06, GREY, true),
-        // the Agitator's left beaker (0.15 to 0.2 of a spacing in radius in 9 views of 10; the right-hand beaker,
-        // with the stirrer in it, comes out smaller, 0.11, and isn't taken for it). It's far off and small, so it's
-        // allowed a little further from its path: it was within 0.06 in 78 of 100 views it was in and within 0.10
-        // in 91. The middle beaker is a third of a spacing along the row from it, four times what's allowed.
-        Lump(doubleArrayOf(-0.740, 7.043, 0.267), 0.177, 0.16, 0.08, PALE, false)
-    )
+    // the Alembic's big bulb
+    private val BULB = Lump(MixologyStations.Station.ALEMBIC, doubleArrayOf(-3.288, 3.245, 0.290), 0.325, 0.12, 0.06, GREY, true)
+    // the Retort's pot
+    private val POT = Lump(MixologyStations.Station.RETORT, doubleArrayOf(3.378, 3.582, 0.414), 0.325, 0.12, 0.06, GREY, true)
+    // the Agitator's left beaker (0.15 to 0.2 of a spacing in radius in 9 views of 10; the right-hand beaker, with the
+    // stirrer in it, comes out smaller, 0.11, and isn't taken for it). It's far off and small, so it's allowed a
+    // little further from its path: it was within 0.06 in 78 of 100 views it was in and within 0.10 in 91. The middle
+    // beaker is a third of a spacing along the row from it, four times what's allowed.
+    private val BEAKER = Lump(MixologyStations.Station.AGITATOR, doubleArrayOf(-0.740, 7.043, 0.267), 0.177, 0.16, 0.08, PALE, false)
+    private val LUMPS = listOf(BULB, POT, BEAKER)
 
     // A circle found: its middle and radius, in screen pixels
     class Core(val x: Double, val y: Double, val radius: Double)
@@ -181,7 +180,20 @@ object MixologyStationLooks {
 
     // What a look at the stations says, for each of the three: the camera's tilt in degrees that puts that station
     // on its circle (null = that station wasn't surely seen)
-    class Read(val alembic: Double?, val retort: Double?, val agitator: Double? = null)
+    class Read(val alembic: Double?, val retort: Double?, val agitator: Double? = null) {
+        fun tilt(station: MixologyStations.Station): Double? = when (station) {
+            MixologyStations.Station.ALEMBIC -> alembic
+            MixologyStations.Station.RETORT -> retort
+            MixologyStations.Station.AGITATOR -> agitator
+        }
+    }
+
+    // Facing south (true) or north (false), by the compass's reading; null = neither (then nothing is looked for)
+    private fun southOrNorth(compassAngle: Double): Boolean? = when {
+        MixologyLevers.facingSouth(compassAngle) -> true
+        MixologyLevers.facingNorth(compassAngle) -> false
+        else -> null
+    }
 
     // How far beyond its path's ends and sides a station is looked for, in funnel spacings (the lump's own radius
     // and a little)
@@ -200,38 +212,24 @@ object MixologyStationLooks {
     // a lump changes its shape).
     fun read(p: LightBoxReader.PixelSource, row: MixologyLevers.Levers, compassAngle: Double,
              skip: List<MixologyStations.Area>): Read? {
-        val south = when {
-            MixologyLevers.facingSouth(compassAngle) -> true
-            MixologyLevers.facingNorth(compassAngle) -> false
-            else -> return null
-        }
+        val south = southOrNorth(compassAngle) ?: return null
         val seen = candidates(p, row, compassAngle).map { all -> all.filter { clear(it, skip, p.width, p.height) } }
-        val tilts = arrayOfNulls<Double>(LUMPS.size)
+        val tilts = HashMap<MixologyStations.Station, Double>()
         for (i in LUMPS.indices) {
-            if (seen[i].isEmpty() || (south && !LUMPS[i].south)) continue
+            val lump = LUMPS[i]
+            val circles = seen[i]
+            if (circles.isEmpty() || (south && !lump.south)) continue
             // The tilt that puts the lump nearest a right-sized circle: every degree, then every tenth round the best
-            var bestTilt = 0.0
-            var bestOff = Double.MAX_VALUE
-            var from = MixologyStations.TILT_MIN
-            var to = MixologyStations.TILT_MAX
-            var by = 1.0
-            repeat(2) {
-                var tilt = from
-                while (tilt <= to + 1e-9) {
-                    val off = nearest(row, compassAngle, tilt, LUMPS[i], seen[i], p.width, p.height)
-                    if (off < bestOff) { bestOff = off; bestTilt = tilt }
-                    tilt += by
-                }
-                from = (bestTilt - 1.0).coerceAtLeast(MixologyStations.TILT_MIN)
-                to = (bestTilt + 1.0).coerceAtMost(MixologyStations.TILT_MAX)
-                by = 0.1
-            }
+            val fit = MixologyStations.bestTiltFor(0.1) { tilt -> nearest(row, compassAngle, tilt, lump, circles, p.width, p.height) }
             // (a tilt at either end of what's tried is no answer, just the end)
-            if (bestOff <= (if (south) maxOf(LUMPS[i].onPath, ON_PATH_SOUTH) else LUMPS[i].onPath) && bestTilt > MixologyStations.TILT_MIN + 0.5 && bestTilt < MixologyStations.TILT_MAX - 0.5) {
-                tilts[i] = bestTilt
+            if (fit.off <= (if (south) maxOf(lump.onPath, ON_PATH_SOUTH) else lump.onPath) &&
+                fit.tilt > MixologyStations.TILT_MIN + 0.5 && fit.tilt < MixologyStations.TILT_MAX - 0.5) {
+                tilts[lump.station] = fit.tilt
             }
         }
-        return if (tilts.all { it == null }) null else Read(tilts[0], tilts[1], tilts[2])
+        if (tilts.isEmpty()) return null
+        return Read(tilts[MixologyStations.Station.ALEMBIC], tilts[MixologyStations.Station.RETORT],
+            tilts[MixologyStations.Station.AGITATOR])
     }
     private val PATH_TILTS = doubleArrayOf(22.0, 34.0, 46.0, 58.0, 70.0)
 
@@ -248,9 +246,9 @@ object MixologyStationLooks {
             var size = Double.MAX_VALUE
             for (tilt in PATH_TILTS) {
                 val at = MixologyStations.roomSpot(row, compassAngle, tilt, lump.at, p.width, p.height)
-                left = minOf(left, at[0]); right = maxOf(right, at[0])
-                top = minOf(top, at[1]); bottom = maxOf(bottom, at[1])
-                size = minOf(size, at[2])
+                left = minOf(left, at.x); right = maxOf(right, at.x)
+                top = minOf(top, at.y); bottom = maxOf(bottom, at.y)
+                size = minOf(size, at.spacing)
             }
             val pad = ROUND_PATH * spacing
             // (looked at finely enough for the smallest the thing can be: about eight looked-at pixels across)
@@ -267,11 +265,11 @@ object MixologyStationLooks {
                         cores: List<Core>, width: Int, height: Int): Double {
         if (cores.isEmpty()) return 9.0
         val at = MixologyStations.roomSpot(row, compassAngle, tilt, lump.at, width, height)
-        val radius = lump.radius * at[2]
+        val radius = lump.radius * at.spacing
         var best = 9.0
         for (core in cores) {
             if (core.radius < radius * (1 - lump.sizeFits) || core.radius > radius * (1 + lump.sizeFits)) continue
-            val d = hypot(core.x - at[0], core.y - at[1]) / row.spacing
+            val d = hypot(core.x - at.x, core.y - at.y) / row.spacing
             if (d < best) best = d
         }
         return best
@@ -321,18 +319,15 @@ object MixologyStationLooks {
     // things found are from where the view puts them, at worst, in funnel spacings.
     // `keep` = the part of the screen each found thing is in, with room round it (the bulb's, the pot's, the
     // beakers'): the tool's arrow stays out of those, or the next look couldn't see the thing.
-    class Sight(val view: MixologyStations.View, private val keep: Array<MixologyStations.Area?>, val off: Double) {
-        val alembic: Boolean get() = keep[0] != null
-        val retort: Boolean get() = keep[1] != null
-        val agitator: Boolean get() = keep[2] != null
-        val things: Int get() = keep.count { it != null }
+    class Sight(val view: MixologyStations.View, private val keep: Map<MixologyStations.Station, MixologyStations.Area>,
+                val off: Double) {
+        val alembic: Boolean get() = MixologyStations.Station.ALEMBIC in keep
+        val retort: Boolean get() = MixologyStations.Station.RETORT in keep
+        val agitator: Boolean get() = MixologyStations.Station.AGITATOR in keep
+        val things: Int get() = keep.size
 
         // Where a station's own thing was found (null = it wasn't)
-        fun found(station: MixologyStations.Station): MixologyStations.Area? = when (station) {
-            MixologyStations.Station.ALEMBIC -> keep[0]
-            MixologyStations.Station.RETORT -> keep[1]
-            MixologyStations.Station.AGITATOR -> keep[2]
-        }
+        fun found(station: MixologyStations.Station): MixologyStations.Area? = keep[station]
     }
 
     // The smallest grey ball looked for over the whole screen, in screen pixels (zoomed out so far that they're
@@ -367,22 +362,17 @@ object MixologyStationLooks {
     // Looks for the stations with no lever table on the screen. Null unless two or three of the things are found
     // in the places the room puts them from each other. `compassAngle` and `skip` as for `read`.
     fun readWithoutTable(p: LightBoxReader.PixelSource, compassAngle: Double, skip: List<MixologyStations.Area>): Sight? {
-        val south = when {
-            MixologyLevers.facingSouth(compassAngle) -> true
-            MixologyLevers.facingNorth(compassAngle) -> false
-            else -> return null
-        }
+        val south = southOrNorth(compassAngle) ?: return null
         val w = p.width
         val h = p.height
         val allGreys = cores(p, 0, 0, w, h, FREE_STEP, FREE_LEAST, GREY, FREE_MOST, FREE_BIGGEST)
         val greys = allGreys.filter { clear(it, skip, w, h) && alone(p, it) }
         if (greys.isEmpty()) return null
-        val a = Math.toRadians(compassAngle)
-        val sinTurn = -kotlin.math.cos(a)
-        val cosTurn = -kotlin.math.sin(a)
-        val bulb = LUMPS[0]
-        val pot = LUMPS[1]
-        val beaker = LUMPS[2]
+        val sinTurn = MixologyStations.sinTurn(compassAngle)
+        val cosTurn = MixologyStations.cosTurn(compassAngle)
+        val bulb = BULB
+        val pot = POT
+        val beaker = BEAKER
         // The Agitator's beaker, looked for only where it could be from a grey ball taken for the bulb or the pot
         // (a small part of the screen, looked at finely)
         fun beakersFrom(lump: Lump, core: Core): List<Core> {
@@ -447,7 +437,7 @@ object MixologyStationLooks {
                 val sight = solve(listOf(lump to g, beaker to c), compassAngle, sinTurn, cosTurn, south, w, h) ?: continue
                 val other = if (lump === bulb) pot else bulb
                 val at = MixologyStations.viewSpot(sight.view, other.at, w, h)
-                if (!clear(Core(at[0], at[1], other.radius * at[2] * 0.5), skip, w, h)) fits.add(sight)
+                if (!clear(Core(at.x, at.y, other.radius * at.spacing * 0.5), skip, w, h)) fits.add(sight)
             }
         }
         // The answer with the most things found, then the closest fit; every other answer with as many things
@@ -470,92 +460,95 @@ object MixologyStationLooks {
     // (else FREE_TILT is assumed); the turn if there are three things or the bulb and the pot (else the compass's).
     private fun solve(things: List<Pair<Lump, Core>>, compassAngle: Double, sinTurn: Double, cosTurn: Double,
                       south: Boolean, width: Int, height: Int): Sight? {
-        val hasBeaker = things.any { it.first === LUMPS[2] }
+        val hasBeaker = things.any { it.first === BEAKER }
+        // Which of the five numbers of the guess (GUESS_X to GUESS_TURN) are worked out; the rest stay as guessed
         val free = booleanArrayOf(true, true, true, hasBeaker, things.size == 3 || !hasBeaker)
         // A start: the table's place and size guessed from the first thing
         val (lump0, core0) = things[0]
         val s0 = core0.radius / lump0.radius
-        val v = DoubleArray(5)
-        v[0] = core0.x + (cosTurn * -lump0.at[0] - sinTurn * -lump0.at[1]) * s0 * 1.1
-        v[1] = core0.y - (sinTurn * -lump0.at[0] + cosTurn * -lump0.at[1]) * s0 * 0.75
-        v[2] = s0 * (if (south) 0.8 else 1.25)
-        v[3] = FREE_TILT
-        v[4] = 0.0
-        val n = things.size * 2
-        fun view(q: DoubleArray) = MixologyStations.View(q[0], q[1], q[2].coerceAtLeast(5.0), compassAngle + q[4],
-            q[3].coerceIn(MixologyStations.TILT_MIN - 8, MixologyStations.TILT_MAX + 8))
+        val guess = DoubleArray(5)
+        guess[GUESS_X] = core0.x + (cosTurn * -lump0.at[0] - sinTurn * -lump0.at[1]) * s0 * 1.1
+        guess[GUESS_Y] = core0.y - (sinTurn * -lump0.at[0] + cosTurn * -lump0.at[1]) * s0 * 0.75
+        guess[GUESS_SPACING] = s0 * (if (south) 0.8 else 1.25)
+        guess[GUESS_TILT] = FREE_TILT
+        guess[GUESS_TURN] = 0.0
+        val missCount = things.size * 2    // each thing's miss across and down the screen
+        fun view(q: DoubleArray) = MixologyStations.View(q[GUESS_X], q[GUESS_Y], q[GUESS_SPACING].coerceAtLeast(5.0),
+            compassAngle + q[GUESS_TURN], q[GUESS_TILT].coerceIn(MixologyStations.TILT_MIN - 8, MixologyStations.TILT_MAX + 8))
+        // How far each thing is from where a guess puts it, across and down the screen
         fun misses(q: DoubleArray, out: DoubleArray) {
             val vw = view(q)
             for (i in things.indices) {
                 val at = MixologyStations.viewSpot(vw, things[i].first.at, width, height)
-                out[i * 2] = at[0] - things[i].second.x
-                out[i * 2 + 1] = at[1] - things[i].second.y
+                out[i * 2] = at.x - things[i].second.x
+                out[i * 2 + 1] = at.y - things[i].second.y
             }
         }
         fun sum(r: DoubleArray): Double { var t = 0.0; for (x in r) t += x * x; return t }
         // Step by step towards the fit (each step: how the misses change with each number, then the change that
         // would cancel them; a step that makes things worse is tried again smaller)
-        val idx = (0 until 5).filter { free[it] }
-        val m = idx.size
-        val nudge = doubleArrayOf(1.0, 1.0, 0.5, 0.2, 0.2)
-        val r = DoubleArray(n)
-        val r2 = DoubleArray(n)
-        val jac = Array(n) { DoubleArray(m) }
-        misses(v, r)
-        var cost = sum(r)
-        var damp = 1e-3
+        val moving = (0 until 5).filter { free[it] }   // the numbers worked out
+        val m = moving.size
+        val nudge = doubleArrayOf(1.0, 1.0, 0.5, 0.2, 0.2)   // how far each is moved to see how the misses change
+        val miss = DoubleArray(missCount)
+        val missTried = DoubleArray(missCount)
+        val slopes = Array(missCount) { DoubleArray(m) }      // how each miss changes with each number moved
+        misses(guess, miss)
+        var cost = sum(miss)
+        var caution = 1e-3    // more = a shorter, safer step (raised after a step that made things worse)
         var rounds = 0
         while (rounds++ < 30 && cost > 1e-4) {
             for (j in 0 until m) {
-                val q = v.copyOf()
-                q[idx[j]] += nudge[idx[j]]
-                misses(q, r2)
-                for (i in 0 until n) jac[i][j] = (r2[i] - r[i]) / nudge[idx[j]]
+                val tried = guess.copyOf()
+                tried[moving[j]] += nudge[moving[j]]
+                misses(tried, missTried)
+                for (i in 0 until missCount) slopes[i][j] = (missTried[i] - miss[i]) / nudge[moving[j]]
             }
             var better = false
             var tries = 0
             while (!better && tries++ < 8) {
                 // (the usual sums, with a little added down the middle to keep the step short when it's unsure)
-                val lhs = Array(m) { DoubleArray(m + 1) }
+                val sums = Array(m) { DoubleArray(m + 1) }
                 for (x in 0 until m) {
-                    for (y in 0 until m) { var t = 0.0; for (i in 0 until n) t += jac[i][x] * jac[i][y]; lhs[x][y] = t }
-                    lhs[x][x] *= 1 + damp
-                    var t = 0.0; for (i in 0 until n) t += jac[i][x] * r[i]
-                    lhs[x][m] = -t
+                    for (y in 0 until m) { var t = 0.0; for (i in 0 until missCount) t += slopes[i][x] * slopes[i][y]; sums[x][y] = t }
+                    sums[x][x] *= 1 + caution
+                    var t = 0.0; for (i in 0 until missCount) t += slopes[i][x] * miss[i]
+                    sums[x][m] = -t
                 }
-                val step = solveLinear(lhs) ?: break
-                val q = v.copyOf()
-                for (j in 0 until m) q[idx[j]] += step[j]
-                misses(q, r2)
-                val c2 = sum(r2)
-                if (c2 < cost) {
-                    for (i in v.indices) v[i] = q[i]
-                    for (i in 0 until n) r[i] = r2[i]
-                    val gain = cost - c2
-                    cost = c2
-                    damp = (damp / 4).coerceAtLeast(1e-6)
+                val step = solveLinear(sums) ?: break
+                val tried = guess.copyOf()
+                for (j in 0 until m) tried[moving[j]] += step[j]
+                misses(tried, missTried)
+                val costTried = sum(missTried)
+                if (costTried < cost) {
+                    for (i in guess.indices) guess[i] = tried[i]
+                    for (i in 0 until missCount) miss[i] = missTried[i]
+                    val gain = cost - costTried
+                    cost = costTried
+                    caution = (caution / 4).coerceAtLeast(1e-6)
                     better = true
                     if (gain < 1e-5) rounds = 99
-                } else damp *= 6
+                } else caution *= 6
             }
             if (!better) break
         }
         // Is it an answer? The tilt and the turn within what's possible, every thing on its circle and the size
         // the room makes it there
-        if (free[3] && (v[3] <= MixologyStations.TILT_MIN + 0.5 || v[3] >= MixologyStations.TILT_MAX - 0.5)) return null
-        if (abs(v[4]) > FREE_TURN || v[2] < 20) return null
-        val vw = view(v)
+        if (free[GUESS_TILT] && (guess[GUESS_TILT] <= MixologyStations.TILT_MIN + 0.5 ||
+                guess[GUESS_TILT] >= MixologyStations.TILT_MAX - 0.5)) return null
+        if (abs(guess[GUESS_TURN]) > FREE_TURN || guess[GUESS_SPACING] < 20) return null
+        val vw = view(guess)
         var worst = 0.0
-        val keep = arrayOfNulls<MixologyStations.Area>(LUMPS.size)
+        val keep = HashMap<MixologyStations.Station, MixologyStations.Area>()
         for ((lump, core) in things) {
             val at = MixologyStations.viewSpot(vw, lump.at, width, height)
-            if (at[2] <= 0) return null
+            if (at.spacing <= 0) return null
             // (the beakers: the left one, the middle one beside it, and their tops, which the circle doesn't reach)
             val room = core.radius * 1.25 + 3
-            keep[LUMPS.indexOf(lump)] = if (lump === LUMPS[2]) {
-                MixologyStations.Area((core.x - room).toFloat(), (core.y - 0.45 * at[2]).toFloat(),
-                    (core.x + 0.65 * at[2]).toFloat(), (core.y + 0.4 * at[2]).toFloat())
-            } else if (lump === LUMPS[0]) {
+            keep[lump.station] = if (lump === BEAKER) {
+                MixologyStations.Area((core.x - room).toFloat(), (core.y - 0.45 * at.spacing).toFloat(),
+                    (core.x + 0.65 * at.spacing).toFloat(), (core.y + 0.4 * at.spacing).toFloat())
+            } else if (lump === BULB) {
                 // (the big bulb with its small bulb: above it facing north, below and to the right facing south)
                 val r = core.radius
                 MixologyStations.Area((core.x - 1.4 * r - 3).toFloat(), (core.y - (if (south) 1.25 else 3.3) * r - 3).toFloat(),
@@ -564,14 +557,21 @@ object MixologyStationLooks {
                 MixologyStations.Area((core.x - room).toFloat(), (core.y - room).toFloat(), (core.x + room).toFloat(),
                     (core.y + room).toFloat())
             }
-            val size = core.radius / (lump.radius * at[2])
-            if (lump === LUMPS[2]) { if (size < FREE_BEAKER_SMALLEST || size > FREE_BEAKER_BIGGEST) return null }
+            val size = core.radius / (lump.radius * at.spacing)
+            if (lump === BEAKER) { if (size < FREE_BEAKER_SMALLEST || size > FREE_BEAKER_BIGGEST) return null }
             else if (size < 1 - FREE_SIZE_LUMP || size > 1 + FREE_SIZE_LUMP) return null
-            worst = maxOf(worst, hypot(at[0] - core.x, at[1] - core.y) / at[2])
+            worst = maxOf(worst, hypot(at.x - core.x, at.y - core.y) / at.spacing)
         }
         if (worst > FREE_OFF) return null
         return Sight(vw, keep, worst)
     }
+    // The numbers `solve` works out, in its guess: where the table's middle ring would be on the screen, how many
+    // screen pixels its funnels would be apart, the camera's tilt, and its turn from the compass's reading
+    private const val GUESS_X = 0
+    private const val GUESS_Y = 1
+    private const val GUESS_SPACING = 2
+    private const val GUESS_TILT = 3
+    private const val GUESS_TURN = 4
 
     // Whether a grey circle stands by itself: little grey a radius and a half out from its middle
     private fun alone(p: LightBoxReader.PixelSource, core: Core): Boolean {
@@ -708,10 +708,11 @@ object MixologyStationLooks {
             fun forget() { tilt.forget(); seen = false }
         }
 
-        private val alembic = Kept()
-        private val retort = Kept()
-        private val agitator = Kept()
-        private val all = listOf(alembic, retort, agitator)
+        // Each station's look, in the order they're tried for another station: the Alembic's, the Retort's, then the
+        // Agitator's
+        private val kept = linkedMapOf(MixologyStations.Station.ALEMBIC to Kept(), MixologyStations.Station.RETORT to Kept(),
+            MixologyStations.Station.AGITATOR to Kept())
+        private val all = kept.values.toList()
 
         // Whether any tilt is known (then the compass is worth reading even with no table on screen: a turn
         // makes it stale)
@@ -724,20 +725,14 @@ object MixologyStationLooks {
 
         // A look that tried to read the stations (`read` null = none was surely seen)
         fun look(row: MixologyLevers.Levers, compass: MixologyLevers.Compass, read: Read?, width: Int, height: Int) {
-            alembic.look(row, compass, read?.alembic, width, height)
-            retort.look(row, compass, read?.retort, width, height)
-            agitator.look(row, compass, read?.agitator, width, height)
+            for ((station, k) in kept) k.look(row, compass, read?.tilt(station), width, height)
         }
 
         // Where `station` is on the screen now, or null if the looks don't say for sure
         fun spot(row: MixologyLevers.Levers, compass: MixologyLevers.Compass?, station: MixologyStations.Station,
                  width: Int, height: Int): MixologyStations.Spot? {
             if (compass == null) return null
-            val own = when (station) {
-                MixologyStations.Station.ALEMBIC -> alembic
-                MixologyStations.Station.RETORT -> retort
-                MixologyStations.Station.AGITATOR -> agitator
-            }
+            val own = kept.getValue(station)
             own.spot(row, compass, station, width, height)?.let { return it }
             // Another station's look: only if the ones that are known agree
             var first: MixologyStations.Spot? = null

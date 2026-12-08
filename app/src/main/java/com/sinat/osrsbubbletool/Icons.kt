@@ -59,7 +59,12 @@ object Icons {
         "download" to "M12 4v11M7 10l5 5 5-5M5 20h14",
         "coffee" to "M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M9 3v3M13 3v3",
         "chat" to "M4 5h16v11H9l-5 4z",
-        "warning" to "M12 4 2.8 20h18.4zM12 10v4.500M12 17.500h.01"
+        "warning" to "M12 4 2.8 20h18.4zM12 10v4.500M12 17.500h.01",
+        // the Game Room's games
+        "game_2048" to "M7 7V3h14v14h-4M3 7h14v14H3zM7.4 12.5a2.6 2.6 0 0 1 5.2.2c0 1.8-5.2 3.4-5.2 5.3h5.4",   // a "2" tile, another behind it
+        "wing_it" to "M2.5 12.5c1.7-2.2 3.6-2.2 4.75 0 1.15-2.2 3.05-2.2 4.75 0M15 3v5h5V3M15 21v-5h5v5",   // a bird flying at the gap between two pillars
+        "zen_garden" to "M3 5h18M3 8.5h18M14 12.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM14 9.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6zM3 12h3M3 15h3M3 18h3",   // raked lines and a stone with a ring round it
+        "chess" to "M7 20h11M8.5 20c0-3 .8-4.8 2.6-6.8-1.7.4-3 .2-4.2-.6L6 11.2 9.6 6.4V4l2 1.6C15.8 5.8 18 9 17.6 13.4 17.4 16 16.5 18 16.5 20M11 9h.01"   // a knight
     )
 }
 

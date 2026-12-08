@@ -1,6 +1,6 @@
 package com.sinat.osrsbubbletool
 
-// The app's colours, in one place (UI trial: the fan-site guide layout, Warm Charcoal colours), with a light and a dark version of each (Settings → Dark mode).
+// The app's colours, in one place (the Warm Charcoal colours), with a light and a dark version of each (Settings → Dark mode).
 // Screens read them as they're built, so after dark mode is switched the bubble builds its tool windows again
 // (BubbleService.rebuildToolWindows) and the app's screen redraws. Pictures drawn like the game (puzzle maps, the Zen
 // Garden, game icons) keep their own colours. No Android parts, so PaletteContrastTest can check them on the PC.
@@ -12,10 +12,9 @@ object Palette {
     private fun shade(light: String, dark: String) = intArrayOf(colour(light), colour(dark))
     private fun IntArray.now() = this[if (dark) 1 else 0]
 
-    // ---------------- UI TRIAL: the "fan-site guide" layout in the Warm Charcoal colours ----------------
-    // Header bars with white writing, thin rules round tables and between rows, and one gold that only ever means
-    // "now / this one" (the step you're on, the main button, the open tool). The colours are Warm Charcoal's (the
-    // owner preferred its darker colours to the trial's first navy ones, December 2026).
+    // ---------------- The Warm Charcoal colours ----------------
+    // Charcoal header bars with white writing, thin rules round tables and between rows, and one gold that only ever
+    // means "now / this one" (the step you're on, the main button, the open tool).
 
     private val bg = shade("#F1EFEB", "#131210")        // the darkest layer: search boxes, the name cells of tables
     private val surface = shade("#FBFAF7", "#1D1B18")   // a window's background
@@ -61,8 +60,8 @@ object Palette {
     val GOLD = colour("#E3B341")
     val ON_GOLD = colour("#1E1500")
 
-    // Filled tags and squares with white writing: the Bubble Sync ✓/✗ tag (its green and red are the owner's choice) and
-    // the marked squares in the Quest Helper's puzzle grids
+    // Filled tags and squares with white writing (green and red, the owner's choice): the Bubble Sync "Synced" tag
+    // ("Not synced" is only outlined) and the marked squares in the Quest Helper's puzzle grids
     private val tagGreen = shade("#2F6B34", "#3F7F33")
     private val tagRed = shade("#A32D25", "#B5473A")
     val TAG_GREEN get() = tagGreen.now()

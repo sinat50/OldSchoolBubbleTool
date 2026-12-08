@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isVisible
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
@@ -15,11 +16,20 @@ import java.text.DecimalFormat
 // What you typed is kept while the bubble is running.
 class CalculatorTool(private val context: Context) {
 
-    private val ui = Ui(context)
+    companion object {
+        // Kept here, not in the tool, so the sum outlives the tools being rebuilt when dark mode or the text size
+        // changes (the bubble lets it go when it closes: forget). Used on the main thread only.
+        private var expression = ""      // what's been typed, e.g. "1.5m*3"
+        private var lastSum = ""         // the previous calculation, shown small above
+        private var justAnswered = false // after =, a digit starts fresh and an operator carries on from the answer
 
-    private var expression = ""      // what's been typed, e.g. "1.5m*3"
-    private var lastSum = ""         // the previous calculation, shown small above
-    private var justAnswered = false // after =, a digit starts fresh and an operator carries on from the answer
+        // The bubble closed: start fresh next time
+        fun forget() {
+            expression = ""; lastSum = ""; justAnswered = false
+        }
+    }
+
+    private val ui = Ui(context)
 
     private lateinit var sumView: TextView
     private lateinit var expressionView: TextView
@@ -102,7 +112,7 @@ class CalculatorTool(private val context: Context) {
 
         // what you typed (never under 12 sp), then the answer as big as the rest of the display allows (the biggest
         // thing in the window; fitAnswer shrinks it for a long number)
-        val sumLine = if (sumView.visibility == View.VISIBLE) { writing(sumView, 12f, roomInside * 0.2f); sumView.textSize * 1.2f } else 0f
+        val sumLine = if (sumView.isVisible) { writing(sumView, 12f, roomInside * 0.2f); sumView.textSize * 1.2f } else 0f
         val typed = maxOf(size(12f, 0f), size(14f, roomInside * 0.28f))
         if (kotlin.math.abs(expressionView.textSize - typed) > 0.5f) expressionView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, typed)
         answerMax = maxOf(size(12f, 0f), size(30f, (roomInside - sumLine - typed * 1.2f) * 0.8f))
@@ -156,7 +166,7 @@ class CalculatorTool(private val context: Context) {
     }
 
     // One key. "=" is the gold main key, C is in the stop-and-clear colour, and the maths signs are filled in the
-    // header colour with white writing (UI trial: gold is kept for the one main key)
+    // header colour with white writing (gold is kept for the one main key)
     private fun key(k: String): TextView {
         val sign = k in listOf("÷", "×", "−", "+", "(", ")", "⌫")
         val colour = when {

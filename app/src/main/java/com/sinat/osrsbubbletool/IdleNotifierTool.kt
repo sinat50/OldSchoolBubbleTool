@@ -204,7 +204,7 @@ class IdleNotifierTool(
                 h.addView(row(button("Start", Ui.ButtonStyle.GOLD) { startWatching() }, button("Cancel") { stop(null) }), full())
             }
             Mode.WATCHING -> {
-                // (UI trial: while it watches, what it's doing sits in the yellow "this is happening now" box)
+                // while it watches, what it's doing sits in the gold "this is happening now" box
                 h.addView(ui.tipBox("Watching since $startedAt") {
                     addView(text("It buzzes after about $waitSeconds seconds of standing still, then waits until you've " +
                         "worked again."))

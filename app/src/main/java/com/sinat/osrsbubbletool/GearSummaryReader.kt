@@ -31,12 +31,8 @@ object GearSummaryReader {
         "weapon" to (29f to 91f), "body" to (85.5f to 90.5f), "shield" to (141.5f to 90.5f), "legs" to (85.5f to 130.5f),
         "hands" to (29f to 171f), "feet" to (85.5f to 170.5f), "ring" to (141.5f to 170.5f))
 
-    // A test build's details (set by GearImportTest to print them)
-    var debugLog: ((String) -> Unit)? = null
-
-    // What's worn: each slot's guesses (item ID to fit, best first; none for an empty slot), and the game's
-    // brightness setting found
-    class Equipment(val slots: Map<String, List<Pair<Int, Float>>>, val gamma: Float = 1.2f)
+    // What's worn: each slot's guesses (item ID to fit, best first; none for an empty slot)
+    class Equipment(val slots: Map<String, List<Pair<Int, Float>>>)
 
     // A space at the canvas's place, shrunk to game pixels (the middle half of each, as the edges are blurred), with a
     // pixel round it to look a little either side; and where an amount's text is (left out when comparing).
@@ -183,8 +179,9 @@ object GearSummaryReader {
     // 0-1 pixels of it, worn items 37 or more, at any brightness). No picture of an empty slot is needed.
     private fun looksEmpty(grid: CanvasGrid) = grid.dark.indices.count { !grid.text[it] && grid.dark[it] < OUTLINE_BLACK } < MIN_OUTLINE
 
-    // What's worn, read from the gear summaries: each slot's best guesses (icon's item ID to fit, best first) and the
-    // brightness setting found. slotOrder: the slot list the file was made with. Null if the panel can't be looked at.
+    // What's worn, read from the gear summaries: each slot's best guesses (icon's item ID to fit, best first), compared
+    // at the brightness setting that fits best. slotOrder: the slot list the file was made with. Null if the panel
+    // can't be looked at.
     // An empty slot has no guesses.
     fun readEquipmentBySummaries(p: PixelSource, panel: Box, g: GearSummaries, slotOrder: List<String>): Equipment? {
         val ways = HashMap<String, List<Squares>>()
@@ -216,7 +213,6 @@ object GearSummaryReader {
         val slots = EQUIPMENT_PLACES.keys.associateWith { slot ->
             bySlot[slot]?.let { all -> rank(slot, lut, all).take(SUMMARY_GUESSES).map { (i, fit) -> g.ids[i] to fit } } ?: emptyList()
         }
-        debugLog?.invoke("summaries, brightness $gamma: " + slots.entries.joinToString { (k, v) -> "$k ${v.take(2).joinToString { "${it.first} %.1f".format(it.second) }}" })
-        return Equipment(slots, gamma)
+        return Equipment(slots)
     }
 }

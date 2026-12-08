@@ -11,24 +11,22 @@ object MixologyData {
         LYE('L', 0xE91E63)    // pink
     }
 
-    // A potion: its name exactly as the Potion Orders box writes it, its recipe (the three pastes, in the
-    // plugin's order) and the Herblore level it needs
-    class Potion(val name: String, val recipe: String, val level: Int) {
-        val pastes: List<Paste> get() = recipe.map { c -> Paste.entries.first { it.letter == c } }
-    }
+    // A potion: its name exactly as the Potion Orders box writes it, and its recipe (the three pastes' letters, in
+    // the plugin's order)
+    class Potion(val name: String, val recipe: String)
 
     // The names must match tools/mixology/build_name_shapes.py (it makes the shapes the tool reads them by)
     val POTIONS = listOf(
-        Potion("Mammoth-might mix", "MMM", 60),
-        Potion("Mystic mana amalgam", "MMA", 63),
-        Potion("Marley's moonlight", "MML", 66),
-        Potion("Alco-augmentator", "AAA", 60),
-        Potion("Azure aura mix", "AAM", 69),
-        Potion("Aqualux amalgam", "ALA", 72),
-        Potion("Liplack liquor", "LLL", 60),
-        Potion("Megalite liquid", "MLL", 75),
-        Potion("Anti-leech lotion", "ALL", 78),
-        Potion("Mixalot", "MAL", 81)
+        Potion("Mammoth-might mix", "MMM"),
+        Potion("Mystic mana amalgam", "MMA"),
+        Potion("Marley's moonlight", "MML"),
+        Potion("Alco-augmentator", "AAA"),
+        Potion("Azure aura mix", "AAM"),
+        Potion("Aqualux amalgam", "ALA"),
+        Potion("Liplack liquor", "LLL"),
+        Potion("Megalite liquid", "MLL"),
+        Potion("Anti-leech lotion", "ALL"),
+        Potion("Mixalot", "MAL")
     )
 
     fun potion(name: String): Potion? = POTIONS.firstOrNull { it.name == name }

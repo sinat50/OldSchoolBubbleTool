@@ -19,14 +19,15 @@ class HunterRumourTool(private val context: Context, private val openSync: () ->
     private lateinit var holder: FrameLayout
 
     // What you picked, remembered for next time
-    private var tier: String
-        get() = prefs.getString("tier", null)?.takeIf { it in HunterRumours.TIERS } ?: "Novice"
-        set(v) { prefs.edit { putString("tier", v) } }
+    // (saved by the tier's name, "Novice", as it always has been)
+    private var tier: HunterRumours.Tier
+        get() = HunterRumours.Tier.named(prefs.getString("tier", null)) ?: HunterRumours.Tier.NOVICE
+        set(v) { prefs.edit { putString("tier", v.label) } }
     private var hunter: HunterRumours.Hunter
         get() = HunterRumours.huntersFor(tier).let { list ->
-            list.firstOrNull { it.name == prefs.getString("hunter_$tier", null) } ?: list.first()
+            list.firstOrNull { it.name == prefs.getString("hunter_${tier.label}", null) } ?: list.first()
         }
-        set(v) { prefs.edit { putString("hunter_$tier", v.name) } }
+        set(v) { prefs.edit { putString("hunter_${tier.label}", v.name) } }
     private var current: HunterRumours.Rumour?   // the rumour you're on
         get() = prefs.getString("current", null)?.let { HunterRumours.byName(it) }
         set(v) { prefs.edit { putString("current", v?.name) } }
@@ -76,7 +77,7 @@ class HunterRumourTool(private val context: Context, private val openSync: () ->
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(Ui.TAP_SIZE)
                 setPadding(dp(10), dp(6), dp(8), dp(6))
-                // (UI trial: the rumour you're on is the gold "do this now" box)
+                // the rumour you're on is the gold "do this now" box
                 ui.press(this, Palette.TIP, Ui.CORNER, Palette.TIP_EDGE)
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
@@ -91,18 +92,16 @@ class HunterRumourTool(private val context: Context, private val openSync: () ->
 
         // Tier, then which hunter (Adept and Expert each have two, with different rumours)
         addView(SyncBadge.beside(context, sync, ui.heading("Your tier")) { openSync() }, full(10))
-        addView(choiceRow(HunterRumours.TIERS, tier) { tier = it; show() }, full(3))
+        addView(ui.choices(HunterRumours.Tier.entries.map { it to it.label }, tier) { tier = it; show() }, full(3))
         val hunters = HunterRumours.huntersFor(tier)
         if (hunters.size > 1) {
             addView(ui.heading("Guild hunter"), full(8))
-            addView(choiceRow(hunters.map { it.label.substringAfterLast(' ') }, hunter.label.substringAfterLast(' ')) { name ->
-                hunters.firstOrNull { it.label.endsWith(name) }?.let { hunter = it; show() }
-            }, full(3))
+            addView(ui.choices(hunters.map { it to it.shortName }, hunter) { hunter = it; show() }, full(3))
         }
         val h = hunter
         val level = hunterLevel()
         addView(ui.note("${h.label} · needs ${h.level} Hunter" +
-            (if (h.tier == "Master") " and At First Light" else "") +
+            (if (h.tier == HunterRumours.Tier.MASTER) " and At First Light" else "") +
             (if (h == HunterRumours.Hunter.GILMAN) " · can give every rumour" else "")), full(4))
 
         val cur = current
@@ -146,11 +145,10 @@ class HunterRumourTool(private val context: Context, private val openSync: () ->
             addView(ui.text(r.name, 16f, Palette.TEXT, 700), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(ui.text("Lv ${r.level}", 12f, Palette.MUTED, 600))
         }, full())
-        addView(ui.note("${r.method.name} · given by " + r.hunters.joinToString(", ") { it.label.substringAfterLast(' ') }), full(2))
+        addView(ui.note("${r.method.name} · given by " + r.hunters.joinToString(", ") { it.shortName }), full(2))
         r.requires?.let { addView(ui.text("Needs: $it", 12f, Palette.CAUTION, 600), full(6)) }
 
         // Where, and how to get there: a ruled table, one row per place with its way there on the lines under it
-        // (UI trial: tables instead of cards with bullet points)
         val where = ui.table("Where to find them")
         for (p in r.places) where.addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -204,10 +202,6 @@ class HunterRumourTool(private val context: Context, private val openSync: () ->
             lines.forEachIndexed { i, line -> addView(ui.text(line, 12f), full(if (i == 0) 0 else 3)) }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     })
-
-    // A row of options where each option's name is also its value
-    private fun choiceRow(options: List<String>, selected: String, onPick: (String) -> Unit) =
-        ui.choices(options.map { it to it }, selected, onPick = onPick)
 
     private fun scrolling(build: LinearLayout.() -> Unit): View = ScrollView(context).apply {
         addView(LinearLayout(context).apply {

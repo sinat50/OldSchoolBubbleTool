@@ -13,15 +13,15 @@ import androidx.core.graphics.toColorInt
 
 // Outlines the next few tiles to tap, drawn on top of the puzzle in the game, with a short
 // message ("Move 3 of 42") just above the puzzle's frame. Taps pass straight through to the game.
-class MoveGuideOverlay(private val context: Context, private val windowManager: WindowManager) {
+class MoveGuideOverlay(private val context: Context, windowManager: WindowManager) {
 
     companion object {
-        private const val GRID = 5
+        private const val GRID = TileMatcher.GRID
 
         // Outline colour for move 1, 2, 3, 4
         val MOVE_COLORS = intArrayOf(
-            "#3DDC5A".toColorInt(),  // move 1: green
-            "#FFD60A".toColorInt(),  // move 2: yellow
+            GuideColours.GREEN,      // move 1: green
+            GuideColours.YELLOW,     // move 2: yellow
             "#FF9500".toColorInt(),  // move 3: orange
             "#FF3B30".toColorInt()   // move 4: red
         )
@@ -33,15 +33,11 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
         // Dot style: one dot per move, each clearly smaller than the last (as a fraction of a tile's width).
         // The biggest leaves the ring the tracking reads (see PuzzleFinder.emptySpace) uncovered.
         val DOT_RADII = floatArrayOf(0.28f, 0.2f, 0.13f, 0.07f)
-        private val DOT_COLOR = "#FFD60A".toColorInt()
+        private val DOT_COLOR = GuideColours.YELLOW
         private val DOT_EDGE = "#1A1208".toColorInt()
-
-        private val BANNER_BG = "#E6201A10".toColorInt()
-        val GREEN = MOVE_COLORS[0]
     }
 
-    private var view: GuideView? = null
-    private var params: WindowManager.LayoutParams? = null
+    private val slot = GuideWindowSlot(windowManager)
     private var moves: List<Int> = emptyList()
     private var message = ""
     private var messageColor = Color.WHITE
@@ -52,11 +48,11 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
     private var banner = RectF()    // the message strip
     private var bannerInWindow = RectF()   // the same, measured from the overlay's corner
 
-    val isShowing: Boolean get() = view != null
+    val isShowing: Boolean get() = slot.isShowing
 
     // true = dots that shrink with each move; false = coloured boxes around the tiles
     var dots = false
-        set(value) { field = value; updateCovered(); view?.invalidate() }
+        set(value) { field = value; updateCovered(); slot.redraw() }
 
     // Tiles with a dot in the middle (or that had one a moment ago, as the screen can lag a frame).
     // The tracking reads those tiles differently so the dot doesn't hide the empty space.
@@ -73,7 +69,7 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
         coveredChangedAt = now
         coveredTiles = current + previouslyCovered
         // forget the old ones once the screen has surely caught up
-        view?.postDelayed({ if (android.os.SystemClock.uptimeMillis() - coveredChangedAt >= 600) {
+        slot.view?.postDelayed({ if (android.os.SystemClock.uptimeMillis() - coveredChangedAt >= 600) {
             previouslyCovered = emptySet(); coveredTiles = if (dots) moves.toSet() else emptySet()
         } }, 650)
     }
@@ -92,30 +88,24 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
         // the message strip inside the overlay, worked out once rather than on every redraw
         bannerInWindow = RectF(banner).apply { offset(-window.left.toFloat(), -window.top.toFloat()) }
 
-        val p = guideWindowParams(window)
-        val v = GuideView()
-        windowManager.addView(v, p)
-        view = v
-        params = p
+        slot.show(GuideView(), window)
     }
 
     // The positions (0-24) of the next moves, in order. Up to 4 are shown.
     fun setMoves(nextMoves: List<Int>) {
         moves = nextMoves.take(MOVE_COLORS.size)
         updateCovered()
-        view?.invalidate()
+        slot.redraw()
     }
 
     fun setMessage(text: String, color: Int = Color.WHITE) {
         message = text
         messageColor = color
-        view?.invalidate()
+        slot.redraw()
     }
 
     fun hide() {
-        view?.let { windowManager.removeView(it) }
-        view = null
-        params = null
+        slot.hide()
         moves = emptyList()
         message = ""
         coveredTiles = emptySet()
@@ -126,18 +116,11 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
     private inner class GuideView : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            isFakeBoldText = true
-        }
-        private var aligned = false
+        private val text = guideTextPaint()
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            if (!aligned) {
-                aligned = true
-                params?.let { lineUpGuide(this, it, window, windowManager) }
-            }
+            slot.lineUpOnce()
             val ox = window.left.toFloat()
             val oy = window.top.toFloat()
             val tileW = tiles.width() / GRID.toFloat()
@@ -168,12 +151,7 @@ class MoveGuideOverlay(private val context: Context, private val windowManager: 
 
             if (message.isNotEmpty()) {
                 val b = bannerInWindow
-                fill.color = BANNER_BG
-                canvas.drawRoundRect(b, b.height() * 0.2f, b.height() * 0.2f, fill)
-                text.color = messageColor
-                text.textSize = b.height() * 0.6f
-                val y = b.centerY() - (text.descent() + text.ascent()) / 2
-                canvas.drawText(message, b.centerX(), y, text)
+                drawGuideBanner(canvas, b, b.height() * 0.2f, 0.6f, message, messageColor, fill, text)
             }
         }
     }

@@ -84,10 +84,22 @@ class DpsTool(
     private var web: WebView? = null
     private var status: TextView? = null
     private var busy = false
+    private var overlaysHidden = false   // the bubble and windows are hidden for the screenshot (see importGear)
+    @Volatile private var destroyed = false   // the bubble closed or the tools were built again: an import still going is dropped
 
     private fun dp(value: Int) = ui.dp(value)
 
     // ---------------- Called by BubbleService ----------------
+
+    // The bubble is closing, or the tools are being built again (dark mode, text size): an import still going stops
+    // here, so it doesn't take a screenshot or write into the calculator's page after that page is gone
+    fun destroy() {
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        if (overlaysHidden) { overlaysHidden = false; setOverlaysVisible(true) }   // (stopped mid-screenshot: shown again)
+        web = null
+        status = null
+    }
 
     fun buildView(webView: WebView): View {
         web = webView
@@ -141,10 +153,11 @@ class DpsTool(
     // ---------------- Importing ----------------
 
     private fun importGear() {
-        if (busy) return
+        if (busy || destroyed) return
         if (!capture.isActive) {
             showStatus("Waiting for screen-capture permission...")
             capture.request { ok ->
+                if (destroyed) return@request
                 if (ok) importGear()
                 else showStatus("Couldn't turn on screen capture: ${capture.lastError}.")
             }
@@ -154,9 +167,11 @@ class DpsTool(
         busy = true
         capture.matchScreenSize()
         setOverlaysVisible(false)
+        overlaysHidden = true
         handler.postDelayed({
             val shot = capture.grab()
             setOverlaysVisible(true)
+            overlaysHidden = false
             if (shot == null) {
                 busy = false
                 showStatus("Couldn't capture the screen. Try again.")
@@ -164,20 +179,24 @@ class DpsTool(
             }
             showStatus("Reading your gear...")
             // (the item list is loaded first, in the background, if no tool has loaded it yet)
-            ItemCatalog.get(context) { data -> Thread {
-                val result = try {
-                    val pixels = LightBoxReader.Pixels(shot)
-                    shot.recycle()   // (the screenshot is let go once its pixels are read)
-                    read(pixels, data)
-                } catch (_: Throwable) {
-                    // e.g. out of memory on an older phone: say so, and let Import be tapped again
-                    Result(null, "Couldn't read your gear. Try again.")
-                }
-                handler.post {
-                    busy = false
-                    if (result.gear != null) loadIntoCalculator(result.gear, result.text) else showStatus(result.text)
-                }
-            }.start() }
+            ItemCatalog.get(context) { data ->
+                if (destroyed) { shot.recycle(); return@get }
+                Thread {
+                    val result = try {
+                        val pixels = LightBoxReader.Pixels(shot)
+                        shot.recycle()   // (the screenshot is let go once its pixels are read)
+                        read(pixels, data)
+                    } catch (_: Throwable) {
+                        // e.g. out of memory on an older phone: say so, and let Import be tapped again
+                        Result(null, "Couldn't read your gear. Try again.")
+                    }
+                    handler.post {
+                        if (destroyed) return@post   // (the calculator's page is gone)
+                        busy = false
+                        if (result.gear != null) loadIntoCalculator(result.gear, result.text) else showStatus(result.text)
+                    }
+                }.start()
+            }
         }, CAPTURE_DELAY_MS)
     }
 

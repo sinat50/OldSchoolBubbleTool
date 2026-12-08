@@ -23,18 +23,17 @@ class PuzzleBoxTool(
     private val context: Context,
     windowManager: WindowManager,
     private val capture: CaptureManager,
-    private val setOverlaysVisible: (Boolean) -> Unit,
+    setOverlaysVisible: (Boolean) -> Unit,
     private val hideWindow: () -> Unit
 ) {
     companion object {
         const val CAPTURE_DELAY_MS = 500L  // wait after hiding the bubble before taking a screenshot
-        const val GRID = 5                 // puzzle boxes are 5 x 5
         const val MIN_FIT_CONFIDENCE = 2f  // below this, the line-up step is ignored
         // How often to check the puzzle while guiding you. A look reads only a few hundred pixels, so looking every
         // 40 ms instead of 80 (November 2026) costs little and lets the guide keep up with fast taps.
         const val TRACK_INTERVAL_MS = 40L
         const val SETTLE_MS = 160L         // a move off the plan counts once seen twice in a row, or after this long
-                                           // (a planned move counts at once: see trackOnce)
+                                           // (a planned move counts at once: see MoveFollower.look)
         const val REPLAN_TRIES = 3         // a re-read that isn't sure is tried on this many pictures before giving up
         const val LOOKAHEAD = 6            // how many planned moves ahead a fast tapper can get
         const val LOST_AFTER_MS = 6_000L   // stop guiding if the tiles can't be read for this long
@@ -53,39 +52,29 @@ class PuzzleBoxTool(
     private var scanButton: TextView? = null
     private var areaButton: TextView? = null
     private var destroyed = false
-    private var hiddenForPicture = false   // the bubble and window are hidden while a picture is about to be taken
 
     // Guiding state
     private var lastArea: Rect? = null        // where the tiles are, in screenshot pixels
     private var lastFrame = IntArray(0)       // the frame's colours around them when found (PuzzleFinder.frameColours)
     private var puzzleName = ""
-    private var solution: List<Int> = emptyList()
-    private var step = 0
-    private var currentEmpty = -1
-    private var candidateEmpty = -1
-    private var candidateSince = 0L
-    private var candidateSeen = 0
-    private var looksAtMove: IntArray? = null   // the tiles' looks since the last move (PuzzleFinder.tileLooks)
-    private var latestLooks: IntArray? = null   // the tiles' looks on the newest screen (a look is skipped while the
-                                                // screen hasn't changed, so this is kept)
-    private var roundTrip = 0                  // moves that look made round and back to the same empty space...
-    private var roundTripSeen = 0              // ...and on how many looks in a row
+    // the plan, how far along it you are, and the board as it is now (MoveFollower, tested on the PC)
+    private val follower = MoveFollower(SETTLE_MS, LOOKAHEAD)
     private var lastSeen = 0L
+    private var lastMoveAt = 0L                // when a move was last seen (or the plan made): see GUIDE_IDLE_STOP_MS
     private var tracking = false
     private var solving = false
     private var scanning = false               // from tapping Scan until the tiles are read (or the scan fails)
     private var misses = 0                     // looks in a row where the puzzle's frame wasn't there
     private var finished = false               // solved, showing "Solved!" for a moment
     private var replanAt = 0L                  // when to re-read the tiles, or 0 if not needed
-    private var planId = 0                     // changes whenever guiding stops, so old results are ignored
-    // The board as it is now: the one read, with every move seen since then made on it. A move off the plan
-    // then needs no reading at all when it's one step (the new board is known), and a jump only re-reads the tiles
-    // whose look changed (research: .scratch/puzzle-box-fingerprints/research.md, recommendation 4).
-    private var board: IntArray? = null
+    // changes whenever guiding stops, so old results are ignored (@Volatile: a search still running in the
+    // background reads it too, and gives up as soon as it changes)
+    @Volatile private var planId = 0
     private var replanFree: Set<Int>? = null   // the positions to re-read (null = the whole board)
     private var replanTries = 0
 
     private val captureStopped: () -> Unit = { onCaptureStopped() }
+    private val hider = PictureHider(setOverlaysVisible)   // the bubble and window, hidden while a picture is taken
 
     init {
         capture.addStopListener(captureStopped)
@@ -117,6 +106,7 @@ class PuzzleBoxTool(
         val styleChoice = ui.choices(listOf(false to "Boxes", true to "Dots"), guide.dots) { dots ->
             guide.dots = dots
             prefs.edit { putBoolean("dots", dots) }
+            if (tracking && !finished && follower.solution.isNotEmpty()) status?.text = moveText()   // (the words match the look)
         }.apply {
             for (i in 0 until childCount) (getChildAt(i) as TextView).minHeight = dp(38)   // (a little low, to fit this window)
         }
@@ -147,10 +137,7 @@ class PuzzleBoxTool(
 
     // The main button: gold to scan, and a red-worded Stop while solving or guiding
     private fun showScanButton(guiding: Boolean) {
-        val b = scanButton ?: return
-        b.text = if (guiding) "Stop" else "Scan puzzle"
-        b.setTextColor(if (guiding) Palette.BAD else Palette.ON_GOLD)
-        ui.press(b, if (guiding) Palette.RAISED else Palette.GOLD, Ui.CORNER, if (guiding) Palette.RULE else Palette.TIP_EDGE)
+        showSolverButton(ui, scanButton ?: return, guiding, "Scan puzzle")
     }
 
     // ---------------- Puzzle area by hand (only needed if it can't be found automatically) ----------------
@@ -176,27 +163,17 @@ class PuzzleBoxTool(
         if (puzzleArea.isShowing) toggleAreaSetup() // save and hide the frame so it's not in the screenshot
 
         // Capture is off (first scan since the bubble started): ask Android once
-        if (!capture.isActive) {
-            status?.text = "Waiting for screen-capture permission..."
-            capture.request { ok ->
-                if (destroyed) return@request   // closed down (dark mode, text size) while asking
-                if (ok) scan()
-                else status?.text = "Couldn't turn on screen capture: ${capture.lastError}."
-            }
-            return
-        }
+        if (askForCapture(capture, { status?.text = it }, { destroyed }) { scan() }) return
 
         status?.text = "Looking for the puzzle..."
         scanning = true
         val id = planId   // changes if you stop, rotate or set the area meanwhile: then this scan is dropped
         capture.matchScreenSize()
-        setOverlaysVisible(false)
-        hiddenForPicture = true
+        hider.hide()
         handler.postDelayed({
             if (destroyed) return@postDelayed
             val shot = capture.grab()
-            setOverlaysVisible(true)
-            hiddenForPicture = false
+            hider.show()
             if (id != planId) return@postDelayed
             if (shot == null) {
                 scanning = false
@@ -296,19 +273,18 @@ class PuzzleBoxTool(
     private fun showMatch(match: TileMatcher.Result, lined: Boolean) {
         scanning = false   // (solving takes over from here)
 
-        // (the numbers: the average difference, how much worse the next puzzle fits, and the worst tile; shown while
-        // the "couldn't read" limits are tried out on the phone, TileMatcher.MAX_...)
-        val numbers = match.numbers()
+        // (the numbers: the average difference, how much worse the next puzzle fits, and the worst tile; shown only
+        // when a reading is refused, so the owner can report them, TileMatcher.MAX_...)
         val gridNote = if (lined) "" else " (Grid wasn't lined up, so the reading may be off.)"
         val fixNote = if (match.correctedPositions.isEmpty()) "" else
             " Two look-alike tiles were swapped to make it solvable."
 
         val doubt = match.doubt()
         if (doubt == null) {
-            status?.text = "${match.puzzleName} ($numbers).$gridNote$fixNote Working out the moves..."
+            status?.text = "${match.puzzleName}.$gridNote$fixNote Working out the moves..."
             solveAndGuide(match.board, match.puzzleName)
         } else {
-            status?.text = "Couldn't read the tiles clearly: $doubt ($numbers).$gridNote Is something covering " +
+            status?.text = "Couldn't read the tiles clearly: $doubt (${match.numbers()}).$gridNote Is something covering " +
                 "the puzzle? Scan again."
         }
     }
@@ -323,7 +299,10 @@ class PuzzleBoxTool(
         showScanButton(true)
         val start = board.copyOf()
         Thread {
-            val moves = try { PuzzleSolver.solve(start) } catch (e: OutOfMemoryError) { null }   // a very hard scramble on a low-memory phone
+            // (the search gives up once you stop, turn the phone or close the tool, so Stop and Scan never leave
+            // two searches running at once)
+            val moves = try { PuzzleSolver.solve(start) { id != planId } }
+                catch (e: OutOfMemoryError) { null }   // a very hard scramble on a low-memory phone
             handler.post {
                 if (id != planId || destroyed) return@post  // guiding was stopped meanwhile
                 solving = false
@@ -342,15 +321,9 @@ class PuzzleBoxTool(
         val area = lastArea ?: return
         val firstTime = !guide.isShowing
         puzzleName = name
-        solution = moves
-        step = 0
-        board = start
-        currentEmpty = start.indexOf(TileMatcher.EMPTY)
-        candidateEmpty = -1
-        if (!keepLooks) looksAtMove = null
-        latestLooks = null
-        roundTrip = 0
+        follower.start(moves, start, keepLooks)
         lastSeen = SystemClock.uptimeMillis()
+        lastMoveAt = lastSeen
         if (firstTime) guide.show(area)
         updateGuide()
         showScanButton(true)
@@ -362,10 +335,17 @@ class PuzzleBoxTool(
     }
 
     private fun updateGuide() {
-        guide.setMoves(solution.drop(step))
-        guide.setMessage("Move ${step + 1} of ${solution.size}")
-        status?.text = "Move ${step + 1} of ${solution.size}: tap the tile outlined in green. " +
-            "Yellow, orange and red are the next moves."
+        guide.setMoves(follower.solution.drop(follower.step))
+        guide.setMessage("Move ${follower.step + 1} of ${follower.solution.size}")
+        status?.text = moveText()
+    }
+
+    // What to tap, in the words of the chosen look (MoveGuideOverlay): coloured outlines, or yellow dots that are
+    // all the same colour and get smaller for each move after
+    private fun moveText(): String {
+        val move = "Move ${follower.step + 1} of ${follower.solution.size}: "
+        return if (guide.dots) move + "tap the tile with the biggest dot. The smaller dots are the next moves."
+        else move + "tap the tile outlined in green. Yellow, orange and red are the next moves."
     }
 
     // Stops guiding. message = what to show in the window, or null to leave it as it is.
@@ -378,14 +358,12 @@ class PuzzleBoxTool(
         replanAt = 0L
         replanFree = null
         replanTries = 0
-        board = null
         handler.removeCallbacks(trackRunnable)
         // stopped while the bubble was hidden for a picture: show it again (a scan waiting for its picture is
         // dropped anyway, as planId changes below)
-        if (hiddenForPicture) { setOverlaysVisible(true); hiddenForPicture = false }
+        hider.show()
         guide.hide()
-        solution = emptyList()
-        step = 0
+        follower.stop()
         planId++
         showScanButton(false)
         if (message != null) status?.text = message
@@ -433,17 +411,19 @@ class PuzzleBoxTool(
             return
         }
 
-        // -2 = the puzzle's frame is gone (closed); -1 = can't tell (a tile is sliding);
-        // null = screen unchanged
-        val empty = capture.sample {
-            if (!PuzzleFinder.frameVisible(it, area, lastFrame)) -2
-            else if (finished) -3
-            else {
-                latestLooks = PuzzleFinder.tileLooks(it, area)
-                PuzzleFinder.emptySpace(it, area, guide.coveredTiles)
-            }
+        // Stopped by itself after a few minutes with no move (battery: it looks 25 times a second while it guides)
+        if (!finished && now - lastMoveAt > GUIDE_IDLE_STOP_MS) {
+            stopGuide("No move for 5 minutes, so the guide stopped to save battery. Tap Scan puzzle to carry on.")
+            return
         }
-        if (empty == -2) {
+
+        // null = the screen hasn't changed since the last look
+        val look = capture.sample {
+            if (!PuzzleFinder.frameVisible(it, area, lastFrame)) Look.Closed
+            else if (finished) Look.Watching
+            else Look.Tiles(PuzzleFinder.emptySpace(it, area, guide.coveredTiles), PuzzleFinder.tileLooks(it, area))
+        }
+        if (look == Look.Closed) {
             // closed: clear everything off the screen straight away
             if (++misses >= GONE_READS) {
                 stopGuide(if (finished) "Puzzle solved! Scan again for another one."
@@ -451,125 +431,56 @@ class PuzzleBoxTool(
             }
             return
         }
-        if (empty != null) misses = 0
-        if (finished || empty == -3) return   // just watching for it to close
-        if (empty == -1) {
-            if (now - lastSeen > LOST_AFTER_MS) {
-                stopGuide("Lost sight of the puzzle. If it's still open, tap Scan puzzle to carry on.")
+        if (look != null) misses = 0
+        if (finished || look == Look.Watching) return   // just watching for it to close
+        val tiles = look as? Look.Tiles
+        if (tiles != null) {
+            follower.seeLooks(tiles.looks)
+            if (tiles.empty == -1) {
+                if (now - lastSeen > LOST_AFTER_MS) {
+                    stopGuide("Lost sight of the puzzle. If it's still open, tap Scan puzzle to carry on.")
+                }
+                return
             }
-            return
         }
         lastSeen = now
-        if (empty != null) {
-            if (empty != candidateEmpty) {
-                candidateEmpty = empty
-                candidateSince = now
-                candidateSeen = 1
-            } else {
-                candidateSeen++
+        val event = follower.look(tiles?.empty, now) ?: return
+        lastMoveAt = now
+        when (event) {
+            is MoveFollower.Event.Moved -> if (follower.done) finish() else updateGuide()
+            is MoveFollower.Event.OffPlan -> {
+                showReplanning()
+                solveAndGuide(event.board, puzzleName, keepLooks = true)
+            }
+            is MoveFollower.Event.Reread -> {
+                // read the tiles again (the bubble hidden, as it could be over the puzzle) and work out a new plan
+                showReplanning()
+                replanFree = event.free
+                replanTries = 0
+                hider.hide()
+                replanAt = SystemClock.uptimeMillis() + REPLAN_WAIT_MS
             }
         }
-        // the empty space still where it was (or the screen unchanged since it was seen there)
-        if (empty == currentEmpty || (empty == null && candidateEmpty == currentEmpty)) {
-            checkRoundTrip(latestLooks)
-            return
-        }
-        if (candidateEmpty == -1 || candidateEmpty == currentEmpty) return
-        // A planned move, with the tiles changed just as the plan says, counts on the first look that shows it, so
-        // the guide moves on as soon as the game does. Anything else (a move off the plan, or the tiles' looks
-        // not known) waits to be seen twice, in case it was a passing glitch.
-        val settled = candidateSeen >= 2 || now - candidateSince >= SETTLE_MS
-        if (!settled && plannedMoves(candidateEmpty, latestLooks) == 0) return
-        onEmptyMoved(candidateEmpty, latestLooks)
     }
 
-    // How many planned moves bring the empty space to `newEmpty`, checked against the tiles that changed (0 = not a
-    // planned move, or the tiles' looks aren't known)
-    private fun plannedMoves(newEmpty: Int, looks: IntArray?): Int {
-        val before = looksAtMove ?: return 0
-        if (looks == null) return 0
-        return PuzzleFinder.movesMade(solution, step, currentEmpty, newEmpty, PuzzleFinder.changedTiles(before, looks), LOOKAHEAD)
+    // What one look at the puzzle saw (capture.sample gives null instead when the screen hasn't changed)
+    private sealed class Look {
+        object Closed : Look()      // the puzzle's frame is gone: it was closed
+        object Watching : Look()    // solved: only watching for the puzzle to close
+        // where the empty space is (-1: can't tell, a tile is sliding), and the tiles' looks (PuzzleFinder.tileLooks)
+        class Tiles(val empty: Int, val looks: IntArray) : Look()
     }
 
-    // Makes `count` planned moves on the kept board
-    private fun makeMoves(count: Int) {
-        val b = board ?: return
-        for (k in 0 until count) {
-            val tap = solution.getOrNull(step + k) ?: break
-            slide(b, tap)
-        }
-    }
-
-    // The tile at `tap` slides into the empty space next to it
-    private fun slide(b: IntArray, tap: Int) {
-        val empty = b.indexOf(TileMatcher.EMPTY)
-        b[empty] = b[tap]
-        b[tap] = TileMatcher.EMPTY
-    }
-
-    private fun nextTo(a: Int, b: Int) = (a / GRID == b / GRID && abs(a - b) == 1) || abs(a - b) == GRID
-
-    // The empty space is where it was, but did tiles move? A fast player can go round a square of 4 tiles within one
-    // game tick, and the empty space ends where it started (found on the emulator's practice puzzle, November 2026).
-    // Counts once the same change is seen on two looks in a row (an unchanged screen counts as another look).
-    private fun checkRoundTrip(looks: IntArray?) {
-        if (looks == null) return
-        val before = looksAtMove
-        if (before == null) { looksAtMove = looks; return }
-        val made = PuzzleFinder.movesMade(solution, step, currentEmpty, currentEmpty,
-            PuzzleFinder.changedTiles(before, looks), LOOKAHEAD)
-        if (made == 0) { roundTrip = 0; return }
-        if (made != roundTrip) { roundTrip = made; roundTripSeen = 1; return }
-        if (++roundTripSeen < 2) return
-        roundTrip = 0
-        looksAtMove = looks
-        makeMoves(made)
-        step += made
-        if (step >= solution.size) finish() else updateGuide()
-    }
-
-    // After a move, the empty space sits where the tapped tile was. `looks` = the tiles' looks now, to tell how
-    // many planned moves were made (PuzzleFinder.movesMade)
-    private fun onEmptyMoved(newEmpty: Int, looks: IntArray?) {
-        val before = looksAtMove
-        val changed = if (before != null && looks != null) PuzzleFinder.changedTiles(before, looks) else null
-        val made = PuzzleFinder.movesMade(solution, step, currentEmpty, newEmpty, changed, LOOKAHEAD)
-        looksAtMove = looks
-        if (made > 0) {
-            makeMoves(made)
-            step += made
-            currentEmpty = newEmpty
-            if (step >= solution.size) finish() else updateGuide()
-            return
-        }
+    // A move off the plan: the guide waits for the new plan
+    private fun showReplanning() {
         guide.setMoves(emptyList())
         guide.setMessage("Re-planning...", MoveGuideOverlay.MOVE_COLORS[1])
         status?.text = "That wasn't the planned move, so the app is working out a new plan..."
-        val known = board
-        // One step off the plan, with only those two tiles changed: the tile next to the empty space was tapped
-        // instead of the planned one. The new board is known exactly, so the new plan is worked out straight away,
-        // with no picture to take and nothing to read.
-        if (known != null && changed != null && nextTo(currentEmpty, newEmpty) &&
-            (changed - setOf(currentEmpty, newEmpty)).isEmpty()) {
-            slide(known, newEmpty)
-            currentEmpty = newEmpty
-            solveAndGuide(known, puzzleName, keepLooks = true)
-            return
-        }
-        // Anything else (several moves at once, an undo): read the tiles again and work out a new plan from here.
-        // Only the tiles whose look changed are read again, among the tiles that were there (null: the whole
-        // board). The bubble is hidden for the picture, as it could be over the puzzle.
-        replanFree = if (known != null && changed != null) changed + currentEmpty + newEmpty else null
-        replanTries = 0
-        currentEmpty = newEmpty
-        setOverlaysVisible(false)
-        hiddenForPicture = true
-        replanAt = SystemClock.uptimeMillis() + REPLAN_WAIT_MS
     }
 
     private fun replanNow(area: Rect) {
         val shot = capture.grab() ?: return   // wait for a fresh picture
-        if (hiddenForPicture) { setOverlaysVisible(true); hiddenForPicture = false }
+        hider.show()
         // the puzzle closed just after the move: there's nothing to read (the tiles would be read from the game)
         if (!PuzzleFinder.frameVisible(BitmapPixels(shot), area, lastFrame)) {
             stopGuide("The puzzle was closed. Tap Scan puzzle to start again.")
@@ -579,7 +490,7 @@ class PuzzleBoxTool(
         replanAt = 0L
         solving = true
         val id = planId   // changes if you stop or scan again meanwhile: then this re-plan is dropped
-        val known = board?.copyOf()
+        val known = follower.board?.copyOf()
         val free = replanFree
         references.load { puzzles, _ ->
             if (!tracking || id != planId) return@load
@@ -601,8 +512,7 @@ class PuzzleBoxTool(
                     if (++replanTries >= REPLAN_TRIES) {
                         stopGuide("Lost track of the puzzle ($doubt). Tap Scan puzzle to start again.")
                     } else {
-                        setOverlaysVisible(false)
-                        hiddenForPicture = true
+                        hider.hide()
                         replanAt = SystemClock.uptimeMillis() + REPLAN_WAIT_MS
                     }
                     return@identify
@@ -627,7 +537,7 @@ class PuzzleBoxTool(
     private fun finish() {
         finished = true   // keep watching only so it disappears the moment the puzzle closes
         guide.setMoves(emptyList())
-        guide.setMessage("Solved!", MoveGuideOverlay.GREEN)
+        guide.setMessage("Solved!", GuideColours.GREEN)
         status?.text = "Puzzle solved!"
         val id = planId
         handler.postDelayed({ if (id == planId) stopGuide("Puzzle solved! Scan again for another one.") }, SOLVED_SHOW_MS)
@@ -643,7 +553,7 @@ class PuzzleBoxTool(
 
     private fun crop(shot: Bitmap, area: Rect): Bitmap? {
         val r = Rect(area)
-        if (!r.intersect(0, 0, shot.width, shot.height) || r.width() < GRID || r.height() < GRID) return null
+        if (!r.intersect(0, 0, shot.width, shot.height) || r.width() < TileMatcher.GRID || r.height() < TileMatcher.GRID) return null
         return Bitmap.createBitmap(shot, r.left, r.top, r.width(), r.height())
     }
 
@@ -661,6 +571,7 @@ class PuzzleBoxTool(
         if (puzzleArea.isShowing) {
             puzzleArea.hide()
             areaButton?.text = "Set area"
+            status?.text = "Area not saved. Tap Set area to try again."   // (the frame and its Save area button are gone)
         }
     }
 
@@ -680,7 +591,7 @@ class PuzzleBoxTool(
         capture.removeStopListener(captureStopped)
         // closed down in the half second before a picture: show the bubble and window again, since the
         // step that would have done it is cancelled below
-        if (hiddenForPicture) { setOverlaysVisible(true); hiddenForPicture = false }
+        hider.show()
         handler.removeCallbacksAndMessages(null)   // including a scan that was about to take its picture
         stopGuide(null)
         puzzleArea.hide()

@@ -176,12 +176,19 @@ object MixologyLevers {
             (g - b) * 100 >= spread * 35 && (g - b) * 100 <= spread * 75
     }
 
+    // The careful look's `step` for a screen this size: 2 on the owner's phone (1080 pixels high), 1 when the
+    // screen's shorter side is under three quarters of that, where a zoomed-out funnel could fall between the
+    // pixels the quick look checks (it looks at every 2nd pixel then, and the whole look costs about twice the
+    // owner's phone's, as there are fewer pixels)
+    fun stepFor(width: Int, height: Int): Int = if (minOf(width, height) < SMALL_SCREEN) 1 else 2
+    private const val SMALL_SCREEN = 810
+
     // Finds the three funnels in an area of the screen (the whole screen if none is given). It looks twice: first
     // quickly, at every 4th pixel across and down (a 16th of the pixels, and most looks end here with nothing found:
     // the table isn't on screen); then, only if that finds a row, carefully at every 2nd pixel just around it, for
     // the exact places and the shapes. `step` = the careful look's spacing (2 is plenty: a funnel is at least 20
     // pixels across on the owner's phone, even zoomed right out); the quick look uses twice that; on a screen much
-    // smaller than the owner's (1080 pixels high), 1 would suit better.
+    // smaller than the owner's (1080 pixels high), 1 (`stepFor`).
     //
     // Full funnels are tried first (three paste-coloured funnels in a row); if there's no such row, the rings
     // (`ringRow`): the quick look's likely rows of rings, the best few, are each looked at carefully and checked
@@ -642,9 +649,24 @@ object MixologyLevers {
     // Just the direction (see `findCompass`)
     fun needleAngle(p: LightBoxReader.PixelSource, uiScale: Double): Double? = findCompass(p, uiScale)?.angle
 
+    // How far apart two compass directions are, in degrees (0 to 180). Also for MixologyStations.Tilt.
+    fun turn(a: Double, b: Double): Double {
+        val d = abs(a - b) % 360
+        return if (d > 180) 360 - d else d
+    }
+
     // Facing south: the needle within SLACK of straight down. Facing north: within SLACK of straight up.
     fun facingSouth(angle: Double): Boolean = abs(angle - SOUTH) <= SLACK
     fun facingNorth(angle: Double): Boolean = abs(angle - NORTH) <= SLACK
+
+    // The same for a compass as `findCompass` read it. SLACK is for a reading from the rim marks (`exact`). Read
+    // from the needle alone (the marks not found), it can be up to NEEDLE_OFF wrong either way, so it only counts
+    // within SLACK less that: then the camera is truly within SLACK too. (On all 134 of the owner's pictures with a
+    // compass, the marks were found; this is for a mark hidden by something, December 2026.)
+    fun facingSouth(compass: Compass): Boolean = abs(compass.angle - SOUTH) <= slackFor(compass)
+    fun facingNorth(compass: Compass): Boolean = abs(compass.angle - NORTH) <= slackFor(compass)
+    private fun slackFor(compass: Compass) = if (compass.exact) SLACK else SLACK - NEEDLE_OFF
+    private const val NEEDLE_OFF = 18.0
 
     // Whether the funnels of `row`, found a moment ago, are still where they were: down the middle of at least one
     // of them (not counting one that was only worked out) a quarter or more is paste. The tool asks this when a look
@@ -731,8 +753,9 @@ object MixologyLevers {
                 }
                 return
             }
-            val facingNorth = compass != null && facingNorth(compass.angle)
-            if (compass == null || !(facingNorth || facingSouth(compass.angle))) {
+            // (a compass read from the needle alone only within a narrower limit: see facingSouth)
+            val facingNorth = compass != null && facingNorth(compass)
+            if (compass == null || !(facingNorth || facingSouth(compass))) {
                 levers = null
                 return
             }
@@ -754,12 +777,6 @@ object MixologyLevers {
             seenAt = now
             seenAngle = compass.angle
             if (row.hidden < 0) fullRow = row
-        }
-
-        // How far apart two compass directions are, in degrees (0 to 180)
-        private fun turn(a: Double, b: Double): Double {
-            val d = abs(a - b) % 360
-            return if (d > 180) 360 - d else d
         }
 
         // No dots now (the order box left the screen); the remembered row stays for when it's back

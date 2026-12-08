@@ -30,7 +30,6 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         private const val ABOUT = "Places from the OSRS Wiki. Teleports, the walking map and dungeon entrances from the Shortest Path plugin and RuneLite, and obstacles from the Golems Don't Die plugin. " +
             "Distances are walking routes, counting walls, doors, ladders and cave entrances. With Bubble Sync, " +
             "shortcuts you can't use yet are left out."
-        private const val USER_AGENT = "OldSchoolBubbleTool/1.0 (personal Android app)"
         private const val API = "https://oldschool.runescape.wiki/api.php"
         private const val RESULTS = 25   // results in the list (it scrolls)
         private const val ANY_WANT = 40  // teleports to reach in a search for the closest of many places (enough for a full list)
@@ -38,6 +37,11 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     }
 
     private val ui = Ui(context)
+    // Who's asking, sent with every wiki request (the wiki asks for it): the app, its version and its GitHub page,
+    // nothing about the player. The same form as Better GE's.
+    private val userAgent = "OldSchoolBubbleTool/" +
+        (try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }) +
+        " Teleport Finder (github.com/sinat50/OldSchoolBubbleTool)"
     private val handler = Handler(Looper.getMainLooper())
     private val work = Executors.newSingleThreadExecutor()
     private var destroyed = false   // set when the tool is closed down (bubble closed, or dark mode/text size changed)
@@ -64,7 +68,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     private lateinit var results: LinearLayout
     private lateinit var resultsScroll: ScrollView   // the results scroll on their own, under the search box
     private lateinit var field: EditText
-    private lateinit var badgeSlot: FrameLayout   // the ✓/✗ Bubble Sync tag, redrawn when the window opens
+    private lateinit var badgeSlot: FrameLayout   // the "Synced" / "Not synced" Bubble Sync tag, redrawn when the window opens
 
     // What's on screen
     private var query = ""
@@ -73,7 +77,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     private var page: String? = null                       // the wiki page picked
     private var spots: List<TeleportData.Spot> = emptyList()
     private var spot = 0                                    // which of its spots (-1: several, none picked yet)
-    private var any = false                                 // the page is one thing in many places (fairy rings): the closest of them all
+    private var closestOfMany = false                       // the page is one thing in many places (fairy rings): the closest of them all
     private var message: String? = null
     private var searchId = 0
 
@@ -116,8 +120,9 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                             val q = s?.toString() ?: ""
                             if (q == query) return
                             query = q
-                            // typing again: back to suggestions
-                            if (page != null) { page = null; spots = emptyList(); message = null; refresh() }
+                            // typing again: back to suggestions. The search count goes up too, so a picked page's
+                            // wiki reply still on its way is dropped instead of bringing its results back.
+                            if (page != null) { page = null; searchId++; spots = emptyList(); message = null; refresh() }
                             removeCallbacks(lookUp)
                             postDelayed(lookUp, 300)   // wait for a pause in typing
                         }
@@ -158,8 +163,9 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     fun goBack() {
         when {
             // a place picked from several: back to the list of them
-            spots.size > 1 && spot >= 0 && !any -> { spot = -1; refresh(); toTop() }
-            page != null -> { page = null; spots = emptyList(); message = null; refresh(); toTop() }
+            spots.size > 1 && spot >= 0 && !closestOfMany -> { spot = -1; refresh(); toTop() }
+            // (the search count goes up so a wiki reply still on its way doesn't bring the results back)
+            page != null -> { page = null; searchId++; spots = emptyList(); message = null; refresh(); toTop() }
         }
     }
 
@@ -244,7 +250,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         page = title
         spots = emptyList()
         spot = 0
-        any = false
+        closestOfMany = false
         message = "Finding $title on the wiki map…"
         refresh()
         toTop()
@@ -277,9 +283,9 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                     else -> {
                         message = null
                         spots = found.spots
-                        any = found.any
+                        closestOfMany = found.closestOfMany
                         // several: you pick one first, unless they're all the same kind of thing (the closest of them is found)
-                        spot = if (found.spots.size > 1 && !any) -1 else 0
+                        spot = if (found.spots.size > 1 && !closestOfMany) -1 else 0
                         remember(realTitle)
                     }
                 }
@@ -301,7 +307,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         val map = try { map() } catch (e: Throwable) { null }
         val all = TeleportData.stations(teleports, title)?.takeIf { it.spots.isNotEmpty() } ?: read
         val good = all.spots.filter { TeleportData.hasResults(it, teleports, links, map) }
-        val kept = TeleportData.Page(good, all.any && good.size > 1, all.kind)
+        val kept = TeleportData.Page(good, all.closestOfMany && good.size > 1, all.kind)
         if (checked.size > 300) checked.clear()   // plenty for a session; don't grow forever
         checked[title] = kept
         return kept
@@ -309,7 +315,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
 
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.setRequestProperty("User-Agent", USER_AGENT)
+        c.setRequestProperty("User-Agent", userAgent)
         c.connectTimeout = 10_000
         c.readTimeout = 15_000
         try {
@@ -334,8 +340,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
 
         val p = page
         if (p == null) {
-            // still typing: suggestions, or recent searches
-            // (UI trial: suggestions and recent searches as a ruled table)
+            // still typing: suggestions, or recent searches, as a ruled table
             val list = if (query.trim().length >= 2) suggestions else recent()
             if (list.isEmpty()) return
             val table = ui.table(if (query.trim().length < 2) "Recent" else "Places on the wiki map")
@@ -347,7 +352,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
 
         // More than one spot (versions of an NPC, or areas a monster lives): pick one first. The list goes away once
         // one is picked; "Change place" (or ◀) brings it back.
-        if (spots.size > 1 && spot < 0 && !any) {
+        if (spots.size > 1 && spot < 0 && !closestOfMany) {
             val wrap = ui.table("Where? (${spots.size})")
             for ((i, s) in spots.withIndex()) {
                 wrap.addView(LinearLayout(context).apply {
@@ -367,7 +372,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         }
 
         // One place, or (s == null) the closest of all the page's places: every fairy ring, every furnace
-        val s = if (any) null else spots[spot.coerceIn(0, spots.size - 1)]
+        val s = if (closestOfMany) null else spots[spot.coerceIn(0, spots.size - 1)]
         if (s == null) {
             results.addView(label(p, 14f, bold = true), full(10))
             results.addView(ui.note("Found in ${spots.size} places. The closest to a teleport first."), full(2))
@@ -383,9 +388,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         }
 
         val data = sync.cached
-        fun missing(t: TeleportData.Teleport) = if (data == null) emptyList() else TeleportData.unmet(t,
-            levels = { data.level(it) },
-            questDone = { q -> data.questState(q)?.let { it == Account.FINISHED } })
+        val checks = data?.let { TeleportNeeds(it) }
+        fun missing(t: TeleportData.Teleport) = checks?.of(t) ?: emptyList()
         val key = (if (s == null) "any|$p|${spots.size}" else "${s.x},${s.y},${s.plane}") + "|${sync.state.hashCode()}"
         if (key != lastKey) {
             // Working out the walking routes takes a moment, so it's done in the background
@@ -399,9 +403,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                     val list = try {
                         val map = map()
                         // shortcuts, doors and boats your levels and quests don't allow yet are left out
-                        val locked = if (data == null) null else BooleanArray(map.requirements.size) { i ->
-                            TeleportData.unmet(map.requirements[i], levels = { data.level(it) },
-                                questDone = { q -> data.questState(q)?.let { it == Account.FINISHED } }).isNotEmpty()
+                        val locked = if (checks == null) null else BooleanArray(map.requirements.size) { i ->
+                            checks.of(map.requirements[i]).isNotEmpty()
                         }
                         if (s == null) {
                             // The closest of many places: one search from them all at once. For the closest fairy
@@ -452,7 +455,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                 full(8))
             return
         }
-        // The teleports, closest first, as one ruled table (UI trial: rows of a table instead of separate cards)
+        // The teleports, closest first, as one ruled table
         val table = ui.table("Closest teleports")
         for (r in list) {
             val miss = missing(r.teleport)
@@ -477,8 +480,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                     r.via?.let { addView(label("Then: $it", 12f)) }
                     if (r.guess) addView(ui.text("The way in isn't on the walking map, so this distance is a guess.", 12f, Palette.CAUTION))
                     when {
-                        miss.isNotEmpty() -> addView(ui.text("You still need: " + miss.joinToString(", "), 12f, Palette.CAUTION, 600))
-                        r.teleport.requirements.isNotBlank() -> addView(ui.note("Needs: " + r.teleport.requirements))
+                        miss.isNotEmpty() -> addView(ui.text("You still need: " + plainNeeds(miss.joinToString(", ")), 12f, Palette.CAUTION, 600))
+                        r.teleport.requirements.isNotBlank() -> addView(ui.note("Needs: " + plainNeeds(r.teleport.requirements)))
                     }
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(LinearLayout(context).apply {
@@ -486,7 +489,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                     gravity = Gravity.END
                     addView(label(TeleportData.describe(r.tiles).substringBefore(" · "), 12f, bold = true).apply { gravity = Gravity.END })
                     if (r.tiles > 6) addView(ui.note(TeleportData.describe(r.tiles).substringAfter(" · ")).apply { gravity = Gravity.END })
-                    if (r.viaEntrance && r.via == null && !r.guess) addView(ui.text("via entrance", 12f, Palette.CAUTION).apply { gravity = Gravity.END })
+                    if (r.viaEntrance && r.via == null && !r.guess) addView(ui.note("via entrance").apply { gravity = Gravity.END })
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
             })
         }
@@ -537,4 +540,35 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
 
     private fun label(text: String, size: Float, bold: Boolean = false) =
         ui.text(text, size, Palette.TEXT, if (bold) 600 else 400)
+
+    // A cape's requirement as players would say it ("Max Total" is how the teleport list writes the max cape's)
+    private fun plainNeeds(text: String) = text
+        .replace("Max Total", "every skill at 99")
+        .replace("Max Quest", "every quest done")
+        .replace("Max Music", "every music track unlocked")
+}
+
+// What a teleport's or a shortcut's requirements still need on your synced account: skill levels and quests, plus
+// "40 Combat" (your combat level), "Max Total" (every skill at 99, for the max cape) and "Max Quest" (every quest done,
+// for the quest point cape). "Max Music" (the music cape) can't be checked, as the sync code has no music tracks, so it
+// never fades. Worked out once per account, as it's asked for every teleport. No Android parts (TeleportNeedsTest).
+class TeleportNeeds(private val data: Account) {
+
+    private val combat = QuestBook.combatLevel(data)
+
+    // every skill at 99 (null if the code is missing a skill: not known)
+    private val maxTotal: Boolean? = run {
+        val levels = SyncCode.SKILLS.map { data.level(it) ?: return@run null }
+        levels.all { it >= 99 }
+    }
+
+    // every quest finished (miniquests aren't needed for the quest point cape)
+    private val maxQuest: Boolean? = QuestBook.tally(data, miniquests = false).let { if (it.total > 0) it.done >= it.total else null }
+
+    fun of(t: TeleportData.Teleport): List<String> = of(t.requirements)
+
+    fun of(requirements: String): List<String> = TeleportData.unmet(requirements,
+        levels = { skill -> if (skill.equals("Combat", ignoreCase = true)) combat else data.level(skill) },
+        questDone = { q -> data.questState(q)?.let { it == Account.FINISHED } },
+        maxed = { what -> when (what) { "Total" -> maxTotal; "Quest" -> maxQuest; else -> null } })
 }

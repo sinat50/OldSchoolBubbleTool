@@ -35,4 +35,23 @@ class FavouritesTest {
     @Test fun with_six_favourites_one_can_still_be_taken_out() {
         assertEquals(listOf("B", "C", "D", "E", "F"), Favourites.toggled(listOf("A", "B", "C", "D", "E", "F"), "A"))
     }
+
+    // Notepad (N) is a favourite, then left out of the menu in Settings: holding another tool keeps it
+    @Test fun a_hidden_tools_favourite_is_kept() {
+        assertEquals(listOf("A", "N", "B"), Favourites.toggled(listOf("A", "N"), "B", hidden = setOf("N")))
+        assertEquals(listOf("N"), Favourites.toggled(listOf("A", "N"), "A", hidden = setOf("N")))
+    }
+
+    // Five in the menu and one hidden: there's room for a sixth in the menu, and the hidden one makes way
+    @Test fun hidden_favourites_dont_take_room_in_the_menu() {
+        assertEquals(listOf("A", "B", "C", "D", "E", "G"),
+            Favourites.toggled(listOf("A", "N", "B", "C", "D", "E"), "G", hidden = setOf("N")))
+        // the one added longest ago goes first
+        assertEquals(listOf("A", "M", "B", "C", "D", "G"),
+            Favourites.toggled(listOf("N", "A", "M", "B", "C", "D"), "G", hidden = setOf("N", "M")))
+    }
+
+    @Test fun six_in_the_menu_is_still_full_with_hidden_ones_left_out() {
+        assertNull(Favourites.toggled(listOf("A", "B", "C", "D", "E", "F"), "G", hidden = setOf("N")))
+    }
 }

@@ -48,9 +48,11 @@ import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.graphics.toColorInt
 import androidx.core.graphics.withRotation
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 
 // Zulrah Helper, made for a thin window against the side of the screen during the fight. Like the RuneLite plugin, every
-// map shows only three things: Zulrah (the coloured circle), where to stand (the cross) and the prayer (an icon in the top
+// map shows only three things: Zulrah (the coloured circle), where to stand (a white tile) and the prayer (an icon in the top
 // left corner; on the "Jad" phase the first prayer is top left and the second top right). From the top: the phase you're
 // on, then a map for each thing Zulrah could do next, to tap when it does it. The buttons you
 // shouldn't press by accident are at the far end, and Reset asks twice. The fight itself is in ZulrahFight.
@@ -105,9 +107,9 @@ class ZulrahTool(private val context: Context) {
 
 
         fun colourOf(form: ZulrahFight.Form) = when (form) {
-            ZulrahFight.Form.GREEN -> Color.rgb(25, 194, 4)
-            ZulrahFight.Form.RED -> Color.rgb(251, 0, 7)
-            ZulrahFight.Form.BLUE -> Color.rgb(0, 51, 255)
+            ZulrahFight.Form.GREEN -> "#19C204".toColorInt()
+            ZulrahFight.Form.RED -> "#FB0007".toColorInt()
+            ZulrahFight.Form.BLUE -> "#0033FF".toColorInt()
         }
     }
 
@@ -314,11 +316,11 @@ class ZulrahTool(private val context: Context) {
 
     // ---------------- The arena drawing ----------------
 
-    // The island's shape with its floor tiles, where to stand (one white tile) and Zulrah (the coloured circle). Original drawing, made
-    // from the game's own floor and the plugin's arena layout.
-    // ---------------- Fitting a next phase's map to its button ----------------
+    // MapView, below: the island's shore (traced, OUTLINE) with faint lines between its floor tiles, the pillars, where to
+    // stand (one white tile) and Zulrah (the coloured circle). Original drawing, made from the game's own floor and the
+    // plugin's arena layout.
 
-    // The part of the drawing a phase needs, in the drawing's units, as turned on screen: the island, and Zulrah's
+    // Fitting a next phase's map to its button. The part of the drawing a phase needs, in the drawing's units, as turned on screen: the island, and Zulrah's
     // circle (it can be out in the water beside the island)
     private fun contentBox(spot: ZulrahFight.Spot): RectF {
         val r = 7.5f + 0.7f
@@ -382,14 +384,7 @@ class ZulrahTool(private val context: Context) {
             drawArena(canvas, shown)
 
             // the prayer icons stay upright in the corners however the map is turned
-            shown.prayers.forEachIndexed { i, pray ->
-                val x = if (i == 0) 2f else MAP_SIZE - ICON_SIZE - 2f
-                canvas.save()
-                canvas.translate(x, 2f)
-                canvas.scale(ICON_SIZE / 24f, ICON_SIZE / 24f)
-                if (pray == ZulrahFight.Pray.MAGIC) magicIcon(canvas) else missilesIcon(canvas)
-                canvas.restore()
-            }
+            shown.prayers.forEachIndexed { i, pray -> drawPrayer(canvas, pray, if (i == 0) 2f else MAP_SIZE - ICON_SIZE - 2f, 2f) }
             canvas.restore()
         }
 
@@ -407,17 +402,19 @@ class ZulrahTool(private val context: Context) {
             paint.style = Paint.Style.FILL
             paint.color = WATER
             canvas.drawRoundRect(0f, 0f, pw, ph, 6f, 6f, paint)
-            shown.prayers.forEachIndexed { i, pray ->
-                canvas.save()
-                canvas.translate(if (i == 0) FIT_PAD else pw - FIT_PAD - ICON_SIZE, FIT_PAD)
-                canvas.scale(ICON_SIZE / 24f, ICON_SIZE / 24f)
-                if (pray == ZulrahFight.Pray.MAGIC) magicIcon(canvas) else missilesIcon(canvas)
-                canvas.restore()
-            }
+            shown.prayers.forEachIndexed { i, pray -> drawPrayer(canvas, pray, if (i == 0) FIT_PAD else pw - FIT_PAD - ICON_SIZE, FIT_PAD) }
             val box = contentBox(shown.spot)
             canvas.translate((pw - box.width()) / 2f - box.left, BAND + (ph - BAND - FIT_PAD - box.height()) / 2f - box.top)
             drawArena(canvas, shown)
             canvas.restore()
+        }
+
+        // One prayer's icon, ICON_SIZE square, with its top-left corner at x, y (in the drawing's units)
+        private fun drawPrayer(canvas: Canvas, pray: ZulrahFight.Pray, x: Float, y: Float) {
+            canvas.withTranslation(x, y) {
+                scale(ICON_SIZE / 24f, ICON_SIZE / 24f)
+                if (pray == ZulrahFight.Pray.MAGIC) magicIcon(this) else missilesIcon(this)
+            }
         }
 
         // The island, its tiles and pillars, where to stand and Zulrah, turned as the player chose (in the drawing's
@@ -435,13 +432,13 @@ class ZulrahTool(private val context: Context) {
                 // faint lines between the tiles across the whole island, so you can count them from the pillars
                 paint.strokeWidth = 0.35f
                 paint.color = GRID
-                save()
-                clipPath(island)
-                var line = tileLeft(2271) - 5 * TILE
-                while (line <= 85f) { drawLine(line, -5f, line, 70f, paint); line += TILE }
-                line = tileTop(3071) - 4 * TILE
-                while (line <= 70f) { drawLine(-5f, line, 85f, line, paint); line += TILE }
-                restore()
+                withSave {
+                    clipPath(island)
+                    var line = tileLeft(2271) - 5 * TILE
+                    while (line <= 85f) { drawLine(line, -5f, line, 70f, paint); line += TILE }
+                    line = tileTop(3071) - 4 * TILE
+                    while (line <= 70f) { drawLine(-5f, line, 85f, line, paint); line += TILE }
+                }
                 paint.style = Paint.Style.FILL
                 paint.color = PILLAR
                 ZulrahFight.Arena.pillars.forEach { (x, y) -> drawRect(tile(x, y), paint) }

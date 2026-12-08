@@ -78,6 +78,8 @@ object FarmingTimers {
         single("compost", "Compost bin", 40, 3)
     )
 
+    // A kind by its saved key. Keys are never renamed or removed, so an unknown one can only come from a damaged save:
+    // it shows as the first kind rather than losing the timer.
     fun kind(key: String): Kind = KINDS.firstOrNull { it.key == key } ?: KINDS[0]
 
     // One timer the player has on their list. end = 0 means not running.
@@ -153,22 +155,26 @@ object FarmingTimers {
 
     // ---------------- Starting and stopping ----------------
 
-    fun start(context: Context, id: Int) {
+    // Changes one saved timer and saves the list again. Null (and nothing saved) if there's no timer with that id.
+    private inline fun update(context: Context, id: Int, change: (Timer) -> Unit): Timer? {
         val timers = load(context)
-        val t = timers.firstOrNull { it.id == id } ?: return
-        t.end = finishTime(context, t.kindInfo(), t.cropInfo(), System.currentTimeMillis())
-        t.notified = false
+        val t = timers.firstOrNull { it.id == id } ?: return null
+        change(t)
         save(context, timers)
+        return t
+    }
+
+    fun start(context: Context, id: Int) {
+        val t = update(context, id) {
+            it.end = finishTime(context, it.kindInfo(), it.cropInfo(), System.currentTimeMillis())
+            it.notified = false
+        } ?: return
         cancelNotification(context, t.id)
         schedule(context, t)
     }
 
     fun stop(context: Context, id: Int) {
-        val timers = load(context)
-        val t = timers.firstOrNull { it.id == id } ?: return
-        t.end = 0
-        t.notified = false
-        save(context, timers)
+        update(context, id) { it.end = 0; it.notified = false } ?: return
         cancelAlarm(context, id)
         cancelNotification(context, id)
     }
@@ -176,11 +182,7 @@ object FarmingTimers {
     // Puts a timer back as it was (Undo after stopping or restarting it by mistake): the same finish time, and its
     // alarm again if it hasn't gone off yet
     fun restore(context: Context, id: Int, end: Long, notified: Boolean) {
-        val timers = load(context)
-        val t = timers.firstOrNull { it.id == id } ?: return
-        t.end = end
-        t.notified = notified
-        save(context, timers)
+        val t = update(context, id) { it.end = end; it.notified = notified } ?: return
         cancelAlarm(context, id)
         if (end > 0 && !notified) schedule(context, t)
     }
@@ -200,10 +202,7 @@ object FarmingTimers {
     }
 
     fun setCrop(context: Context, id: Int, crop: Int) {
-        val timers = load(context)
-        val t = timers.firstOrNull { it.id == id } ?: return
-        t.crop = crop
-        save(context, timers)
+        val t = update(context, id) { it.crop = crop } ?: return
         if (t.end > 0) start(context, id)   // changing the crop of a running timer restarts it
     }
 

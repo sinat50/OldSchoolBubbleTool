@@ -79,7 +79,6 @@ object LightBoxReader {
         override val width = bitmap.width
         override val height = bitmap.height
         val data = IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
-        fun at(x: Int, y: Int) = data[y * width + x]
         override fun rgb(x: Int, y: Int) = data[y * width + x]
     }
 
@@ -166,7 +165,7 @@ object LightBoxReader {
         val h = p.height / 2
         val mask = BooleanArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
-            val c = p.at(x * 2, y * 2)
+            val c = p.rgb(x * 2, y * 2)
             val r = (c shr 16) and 0xFF
             val g = (c shr 8) and 0xFF
             val b = c and 0xFF
@@ -208,4 +207,56 @@ object LightBoxReader {
         }
         return best
     }
+}
+
+// Learning what each of the 8 buttons does, from how the bulbs change: the app sees only the bulbs, not which button
+// was pressed. No Android parts, so it's tested on the PC (LightBoxLearnerTest); LightBoxTool asks for each button in
+// turn and hands it every press.
+class LightBoxLearner {
+    companion object {
+        const val LETTERS = "ABCDEFGH"
+    }
+
+    val effects = arrayOfNulls<Int>(8)   // which bulbs each button flips, once known
+    var expecting = 0                    // the button asked for while learning
+        private set
+    private var strays = 0               // presses in a row that did what the same learned button does
+    private var strayButton = -1         // (which button that was)
+
+    // A new light box: nothing known
+    fun reset() {
+        effects.fill(null)
+        expecting = 0
+        strays = 0
+        strayButton = -1
+    }
+
+    // The bulbs changed by `flipped`. `learning`: there's no plan yet, so the app is asking for buttons one by one
+    // (once there's a plan, presses only change the bulbs). Returns a note for the player ("That was B. "), or "".
+    fun pressed(flipped: Int, learning: Boolean): String {
+        if (!learning) return ""
+        val known = effects.indexOfFirst { it == flipped }
+        if (known == -1 && effects[expecting] == null) {
+            effects[expecting] = flipped   // learned what this button does
+            strays = 0; strayButton = -1
+            return ""
+        }
+        if (known == -1 || known == expecting) return ""
+        // If B was pressed earlier when A was asked for, what was learned as A is really B, and pressing B now looks
+        // like "that was A". Pressing A by mistake and again to undo it looks exactly the same, though, so it's only
+        // taken as a mix-up after the same press three times in a row (the note says so after the second): then
+        // it's swapped, and A is asked for again.
+        if (known == strayButton) strays++ else { strayButton = known; strays = 1 }
+        if (strays >= 3) {
+            effects[expecting] = flipped
+            effects[known] = null
+            strays = 0; strayButton = -1
+            return ""
+        }
+        return if (strays == 2) "That was ${LETTERS[known]} again. Pressing ${LETTERS[expecting]}? Press it once more to fix the mix-up. "
+               else "That was ${LETTERS[known]}. "
+    }
+
+    // The button to ask for next: the first one not known yet (null: every one is known)
+    fun askNext(): Int? = (0 until 8).firstOrNull { effects[it] == null }?.also { expecting = it }
 }
