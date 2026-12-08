@@ -138,15 +138,18 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
     // its route, so a teleport's result can say "via Climb-down Trapdoor". guess: the route goes through a
     // way into a cave that isn't on the walking map, so its distance is an estimate.
     // needs: when the only ways out are ones you can't use yet, what they need (e.g. "70 Agility")
+    // start: only for a search from several places at once (fromAny): for each tile, which of them it is nearest
     class Field internal constructor(private val cost: Array<ShortArray?>, private val via: Array<ShortArray?>,
                                      private val guess: Array<BooleanArray?>,
-                                     val needs: List<String> = emptyList()) {
+                                     val needs: List<String> = emptyList(),
+                                     private val start: Array<ShortArray?>? = null) {
         fun at(x: Int, y: Int, z: Int): Int? {
             val k = slot(x, y, z); if (k < 0) return null
             return cost[k]?.get(idx(x, y))?.toInt()?.takeIf { it != UNSEEN.toInt() }
         }
 
-        class Reach(val tiles: Int, val via: Int, val guess: Boolean)
+        // start: which of the places searched from this is nearest to (0 for a search from one place)
+        class Reach(val tiles: Int, val via: Int, val guess: Boolean, val start: Int = 0)
 
         // A teleport's landing tile, or the best tile right next to it (landing spots are sometimes on
         // the edge of an object, like a portal or a statue)
@@ -157,7 +160,7 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
                 val total = c + max(abs(dx), abs(dy))
                 if (best == null || total < best.tiles) {
                     val k = slot(x + dx, y + dy, z); val i = idx(x + dx, y + dy)
-                    best = Reach(total, via[k]!![i].toInt(), guess[k]!![i])
+                    best = Reach(total, via[k]!![i].toInt(), guess[k]!![i], start?.get(k)?.get(i)?.toInt() ?: 0)
                 }
             }
             return best
@@ -169,8 +172,15 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
     // has no way out of it.
     // locked: for each requirement number, true if you can't use it yet: those shortcuts, doors and boats are
     // left out. Null to use everything.
+    // more: other places to search from at the same time (see fromAny). Empty for the usual search from one place,
+    // which then works exactly as it always has.
     fun from(x0: Int, y0: Int, z0: Int, stopAt: Set<Int> = emptySet(), want: Int = Int.MAX_VALUE, maxCost: Int = MAX_COST,
-             hint: String = "", rescue: Boolean = true, locked: BooleanArray? = null): Field {
+             hint: String = "", rescue: Boolean = true, locked: BooleanArray? = null, more: IntArray = IntArray(0)): Field {
+        // From several places at once: every tile also remembers which of them it was reached from (place 0 is
+        // x0, y0, z0; place 1 is more[0], and so on). Not kept at all for a search from one place.
+        val many = more.isNotEmpty()
+        val start: Array<ShortArray?>? = if (many) arrayOfNulls(256 * 256 * 4) else null
+        var origin = 0   // the place the tile being worked on was reached from
         // (the landing tiles as a sorted list of plain numbers: looked up for every tile reached, so no Integer
         // objects are made for the lookups)
         val stops = stopAt.toIntArray().also { it.sort() }
@@ -188,12 +198,14 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
             val k = slot(x, y, z); if (k < 0) return
             val arr = cost[k] ?: ShortArray(4096) { UNSEEN }.also {
                 cost[k] = it; via[k] = ShortArray(4096) { NO_WAY.toShort() }; guess[k] = BooleanArray(4096); done[k] = BooleanArray(4096)
+                if (start != null) start[k] = ShortArray(4096)
             }
             val i = idx(x, y)
             if (arr[i] <= c) return
             arr[i] = c.toShort()
             via[k]!![i] = v.toShort()
             guess[k]!![i] = g
+            if (start != null) start[k]!![i] = origin.toShort()
             var b = buckets[c]
             if (b == null) { b = IntArray(64); buckets[c] = b }
             if (sizes[c] == b.size) { b = b.copyOf(b.size * 2); buckets[c] = b }
@@ -241,6 +253,7 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
                     }
                     val v = via[k]!![ix].toInt()
                     val g = guess[k]!![ix]
+                    if (start != null) origin = start[k]!![ix].toInt()
 
                     // doors, ladders and the rest that come out here: the way back goes to where they start
                     walksTo[p]?.forEach { wk ->
@@ -277,6 +290,14 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
         }
 
         seed(x0, y0, z0, 0, NO_WAY, false, always = false)
+        if (many) {
+            // The closest of several places: all of them start at no cost, so the first teleports reached are the
+            // ones nearest to any of them. A place that's closed off just adds nothing: the guesses below for a
+            // way out are for one place only.
+            for (i in more.indices) { origin = i + 1; seed(px(more[i]), py(more[i]), pz(more[i]), 0, NO_WAY, false, always = false) }
+            spread(0)
+            return Field(cost, via, guess, start = start)
+        }
         if (!spread(0)) return Field(cost, via, guess)
         // An open tile with hardly anywhere to go (a pin just behind a counter or in a rock's gap): try the
         // open tiles close by as well
@@ -350,6 +371,16 @@ class WalkMap(collision: ByteArray, walks: String, dungeons: String = "") {
             if (low <= maxCost) spread(low)
         }
         return Field(cost, via, guess)
+    }
+
+    // The same search from several places at once (every fairy ring, every furnace): how far each tile is from the
+    // nearest of them, and which one that is (Reach.start, counting along `starts` from 0). It costs about the same
+    // as a search from one place, as it stops once `want` of the stopAt tiles are reached.
+    // starts: the places, each packed with pack(x, y, plane). Must not be empty.
+    fun fromAny(starts: IntArray, stopAt: Set<Int>, want: Int, locked: BooleanArray? = null): Field {
+        // (a second copy of the first place stands in when there's only one, so tiles still remember their place)
+        val more = if (starts.size > 1) starts.copyOfRange(1, starts.size) else intArrayOf(starts[0])
+        return from(px(starts[0]), py(starts[0]), pz(starts[0]), stopAt, want, rescue = false, locked = locked, more = more)
     }
 }
 

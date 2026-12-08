@@ -33,6 +33,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         private const val USER_AGENT = "OldSchoolBubbleTool/1.0 (personal Android app)"
         private const val API = "https://oldschool.runescape.wiki/api.php"
         private const val RESULTS = 25   // results in the list (it scrolls)
+        private const val ANY_WANT = 40  // teleports to reach in a search for the closest of many places (enough for a full list)
+        private const val VERSIONS = 10  // "Altar (…)" pages to read when the page "Altar" itself has no map
     }
 
     private val ui = Ui(context)
@@ -52,7 +54,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     private var walkMap: WalkMap? = null
     // Pages already read this session, with only the spots that have teleport results (only used on
     // the background thread). Picking a suggestion reuses it, so the page isn't downloaded twice.
-    private val checked = HashMap<String, List<TeleportData.Spot>>()
+    private val checked = HashMap<String, TeleportData.Page>()
     private var working: String? = null                      // the results being worked out right now
     private var lastKey: String? = null                      // the last results worked out, so redraws don't redo it
     private var lastList: List<TeleportData.Result> = emptyList()
@@ -70,7 +72,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     private var suggestionsFor = ""                         // the text the suggestions were found for
     private var page: String? = null                       // the wiki page picked
     private var spots: List<TeleportData.Spot> = emptyList()
-    private var spot = 0                                    // which of its spots
+    private var spot = 0                                    // which of its spots (-1: several, none picked yet)
+    private var any = false                                 // the page is one thing in many places (fairy rings): the closest of them all
     private var message: String? = null
     private var searchId = 0
 
@@ -153,7 +156,11 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
     fun canGoBack() = page != null
 
     fun goBack() {
-        if (page != null) { page = null; spots = emptyList(); message = null; refresh(); toTop() }
+        when {
+            // a place picked from several: back to the list of them
+            spots.size > 1 && spot >= 0 && !any -> { spot = -1; refresh(); toTop() }
+            page != null -> { page = null; spots = emptyList(); message = null; refresh(); toTop() }
+        }
     }
 
     private fun toTop() {
@@ -186,21 +193,18 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                 }
                 // Then read those pages (all in one request, only ones not read before) and keep the ones
                 // with somewhere the finder has teleports for, so every suggestion gives results
-                val candidates = TeleportData.usefulSuggestions(found.sortedBy { it.first }.map { it.second }, 14)
-                val need = candidates.filter { it !in checked }
-                if (need.isNotEmpty()) {
-                    val cj = JSONObject(get("$API?action=query&format=json&formatversion=2&prop=revisions&rvprop=content" +
-                        "&rvslots=main&titles=" + URLEncoder.encode(need.joinToString("|"), "UTF-8")))
-                    val got = cj.optJSONObject("query")?.optJSONArray("pages")
-                    if (got != null) for (i in 0 until got.length()) {
-                        val pg = got.getJSONObject(i)
-                        val content = pg.optJSONArray("revisions")?.optJSONObject(0)?.optJSONObject("slots")
-                            ?.optJSONObject("main")?.optString("content") ?: continue
-                        val t = pg.getString("title")
-                        keep(t, TeleportData.spotsFrom(t, content))
-                    }
+                val titles = found.sortedBy { it.first }.map { it.second }
+                val candidates = TeleportData.usefulSuggestions(titles, 14)
+                read(candidates)
+                // A page with no map of its own ("Altar") had its "Altar (Ferox Enclave)" kind of pages left out
+                // for nothing: read those too, and list them where it would have been
+                val order = ArrayList<String>()
+                for (t in candidates) {
+                    val versions = if ('(' in t || checked[t]?.spots?.isNotEmpty() == true) emptyList()
+                        else TeleportData.versionsOf(titles, t).take(VERSIONS)
+                    if (versions.isEmpty()) order.add(t) else { read(versions); order.addAll(versions) }
                 }
-                candidates.filter { checked[it]?.isNotEmpty() == true }.take(8)
+                TeleportData.differentPlaces(order, 8) { checked[it] }
             } catch (e: Exception) { null }
             handler.post {
                 if (id != searchId) return@post
@@ -208,6 +212,24 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                 else { message = null; suggestions = list; suggestionsFor = text }
                 if (page == null) refresh()
             }
+        }
+    }
+
+    // Reads wiki pages (all in one request, only ones not read before) and remembers where each one's places are.
+    // Background thread only.
+    private fun read(titles: List<String>) {
+        val need = titles.filter { it !in checked }
+        if (need.isEmpty()) return
+        val cj = JSONObject(get("$API?action=query&format=json&formatversion=2&prop=revisions&rvprop=content" +
+            "&rvslots=main&titles=" + URLEncoder.encode(need.joinToString("|"), "UTF-8")))
+        val got = cj.optJSONObject("query")?.optJSONArray("pages") ?: return
+        for (i in 0 until got.length()) {
+            val pg = got.getJSONObject(i)
+            val content = pg.optJSONArray("revisions")?.optJSONObject(0)?.optJSONObject("slots")
+                ?.optJSONObject("main")?.optString("content") ?: continue
+            val t = pg.getString("title")
+            // an item, a spell, a music track…: it has a map, but it isn't somewhere to go, so it's not suggested
+            keep(t, if (TeleportData.notAPlace(content)) TeleportData.Page(emptyList()) else TeleportData.page(t, content))
         }
     }
 
@@ -222,6 +244,7 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         page = title
         spots = emptyList()
         spot = 0
+        any = false
         message = "Finding $title on the wiki map…"
         refresh()
         toTop()
@@ -229,31 +252,34 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         background {
             // already read for the suggestions (if none of its spots had teleports, it's read again below to tell
             // apart a page with no map at all from one with no teleport nearby)
-            var found: List<TeleportData.Spot>? = checked[title]?.takeIf { it.isNotEmpty() }
-            var onPage = found?.isNotEmpty() ?: false
+            var found: TeleportData.Page? = checked[title]?.takeIf { it.spots.isNotEmpty() }
+            var onPage = found != null
             var realTitle = title
             if (found == null) try {
                 val json = JSONObject(get("$API?action=parse&format=json&prop=wikitext&redirects=1&page=" + URLEncoder.encode(title, "UTF-8")))
                 val parse = json.optJSONObject("parse")
                 if (parse != null) {
                     realTitle = parse.optString("title", title)
-                    val all = TeleportData.spotsFrom(realTitle, parse.getJSONObject("wikitext").getString("*"))
-                    onPage = all.isNotEmpty()
+                    val all = TeleportData.page(realTitle, parse.getJSONObject("wikitext").getString("*"))
+                    onPage = all.spots.isNotEmpty()
                     found = keep(realTitle, all)
-                } else found = emptyList()
+                } else found = TeleportData.Page(emptyList())
             } catch (e: Exception) { }
             handler.post {
                 if (id != searchId) return@post
                 page = realTitle
                 when {
                     found == null -> message = "Couldn't reach the OSRS Wiki. Check your internet connection."
-                    found.isEmpty() && onPage -> message = "No teleport lands near $realTitle. " +
+                    found.spots.isEmpty() && onPage -> message = "No teleport lands near $realTitle. " +
                         "Search for the way in instead (for example its entrance or the nearest town)."
-                    found.isEmpty() -> message = "The wiki page for $realTitle doesn't show where it is on the map. " +
+                    found.spots.isEmpty() -> message = "The wiki page for $realTitle doesn't show where it is on the map. " +
                         "Try the NPC, monster or place itself (not an item or quest)."
                     else -> {
                         message = null
-                        spots = found
+                        spots = found.spots
+                        any = found.any
+                        // several: you pick one first, unless they're all the same kind of thing (the closest of them is found)
+                        spot = if (found.spots.size > 1 && !any) -1 else 0
                         remember(realTitle)
                     }
                 }
@@ -269,12 +295,16 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         context.assets.open("dungeons.txt").bufferedReader().use { it.readText() }).also { walkMap = it }
 
     // Keeps only the spots the finder can give teleports for, and remembers them for this session
-    private fun keep(title: String, spots: List<TeleportData.Spot>): List<TeleportData.Spot> {
+    // A page about a way of getting about the app knows every stop of (fairy rings, spirit trees, canoes) gets those
+    // stops as its places, whatever its maps show.
+    private fun keep(title: String, read: TeleportData.Page): TeleportData.Page {
         val map = try { map() } catch (e: Throwable) { null }
-        val good = spots.filter { TeleportData.hasResults(it, teleports, links, map) }
+        val all = TeleportData.stations(teleports, title)?.takeIf { it.spots.isNotEmpty() } ?: read
+        val good = all.spots.filter { TeleportData.hasResults(it, teleports, links, map) }
+        val kept = TeleportData.Page(good, all.any && good.size > 1, all.kind)
         if (checked.size > 300) checked.clear()   // plenty for a session; don't grow forever
-        checked[title] = good
-        return good
+        checked[title] = kept
+        return kept
     }
 
     private fun get(url: String): String {
@@ -312,72 +342,90 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         }
         if (spots.isEmpty()) return
 
-        // More than one spot (versions of an NPC, or areas a monster lives): pick one
-        if (spots.size > 1) {
+        // More than one spot (versions of an NPC, or areas a monster lives): pick one first.
+        // The list goes away once one is picked; "Change place" (or ◀) brings it back.
+        if (spots.size > 1 && spot < 0 && !any) {
             results.addView(ui.heading("Where?"), full(4))
-            val wrap = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             for ((i, s) in spots.withIndex()) {
-                val picked = i == spot
-                wrap.addView(LinearLayout(context).apply {
+                results.addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(Ui.TAP_SIZE)
                     setPadding(dp(10), dp(6), dp(10), dp(6))
-                    // (picked: gold writing, a tick and a gold outline, like every picked option)
-                    ui.press(this, Palette.RAISED, 8, if (picked) Palette.ACCENT else null)
-                    if (picked) addView(ui.icon("check", Palette.ACCENT, 16))
-                    addView(ui.text(if (s.levels.isEmpty()) s.label else "${s.label}  ·  ${s.levels}", 13f,
-                        if (picked) Palette.ACCENT else Palette.TEXT, if (picked) 700 else 500).apply {
-                        if (picked) setPadding(dp(6), 0, 0, 0)
-                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    ui.press(this, Palette.RAISED, 8)
+                    addView(ui.text(if (s.levels.isEmpty()) s.label else "${s.label}  ·  ${s.levels}", 13f, Palette.TEXT, 500),
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(ui.icon("next", Palette.MUTED, 16))
                     setOnClickListener { spot = i; refresh(); toTop() }
                 }, full(3))
             }
-            results.addView(wrap, full(2))
+            return
         }
 
-        val s = spots[spot.coerceIn(0, spots.size - 1)]
-        results.addView(label(s.label, 14f, bold = true), full(10))
-        if (s.levels.isNotEmpty()) results.addView(ui.note(s.levels), full(1))
-        val layer = TeleportData.layerOf(s.x, s.y)
-        results.addView(ui.note(when (layer) {
-            TeleportData.Layer.UNDERGROUND -> "Underground: distances include the walk to the way down."
-            TeleportData.Layer.SEPARATE -> "In a separate area (like Zanaris): distances include the walk to the way in."
-            else -> "Closest teleports first."
-        }), full(2))
+        // One place, or (s == null) the closest of all the page's places: every fairy ring, every furnace
+        val s = if (any) null else spots[spot.coerceIn(0, spots.size - 1)]
+        if (s == null) {
+            results.addView(label(p, 14f, bold = true), full(10))
+            results.addView(ui.note("Found in ${spots.size} places. The closest to a teleport first."), full(2))
+        } else {
+            results.addView(placeTitle(s), full(10))
+            if (s.levels.isNotEmpty()) results.addView(ui.note(s.levels), full(1))
+            val layer = TeleportData.layerOf(s.x, s.y)
+            results.addView(ui.note(when (layer) {
+                TeleportData.Layer.UNDERGROUND -> "Underground: distances include the walk to the way down."
+                TeleportData.Layer.SEPARATE -> "In a separate area (like Zanaris): distances include the walk to the way in."
+                else -> "Closest teleports first."
+            }), full(2))
+        }
 
         val data = sync.cached
         fun missing(t: TeleportData.Teleport) = if (data == null) emptyList() else TeleportData.unmet(t,
             levels = { data.level(it) },
             questDone = { q -> data.questState(q)?.let { it == Account.FINISHED } })
-        val key = "${s.x},${s.y},${s.plane}|${sync.state.hashCode()}"
+        val key = (if (s == null) "any|$p|${spots.size}" else "${s.x},${s.y},${s.plane}") + "|${sync.state.hashCode()}"
         if (key != lastKey) {
             // Working out the walking routes takes a moment, so it's done in the background
             results.addView(ui.note("Working out the walking routes…"), full(8))
             if (working != key) {
                 working = key
                 val title = page.orEmpty()   // read here: the page can change while this works in the background
+                val places = spots           // (and so can its places)
                 background {
                     var needs = emptyList<String>()
                     val list = try {
                         val map = map()
-                        // what the area is called, to find the way in if the walking map has none (the page's own
-                        // name is left out: a monster's name says little about where its cave starts)
-                        val hint = s.area.ifBlank { if (title.isEmpty() || !s.label.startsWith(title)) s.label else "" }
-                        // stop once enough teleports you can use are reached (ones you can't use yet don't count)
-                        val usable = TeleportData.landingTiles(teleports.filter { missing(it).isEmpty() })
                         // shortcuts, doors and boats your levels and quests don't allow yet are left out
                         val locked = if (data == null) null else BooleanArray(map.requirements.size) { i ->
                             TeleportData.unmet(map.requirements[i], levels = { data.level(it) },
                                 questDone = { q -> data.questState(q)?.let { it == Account.FINISHED } }).isNotEmpty()
                         }
-                        val field = map.from(s.x, s.y, s.plane, usable, 70, hint = hint, locked = locked)
-                        needs = field.needs
-                        TeleportData.closestOnFoot(teleports, map, field, RESULTS) { missing(it).isNotEmpty() }
-                            // somewhere the walking map doesn't cover at all: straight-line guesses
-                            .ifEmpty { TeleportData.closest(teleports, s, RESULTS, links) { missing(it).isNotEmpty() } }
+                        if (s == null) {
+                            // The closest of many places: one search from them all at once. For the closest fairy
+                            // ring, only teleports you can use from anywhere count (see TeleportData.countsFor).
+                            val counted = teleports.filter { TeleportData.countsFor(title, it) }
+                            val usable = TeleportData.landingTiles(counted.filter { missing(it).isEmpty() })
+                            val field = map.fromAny(IntArray(places.size) { WalkMap.pack(places[it].x, places[it].y, places[it].plane) },
+                                usable, ANY_WANT, locked)
+                            // (a place the wiki gave no name of its own is just one more of the page's: no "To:" line)
+                            TeleportData.closestToAny(counted, map, field, places.map { if (it.label == title) "" else it.label }, RESULTS) {
+                                missing(it).isNotEmpty()
+                            }
+                        } else {
+                            // what the area is called, to find the way in if the walking map has none (the page's own
+                            // name is left out: a monster's name says little about where its cave starts)
+                            val hint = s.area.ifBlank { if (title.isEmpty() || !s.label.startsWith(title)) s.label else "" }
+                            // stop once enough teleports you can use are reached (ones you can't use yet don't count)
+                            val usable = TeleportData.landingTiles(teleports.filter { missing(it).isEmpty() })
+                            val field = map.from(s.x, s.y, s.plane, usable, 70, hint = hint, locked = locked)
+                            needs = field.needs
+                            TeleportData.closestOnFoot(teleports, map, field, RESULTS) { missing(it).isNotEmpty() }
+                                // somewhere the walking map doesn't cover at all: straight-line guesses
+                                .ifEmpty { TeleportData.closest(teleports, s, RESULTS, links) { missing(it).isNotEmpty() } }
+                        }
                     } catch (e: Throwable) {   // including running out of memory: fall back to straight-line guesses
-                        try { TeleportData.closest(teleports, s, RESULTS, links) { missing(it).isNotEmpty() } } catch (e2: Throwable) { emptyList() }
+                        try {
+                            if (s == null) emptyList() else TeleportData.closest(teleports, s, RESULTS, links) { missing(it).isNotEmpty() }
+                        } catch (e2: Throwable) { emptyList() }
                     }
                     handler.post {
                         if (working != key) return@post
@@ -410,6 +458,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(label(r.teleport.name, 13f, bold = true))
+                    // which of the page's many places this one is near ("To: Fairy ring DKR")
+                    r.place?.let { addView(label("To: $it", 12f)) }
                     val how = listOfNotNull(r.teleport.category, r.teleport.how.takeIf { it.isNotEmpty() }).joinToString(" · ")
                     addView(ui.note(how))
                     // other teleports landing in the same place
@@ -435,6 +485,17 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
             }, full(4))
         }
         if (data != null) results.addView(ui.note("Faded: teleports your quests or levels don't allow yet. Items you own aren't checked."), full(6))
+    }
+
+    // The place's name, with a "Change place" button beside it when the page has several places
+    private fun placeTitle(s: TeleportData.Spot): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(label(s.label, 14f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (spots.size > 1) addView(ui.button("Change place") { spot = -1; refresh(); toTop() }.apply {
+            minWidth = 0
+            textSize = 12f
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
     }
 
     private fun row(text: String, onClick: () -> Unit) = LinearLayout(context).apply {
