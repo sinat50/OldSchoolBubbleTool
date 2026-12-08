@@ -93,6 +93,9 @@ class BubbleService : Service() {
 
         // True while the bubble is on (so you're most likely playing)
         @Volatile var isRunning = false
+        // Told when the bubble opens or closes, on the main thread: the app's main screen, while it's in front, swaps
+        // Start Bubble and Close Bubble (MainActivity sets it in onResume and clears it in onPause)
+        var runningChanged: (() -> Unit)? = null
         // whether the bubble's tool windows were built dark (the app's main screen puts the shared colours back to
         // this when it goes to the background, see MainActivity.onPause)
         @Volatile var builtDark = false
@@ -331,6 +334,7 @@ class BubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        runningChanged?.invoke()
         updateForeground(capturing = false)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         runningTag = RunningTag(this, windowManager)
@@ -1202,7 +1206,7 @@ class BubbleService : Service() {
         Tool.SHOOTING_STARS -> webPage(SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
         Tool.TEARS_OF_GUTHIX -> webPage(TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
         Tool.PRICES -> webPage(PRICES_URL, PRICES_ZOOM_PERCENT)
-        // (closing the window keeps it watching; tap the bubble to look an item up, or to stop)
+        // (closing the window keeps it watching; tap the bubble to stop it)
         Tool.BETTER_GE -> BetterGeTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
         }
@@ -2098,6 +2102,7 @@ class BubbleService : Service() {
     override fun onDestroy() {
         destroyed = true
         isRunning = false
+        runningChanged?.invoke()
         textSizeHeldBy = { emptyList() }   // (lets go of this bubble)
         // close the window first, while the tools can still tidy up after it
         hideMenu()

@@ -89,11 +89,14 @@ class MainActivity : Activity() {
         if (screen == Screen.MAIN || screen == Screen.PERMISSIONS || screen == Screen.SYNC || AppSettings.isDark(this) != shownDark) show(screen)
         // look for a newer version on GitHub each time the app is opened (unless that's switched off in Settings)
         if (AppSettings.checksUpdates(this)) UpdateChecker.check(this) { if (!isDestroyed) styleUpdateButton() }
+        // the bubble opening or closing while this screen is in front: Start Bubble and Close Bubble swap
+        BubbleService.runningChanged = { if (!isDestroyed && screen == Screen.MAIN) show(Screen.MAIN) }
     }
 
     // Gone to the background: the shared colours go back to the bubble's (its windows were built in those)
     override fun onPause() {
         super.onPause()
+        BubbleService.runningChanged = null
         if (BubbleService.isRunning) Palette.dark = BubbleService.builtDark
     }
 
@@ -188,7 +191,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // The logo, a few words on how it works, Start Bubble, and whether the permissions are ready
+    // The logo, a few words on how it works, Start Bubble (Close Bubble while it's on), and whether the permissions are ready
     private fun mainHero() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -197,18 +200,18 @@ class MainActivity : Activity() {
         addView(ui.text("Tap the bubble to open a tool, drag it to move it, and hold it for the menu.", 13f, Palette.MUTED).apply {
             gravity = Gravity.CENTER
         }, matchWidth(4))
+        // gold with a play arrow while the bubble is off; red with a stop square while it's on (the owner's choice,
+        // December 2026), so nobody wonders whether to tap Start Bubble again
+        val on = BubbleService.isRunning
+        val writing = if (on) Palette.ON_HEAD else Palette.ON_GOLD
         addView(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
-            addView(ui.icon("play", Palette.ON_GOLD))
-            addView(ui.text("Start Bubble", 16f, Palette.ON_GOLD, 700).apply { setPadding(dp(8), 0, 0, 0) })
-            setOnClickListener { startBubble() }
+            if (on) ui.press(this, Palette.TAG_RED, Ui.CORNER) else ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
+            addView(ui.icon(if (on) "stop" else "play", writing))
+            addView(ui.text(if (on) "Close Bubble" else "Start Bubble", 16f, writing, 700).apply { setPadding(dp(8), 0, 0, 0) })
+            setOnClickListener { if (BubbleService.isRunning) closeBubble() else startBubble() }
         }, LinearLayout.LayoutParams(dp(280), dp(56)).apply { topMargin = dp(16) })
-        // while the bubble is on: say so, so nobody wonders whether to tap Start Bubble again
-        if (BubbleService.isRunning) addView(ui.text("The bubble is running", 13f, Palette.MUTED, 500).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         addView(permissionStatus(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
     }
 
@@ -387,8 +390,13 @@ class MainActivity : Activity() {
         }
         startForegroundService(Intent(this, BubbleService::class.java))
         Toast.makeText(this, "Bubble started", Toast.LENGTH_SHORT).show()
-        // a moment later, once it's up: the main screen says it's running
-        window.decorView.postDelayed({ if (!isDestroyed && screen == Screen.MAIN) show(Screen.MAIN) }, 600)
+        // (the button turns into Close Bubble once it's up: BubbleService.runningChanged)
+    }
+
+    // Closes the bubble, the same as Close bubble in its long-press menu (the button turns back into Start Bubble
+    // once it's gone: BubbleService.runningChanged)
+    private fun closeBubble() {
+        stopService(Intent(this, BubbleService::class.java))
     }
 
     // ---------------- Settings screen ----------------
@@ -579,7 +587,7 @@ class MainActivity : Activity() {
             "GE Prices, the Shooting Star Tracker and Tears of Guthix Worlds load in the app like a browser (they see your internet address and may " +
             "set cookies, as in any browser); the Teleport " +
             "Finder sends your search words to the wiki; Better GE asks the OSRS Wiki's Real-time Prices " +
-            "(prices.runescape.wiki) for the prices of the item you're looking at or searched for, one item at a time, " +
+            "(prices.runescape.wiki) for the prices of the item you're looking at in the Grand Exchange, one item at a time, " +
             "saying it's Old School Bubble Tool and which version; and when the app opens it asks GitHub whether there's a newer " +
             "version (you can turn that off in Settings). Bubble Sync uses the camera only while you scan the Bubble Tool " +
             "Sync plugin's QR code, and the account it reads (name, levels, quests and diary tasks) stays on the phone. " +

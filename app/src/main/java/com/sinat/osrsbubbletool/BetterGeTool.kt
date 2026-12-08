@@ -1,20 +1,13 @@
 package com.sinat.osrsbubbletool
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -29,7 +22,7 @@ import kotlin.math.roundToInt
 // day; tap them for a bigger graph (day, week, month, year). The item is read from its name on the screen
 // (GeReader), the prices come from the OSRS Wiki (GePrices), and they're drawn over the window (BetterGeOverlay).
 // It only draws: nothing is ever tapped in the game. Turned off by hand only (owner's decision, December 2026).
-// The window also has a search box, to look any item up by hand. The plan: .scratch/better-ge/spec.md.
+// Its window is just Start and Stop. The plan: .scratch/better-ge/spec.md.
 class BetterGeTool(
     private val context: Context,
     private val windowManager: WindowManager,
@@ -62,35 +55,13 @@ class BetterGeTool(
     private val agent = GePrices.userAgent(
         try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" })
 
-    // The item list and the font's letters (read once, the first time they're needed; the Catalog is shared by the
-    // worker threads and the search box: its lists never change, and the name shapes it keeps are locked). Making it
-    // reads about 4,500 names and measures each one, too slow for the main thread: the worker thread makes it on its
-    // first look, and the search box has it made on a thread of its own (catalogReady).
-    private val catalogMaker = lazy {
+    // The item list and the font's letters (read once, by the worker thread on its first look: making it reads about
+    // 4,500 names and measures each one, too slow for the main thread; its lists never change, and the name shapes it
+    // keeps are locked)
+    private val catalog: GeReader.Catalog by lazy {
         val letters = GeReader.readLetters(context.assets.open("ge/letters.tsv").bufferedReader().use { it.readText() })
         val items = GeReader.readItems(context.assets.open("ge/items.tsv").bufferedReader().use { it.readText() })
         GeReader.Catalog(items, letters)
-    }
-    private val catalog: GeReader.Catalog by catalogMaker
-    private var catalogLoading = false   // main thread only
-    private var catalogFailed = false
-
-    // For the main thread: the item list if it's made already. If not, null, and it's made on a thread of its own;
-    // the search results are shown again once it's there.
-    private fun catalogReady(): GeReader.Catalog? {
-        if (catalogMaker.isInitialized()) return catalog
-        if (!catalogLoading && !catalogFailed) {
-            catalogLoading = true
-            Thread({
-                val ok = runCatching { catalogMaker.value }.isSuccess
-                handler.post {
-                    catalogLoading = false
-                    catalogFailed = !ok
-                    if (!destroyed) showResults()
-                }
-            }, "Better GE item list").start()
-        }
-        return null
     }
 
     private val overlay: BetterGeOverlay = BetterGeOverlay(context, windowManager,
@@ -144,16 +115,7 @@ class BetterGeTool(
         ask("series $id ${span.name}", { GePrices.series(id, span, agent) }, done)
 
     // ---------------- Window contents ----------------
-
-    private var query = ""
-    private var picked: GeReader.Item? = null        // the item looked up by hand
-    private var pickedLatest: GePrices.Latest? = null
-    private var pickedSeries: List<GePrices.Point>? = null
-    private var pickedDay: List<GePrices.Point>? = null
-    private var pickedSpan = GePrices.Span.DAY
-    private var pickedMessage: String? = null
-    private var results: LinearLayout? = null
-    private var pickedBox: LinearLayout? = null
+    // Just Start or Stop, and what it's doing (no search box: the owner's choice, December 2026)
 
     fun buildView(): View {
         holder = LinearLayout(context).apply {
@@ -179,139 +141,12 @@ class BetterGeTool(
                 addView(ui.text(statusWords(), 13f).also { statusView = it })
             }, full())
         } else {
+            statusView = null
             h.addView(ui.note("Shows live prices in the Grand Exchange window. Tap them for a bigger graph."), full())
         }
         h.addView(if (running) ui.button("Stop", Ui.ButtonStyle.DANGER) { stop(null) }
                   else ui.button("Start", Ui.ButtonStyle.GOLD) { start() }, full())
         note?.let { h.addView(if (it.startsWith("Waiting")) ui.note(it) else ui.banner(it), full()) }
-
-        // Looking an item up by hand
-        h.addView(ui.textBox("Look up an item").apply {
-            setText(query)
-            setSingleLine()
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    query = s?.toString().orEmpty()
-                    showResults()
-                }
-            })
-        }, full().apply { topMargin = ui.dp(12) })
-        results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        h.addView(results, full().apply { topMargin = 0 })
-        pickedBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        h.addView(pickedBox, full())
-        showResults()
-        showPicked()
-    }
-
-    // The names that match what's typed: those starting with it first, then those with it anywhere (at most 6)
-    private fun showResults() {
-        val box = results ?: return
-        box.removeAllViews()
-        val q = query.trim().lowercase()
-        if (q.length < 2 || picked?.name?.lowercase() == q) return
-        val cat = catalogReady()
-        if (cat == null) {
-            // (shown again by itself once the list is ready; the box keeps taking typing meanwhile)
-            box.addView(ui.note(if (catalogFailed) "Couldn't read the item list." else "Reading the item list…")
-                .apply { setPadding(0, ui.dp(6), 0, 0) })
-            return
-        }
-        val names = cat.byName.keys
-        val found = (names.filter { it.lowercase().startsWith(q) }.sortedBy { it.length } +
-                     names.filter { !it.lowercase().startsWith(q) && q in it.lowercase() }.sortedBy { it.length })
-            .take(6)
-        if (found.isEmpty()) { box.addView(ui.note("No tradeable item has that name.").apply { setPadding(0, ui.dp(6), 0, 0) }); return }
-        val table = ui.table()
-        for (name in found) {
-            table.addView(ui.oneLine(ui.text(name, 13f)).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minHeight = ui.dp(Ui.TAP_SIZE)
-                setPadding(ui.dp(10), 0, ui.dp(10), 0)
-                ui.press(this, null)
-                setOnClickListener { pick(cat.byName.getValue(name).first()) }
-            })
-        }
-        box.addView(table, full())
-    }
-
-    private fun pick(item: GeReader.Item) {
-        picked = item
-        query = item.name
-        pickedLatest = null; pickedSeries = null; pickedDay = null; pickedMessage = null
-        show()
-        latestOf(item.id) { l, msg -> if (picked === item) { pickedLatest = l; pickedMessage = msg; showPicked() } }
-        seriesOf(item.id, GePrices.Span.DAY) { s, msg ->
-            if (picked === item) { pickedDay = s; if (pickedSpan == GePrices.Span.DAY) pickedSeries = s; pickedMessage = pickedMessage ?: msg; showPicked() }
-        }
-        if (pickedSpan != GePrices.Span.DAY) pickSpan(pickedSpan)
-    }
-
-    private fun pickSpan(span: GePrices.Span) {
-        val item = picked ?: return
-        pickedSpan = span
-        pickedSeries = null
-        showPicked()
-        seriesOf(item.id, span) { s, msg ->
-            if (picked === item && pickedSpan == span) { pickedSeries = s; pickedMessage = pickedMessage ?: msg; showPicked() }
-        }
-    }
-
-    // The item looked up: its numbers in a ruled table, then its graph
-    private fun showPicked() {
-        val box = pickedBox ?: return
-        box.removeAllViews()
-        val item = picked ?: return
-        val shared = catalogReady()?.byName?.get(item.name)?.size ?: 1   // (always made by now: the item came from it)
-        val table = ui.table(item.name + if (shared > 1) " (1 of $shared with this name)" else "")
-        val now = System.currentTimeMillis() / 1000
-        fun row(name: String, value: String, colour: Int = Palette.TEXT) = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
-            addView(ui.text(name, 13f, colour, 700), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(ui.text(value, 13f))
-        }
-        val l = pickedLatest
-        fun price(v: Long?, t: Long?) = if (v == null) (if (l == null) "…" else "none") else
-            GePrices.full(v) + (t?.let { "  (${GePrices.ago(it, now).let { a -> if (a == "now") a else "$a ago" }})" } ?: "")
-        // Green for buy and red for sell, here and in the graph: on purpose, to match the panels drawn over the game
-        // (owner's decision, 8 December 2026), though the app's colours keep green and red for done and stop elsewhere
-        table.addView(row("Instant buy", price(l?.buy, l?.buyTime), Palette.OK))
-        table.addView(row("Instant sell", price(l?.sell, l?.sellTime), Palette.BAD))
-        table.addView(row("Traded in the last day", pickedDay?.let { GePrices.full(GePrices.tradedInDay(it)) } ?: "…"))
-        table.addView(row("Buy limit", item.limit?.let { GePrices.full(it.toLong()) } ?: "not known"))
-        box.addView(table, full())
-        pickedMessage?.let { box.addView(ui.banner(it), full()) }
-        box.addView(ui.choices(GePrices.Span.entries.map { it to it.label }, pickedSpan, tick = false) { pickSpan(it) }, full())
-        box.addView(GraphView(pickedSeries), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(150)).apply { topMargin = ui.dp(6) })
-    }
-
-    // The graph in the tool's window, in the app's own colours
-    @SuppressLint("ViewConstructor")
-    private inner class GraphView(val points: List<GePrices.Point>?) : View(context) {
-        private val labels = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Palette.MUTED
-            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics)
-            typeface = ui.font(400)
-        }
-        private val area = RectF()
-        init {
-            background = ui.box(Palette.BG, Palette.RULE)
-            contentDescription = "Price graph"
-        }
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val pad = ui.dp(8).toFloat()
-            area.set(pad, pad, width - pad, height - pad)
-            val p = points
-            if (p == null) { canvas.drawText("Loading…", pad, pad + labels.textSize, labels); return }
-            if (p.none { it.buy != null || it.sell != null }) { canvas.drawText("No trades in this time.", pad, pad + labels.textSize, labels); return }
-            // (green buy, red sell on purpose, as in the table above)
-            PriceGraph.draw(canvas, p, area, Palette.OK, Palette.BAD, ui.dp(2).toFloat(), labels, 72)
-        }
     }
 
     // ---------------- Watching ----------------
@@ -321,7 +156,7 @@ class BetterGeTool(
 
     private fun statusWords() = status.ifEmpty { "Open the Grand Exchange and pick an item." }
 
-    // (only the words change: the search box keeps what's being typed)
+    // (only the words change, not the whole window)
     private fun setStatus(words: String) {
         if (words == status) return
         status = words
@@ -347,7 +182,7 @@ class BetterGeTool(
         windowSeenAt = SystemClock.uptimeMillis()   // look quickly at first
         capture.matchScreenSize()
         show()
-        hideWindow()   // out of the way; tap the bubble to look an item up or to stop
+        hideWindow()   // out of the way; tap the bubble to stop it
         handler.removeCallbacks(lookRunnable)
         handler.removeCallbacks(wakeRunnable)
         retries = 0
