@@ -77,6 +77,11 @@ lines = {}
 for r in items:
     page = r.get('page_name', '')
     name = clean(r.get('item_name') or page)
+    # A wiki slip can leave an item with no name, shown as "null" plus a category link (December 2026, item
+    # 30940): the page's name is used instead
+    name = clean(re.sub(r'\[\[Category:[^\]]*\]\]', '', name))
+    if name in ('', 'null'):
+        name = clean(page)
     slot = slot_by_sub.get(r.get('page_name_sub', ''))
     if slot is None and len(slots_by_page.get(page, ())) == 1:
         slot = next(iter(slots_by_page[page]))

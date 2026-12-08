@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder throneofmiscellania; routes and dialogue checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder throneofmiscellania; routes and dialogue checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; rewards from quest-helper commit f7f3f6c (28 Nov 2026)",
  "guide": {
   "n": "Throne of Miscellania",
   "items": [
@@ -18,6 +18,10 @@
   "enemies": [],
   "rewards": [
    "1 Quest point",
+   "1,000 Woodcutting XP",
+   "1,000 Mining XP",
+   "1,000 Fishing XP",
+   "1,000 Farming XP",
    "Ability to manage Miscellania.",
    "Ability to teleport to Miscellania with the Ring of Wealth."
   ],

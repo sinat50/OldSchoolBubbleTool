@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; rewards from quest-helper commit f7f3f6c (28 Nov 2026)",
  "guide": {
   "n": "Below Ice Mountain",
   "items": [
@@ -19,6 +19,7 @@
   ],
   "rewards": [
    "1 Quest point",
+   "1,200 Mining XP",
    "2000 x Coins",
    "Access to the Ruins of Camdozaal.",
    "Flex Emote",

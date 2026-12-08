@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder clocktower; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder clocktower; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; rewards from quest-helper commit f7f3f6c (28 Nov 2026)",
  "guide": {
   "n": "Clock Tower",
   "items": [
@@ -14,6 +14,7 @@
   ],
   "rewards": [
    "1 Quest point",
+   "1,000 Firemaking XP",
    "500 x Coins"
   ],
   "sec": [

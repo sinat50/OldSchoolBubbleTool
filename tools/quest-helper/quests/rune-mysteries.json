@@ -1,0 +1,75 @@
+{
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper), folder runemysteries; file made in December 2026 from the guide already in QuestGuides.kt; rewards from quest-helper commit f7f3f6c (28 Nov 2026)",
+ "guide": {
+  "n": "Rune Mysteries",
+  "items": [],
+  "rec": [
+   "Varrock teleport",
+   "A teleport to the Wizard's Tower"
+  ],
+  "enemies": [],
+  "rewards": [
+   "1 Quest point",
+   "500 Runecraft XP",
+   "Air Talisman",
+   "Ability to mine Rune and Pure Essence."
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Talk to Duke Horacio on the first floor of Lumbridge castle.",
+      "s": [
+       "Have you any quests for me?",
+       "Yes."
+      ]
+     },
+     {
+      "t": "Bring the Air Talisman to Sedridor in the Wizard Tower's basement.",
+      "s": [
+       "I'm looking for the head wizard.",
+       "Okay, here you are."
+      ],
+      "i": [
+       "Air talisman"
+      ]
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Discovering the lost incantation",
+    "st": [
+     {
+      "t": "Talk to Sedridor in the Wizard Tower's basement and accept the Research Package.",
+      "s": [
+       "Go ahead.",
+       "Actually, I'm not interested.",
+       "Yes, certainly."
+      ]
+     },
+     {
+      "t": "Bring the Research Package to Aubury in south east Varrock.",
+      "s": [
+       "I've been sent here with a package for you."
+      ],
+      "i": [
+       "Research package"
+      ]
+     },
+     {
+      "t": "Talk to Aubury again in south east Varrock."
+     },
+     {
+      "t": "Bring the notes to Sedridor in the Wizard Tower's basement.",
+      "i": [
+       "Research notes"
+      ]
+     }
+    ],
+    "c": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "source": "quest-helper 077d235 (28 Nov 2026), helpers/miniquests/thefracturedarchive/TheFracturedArchive.java; checked against the OSRS Wiki pages The Fractured Archive (miniquest) and The Fractured Archive (CC BY-NC-SA 3.0), December 2026; phone-play audit fixes (December 2026)",
+ "data": {
+  "n": "The Fractured Archive",
+  "t": "M",
+  "d": "Miniquest",
+  "qp": 0,
+  "r": [
+   {
+    "q": "While Guthix Sleeps"
+   }
+  ],
+  "e": [
+   "Archive Guardian (lvl 984)",
+   "Ezekiel or Bork and the Smorks",
+   "Moia or Dreadnoth the Jellied",
+   "The Dagon'hai or Xarth",
+   "Ocellus (lvl 1601)"
+  ]
+ },
+ "guide": {
+  "n": "The Fractured Archive",
+  "items": [
+   "Sapphire lantern",
+   "Combat gear and supplies for the raid"
+  ],
+  "rec": [],
+  "enemies": [
+   "Archive Guardian (lvl 984)",
+   "Ezekiel or Bork and the Smorks",
+   "Moia or Dreadnoth the Jellied",
+   "The Dagon'hai or Xarth",
+   "Ocellus (lvl 1601)"
+  ],
+  "rewards": [
+   "Access to The Fractured Archive"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "After While Guthix Sleeps, a Guardian of Armadyl messenger comes up to you and hands you the Alliance's message. Read it. If no messenger has come, carry on with the next step anyway.",
+      "i": [
+       "Alliance's message"
+      ]
+     },
+     {
+      "t": "Use a lit sapphire lantern on a Light creature in the Tears of Guthix cave (a games necklace teleports you there) to head down towards The Fractured Archive.",
+      "s": [
+       "Travel into the chasm."
+      ],
+      "i": [
+       "Sapphire lantern"
+      ]
+     },
+     {
+      "t": "Crawl through the opening to the south-west, towards The Fractured Archive."
+     }
+    ],
+    "i": [
+     "Sapphire lantern"
+    ]
+   },
+   {
+    "n": "Complete The Fractured Archive",
+    "st": [
+     {
+      "t": "Enter the archive door, starting the raid.",
+      "s": [
+       "Yes."
+      ]
+     },
+     {
+      "t": "Finish the raid, boss by boss. After each one, talk to the Alliance Navigator and choose Yes to go on. Practice Mode doesn't count.",
+      "s": [
+       "Yes."
+      ]
+     },
+     {
+      "t": "Talk to Ocellus and choose Yes to start the final fight.",
+      "s": [
+       "Yes."
+      ]
+     },
+     {
+      "t": "Defeat Ocellus."
+     }
+    ],
+    "i": [
+     "Combat gear and supplies for the raid"
+    ],
+    "c": 1,
+    "e": [
+     "Archive Guardian (lvl 984)",
+     "Ezekiel or Bork and the Smorks",
+     "Moia or Dreadnoth the Jellied",
+     "The Dagon'hai or Xarth",
+     "Ocellus (lvl 1601)"
+    ]
+   },
+   {
+    "n": "Reporting back",
+    "st": [
+     {
+      "t": "Loot your chest, then leave the raid.",
+      "s": [
+       "Yes."
+      ]
+     },
+     {
+      "t": "Speak to Armacus Selles in the lobby, a little south of the archive door, to finish the miniquest."
+     }
+    ]
+   }
+  ]
+ }
+}

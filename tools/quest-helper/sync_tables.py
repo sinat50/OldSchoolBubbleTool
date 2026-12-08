@@ -53,7 +53,7 @@ FIXES = {
 # Miniquests RuneLite knows but the app's quest list doesn't have (Quest Helper has no guide for them), checked on
 # the OSRS Wiki's Quests/List (November 2026). Any other RuneLite entry the app doesn't know is counted as a quest,
 # so a brand-new miniquest goes here until the app has it.
-EXTRA_MINIQUESTS = ['The Frozen Door', 'Into the Tombs', 'The Fractured Archive']
+EXTRA_MINIQUESTS = ['The Frozen Door', 'Into the Tombs']
 
 
 def fix_code(name, n):

@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder swansong; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder swansong; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; small fishing net from quest-helper commit 69d09e0 (28 Nov 2026)",
  "guide": {
   "n": "Swan Song",
   "items": [
@@ -12,7 +12,8 @@
    "Iron bar (5)",
    "Any log",
    "Tinderbox",
-   "Hammer (obtainable in quest)"
+   "Hammer (obtainable in quest)",
+   "Small fishing net"
   ],
   "rec": [
    "Teleport to Draynor Village",
@@ -185,7 +186,8 @@
      }
     ],
     "i": [
-     "Combat gear"
+     "Combat gear",
+     "Small fishing net"
     ],
     "r": [
      "Cooking gauntlets for lower burn chance on monkfish"

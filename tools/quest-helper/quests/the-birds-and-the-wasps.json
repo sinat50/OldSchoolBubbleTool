@@ -1,0 +1,144 @@
+{
+ "source": "quest-helper 077d235 (28 Nov 2026), helpers/quests/thebirdsandthewasps/TheBirdsAndTheWasps.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; phone-play audit fixes (December 2026)",
+ "data": {
+  "n": "The Birds and the Wasps",
+  "t": "P",
+  "d": "Novice",
+  "qp": 1,
+  "r": []
+ },
+ "guide": {
+  "n": "The Birds and the Wasps",
+  "items": [],
+  "rec": [],
+  "enemies": [],
+  "rewards": [
+   "1 Quest point",
+   "1,000 Hunter XP",
+   "250 Fletching XP",
+   "Ability to hunt wasps, killer wasps, honey buzzards and black honey buzzards",
+   "Ability to fletch wasp darts and killer wasp darts",
+   "Ability to trade wasp darts and killer wasp darts to Farmer Bea for supply bags"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Speak to Farmer Bea south-east of Varrock, on the ridge just east of the south-east Varrock mine, to start the quest.",
+      "s": [
+       "Yes."
+      ],
+      "tip": "Nothing to bring: the bee hunter's hat, insect net, insect repellent and 2 bird snares are all given to you during the quest. Keep a few inventory slots free."
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Getting the bees",
+    "st": [
+     {
+      "t": "Speak to the Bee Dealer just inside the Grand Exchange's east entrance."
+     },
+     {
+      "t": "Take the bee box back to Farmer Bea. Whenever a red chat message says the insects are getting agitated, tap the bee box to shake it. Never shake it at other times: that gets you stung, and the stings can kill you. If you lose the box, get another from the Bee Dealer.",
+      "i": [
+       "Bee box"
+      ]
+     },
+     {
+      "t": "Speak to Farmer Bea after watching the cutscene."
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Catching wasps",
+    "st": [
+     {
+      "t": "Take the equipment from the equipment box next to Farmer Bea.",
+      "s": [
+       "Take everything."
+      ]
+     },
+     {
+      "t": "Equip the Bee hunter's hat and Insect net.",
+      "i": [
+       "Bee hunter's hat",
+       "Insect net"
+      ]
+     },
+     {
+      "t": "Go downhill to the beehives south of Farmer Bea, with the insect repellent in your inventory. Catch the swarms of wasps with your insect net until you have 50 wasp stings. When a swarm gets enraged, tap it to spray it with the repellent and calm it.",
+      "i": [
+       "Bee hunter's hat",
+       "Insect net"
+      ]
+     },
+     {
+      "t": "Return to Farmer Bea with the wasp stings.",
+      "i": [
+       "Wasp sting (50)"
+      ]
+     },
+     {
+      "t": "Speak to Farmer Bea after watching the cutscene."
+     }
+    ],
+    "i": [
+     "Bee hunter's hat",
+     "Insect repellent",
+     "Insect net"
+    ],
+    "c": 0
+   },
+   {
+    "n": "Catching birds",
+    "st": [
+     {
+      "t": "Go back to the beehives. Lay your bird snares on the ground just south-east of them, where the Honey Buzzards fly. When a snare catches a bird, check it for feathers; if it snaps shut empty, set it again. Carry on until you have 50 brown feathers (at least 5 birds).",
+      "i": [
+       "Bird snare (2)"
+      ]
+     },
+     {
+      "t": "Return to Farmer Bea with the brown feathers.",
+      "i": [
+       "Brown feather (50)"
+      ]
+     }
+    ],
+    "i": [
+     "Bird snare (2)"
+    ],
+    "c": 0
+   },
+   {
+    "n": "Making darts",
+    "st": [
+     {
+      "t": "Speak to Farmer Bea after watching the cutscene."
+     },
+     {
+      "t": "Use the wasp stings on the brown feathers to make 50 wasp darts.",
+      "i": [
+       "Wasp sting (50)",
+       "Brown feather (50)"
+      ]
+     },
+     {
+      "t": "Bring the 50 wasp darts to Farmer Bea to finish the quest.",
+      "i": [
+       "Wasp dart (50)"
+      ]
+     }
+    ],
+    "i": [
+     "Wasp sting (50)",
+     "Brown feather (50)"
+    ],
+    "c": 0
+   }
+  ]
+ }
+}
