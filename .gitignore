@@ -66,3 +66,7 @@ tools/gardenbox.png
 
 # Reads the game cache for the Idle Notifier research: kept on the owner's computer only
 /tools/idle-detection/cache_animations.py
+
+# Impeccable (the design helper for Claude): its notes about the app and its settings, kept on this computer only
+/PRODUCT.md
+/.impeccable/

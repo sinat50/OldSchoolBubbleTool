@@ -150,7 +150,7 @@ class PuzzleBoxTool(
         val b = scanButton ?: return
         b.text = if (guiding) "Stop" else "Scan puzzle"
         b.setTextColor(if (guiding) Palette.BAD else Palette.ON_GOLD)
-        ui.press(b, if (guiding) Palette.RAISED else Palette.GOLD, 8)
+        ui.press(b, if (guiding) Palette.RAISED else Palette.GOLD, Ui.CORNER, if (guiding) Palette.RULE else Palette.TIP_EDGE)
     }
 
     // ---------------- Puzzle area by hand (only needed if it can't be found automatically) ----------------

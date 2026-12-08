@@ -90,7 +90,7 @@ class LightBoxTool(
         val b = startButton ?: return
         b.text = if (solving) "Stop" else "Solve light box"
         b.setTextColor(if (solving) Palette.BAD else Palette.ON_GOLD)
-        ui.press(b, if (solving) Palette.RAISED else Palette.GOLD, 8)
+        ui.press(b, if (solving) Palette.RAISED else Palette.GOLD, Ui.CORNER, if (solving) Palette.RULE else Palette.TIP_EDGE)
     }
 
     // ---------------- Finding the light box ----------------

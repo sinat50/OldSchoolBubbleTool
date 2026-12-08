@@ -154,7 +154,7 @@ class MainActivity : Activity() {
             addView(mainHero(), matchWidth(12))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(12).toFloat() }
+                background = GradientDrawable().apply { setColor(Palette.SURFACE); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
                 clipToOutline = true
                 addView(mainList())
                 addView(mainLinks())
@@ -201,7 +201,7 @@ class MainActivity : Activity() {
         addView(LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            ui.press(this, Palette.GOLD, 10)
+            ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
             addView(ui.icon("play", Palette.ON_GOLD))
             addView(ui.text("Start Bubble", 16f, Palette.ON_GOLD, 700).apply { setPadding(dp(8), 0, 0, 0) })
             setOnClickListener { startBubble() }
@@ -236,17 +236,23 @@ class MainActivity : Activity() {
     // The main screen's list of pages
     private fun mainList() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        addView(mainRow("sync", "Bubble Sync") { show(Screen.SYNC) })   // your quests, levels and diaries, without starting the bubble
-        addView(mainRow("gear", "Settings") { show(Screen.SETTINGS) })
-        addView(mainRow("shield", "Permissions") { show(Screen.PERMISSIONS) })
-        addView(mainRow("flag", "Report An Issue") { chooseWhereToReport() })
+        // (UI trial: a navy bar over the list and a thin ruled line between rows, like a fan site's menu box)
+        addView(ui.headBar("Old School Bubble Tool", 13f).apply { minHeight = dp(36) })
+        val rows = mutableListOf(
+            mainRow("sync", "Bubble Sync") { show(Screen.SYNC) },   // your quests, levels and diaries, without starting the bubble
+            mainRow("gear", "Settings") { show(Screen.SETTINGS) },
+            mainRow("shield", "Permissions") { show(Screen.PERMISSIONS) },
+            mainRow("flag", "Report An Issue") { chooseWhereToReport() })
         if (AppSettings.checksUpdates(this@MainActivity)) {
             val state = ui.text("", 12f, Palette.MUTED, 600)
             updateStatus = state
             styleUpdateButton()
-            addView(mainRow("download", "Updates", state) { openReleasePage() })
+            rows += mainRow("download", "Updates", state) { openReleasePage() }
         } else updateStatus = null
-        addView(mainRow("doc", "Legal") { show(Screen.LEGAL) })
+        rows += mainRow("doc", "Legal") { show(Screen.LEGAL) }
+        rows.forEach { addView(it) }
+        dividerDrawable = GradientDrawable().apply { setColor(Palette.RULE); setSize(1, dp(1)) }
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
     }
 
     private fun mainRow(icon: String, title: String, status: TextView? = null, onClick: () -> Unit) = LinearLayout(this).apply {
@@ -265,14 +271,14 @@ class MainActivity : Activity() {
     // The Ko-fi and Discord links, always in view
     private fun mainLinks() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setBackgroundColor(Palette.RAISED)
+        setBackgroundColor(Palette.HEAD)   // (UI trial: a navy footer bar)
         fun link(icon: String, words: String, onClick: () -> Unit) = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            minimumHeight = dp(52)
+            minimumHeight = dp(48)
             ui.press(this, null)
-            addView(ui.icon(icon))
-            addView(ui.text(words, 13f, Palette.TEXT, 600).apply { setPadding(dp(8), 0, 0, 0) })
+            addView(ui.icon(icon, Palette.ON_HEAD))
+            addView(ui.text(words, 13f, Palette.ON_HEAD, 700).apply { setPadding(dp(8), 0, 0, 0) })
             setOnClickListener { onClick() }
         }
         addView(link("coffee", "Buy me a coffee") { openKofi() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
@@ -330,9 +336,9 @@ class MainActivity : Activity() {
             // the box's edge like a tool window's (a dark line outside a lighter one), so it shows on the dimmed
             // screen behind it in dark mode too
             window?.setBackgroundDrawable(android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply { setColor(Palette.EDGE); cornerRadius = dp(12).toFloat() },
-                GradientDrawable().apply { setColor(Palette.BORDER); cornerRadius = dp(11).toFloat() },
-                GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(10).toFloat() }
+                GradientDrawable().apply { setColor(Palette.EDGE); cornerRadius = dp(Ui.CORNER).toFloat() },
+                GradientDrawable().apply { setColor(Palette.BORDER); cornerRadius = dp(Ui.CORNER).toFloat() },
+                GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(Ui.CORNER).toFloat() }
             )).apply { setLayerInset(1, dp(1), dp(1), dp(1), dp(1)); setLayerInset(2, dp(2), dp(2), dp(2), dp(2)) })
             show()
         }
@@ -507,7 +513,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(12).toFloat() }
+            background = GradientDrawable().apply { setColor(Palette.SURFACE); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -602,10 +608,10 @@ class MainActivity : Activity() {
             "Copyright ZXing authors", size = 11f)
         fullText("apache-2.0.txt")
 
-        section("Inter font",
-            "The app's writing uses Inter (github.com/rsms/inter), used under the SIL Open Font License, Version 1.1 " +
-            "(openfontlicense.org).\n\n" +
-            "Copyright 2020 The Inter Project Authors", size = 11f)
+        section("PT Sans font",
+            "The app's writing uses PT Sans by ParaType (github.com/google/fonts/tree/main/ofl/ptsans), used under the " +
+            "SIL Open Font License, Version 1.1 (openfontlicense.org).\n\n" +
+            "Copyright (c) 2010, ParaType Ltd. (paratype.com/public), with Reserved Font Names \"PT Sans\" and \"ParaType\".", size = 11f)
         fullText("ofl-1.1.txt")
 
         section("OSRS Wiki",
@@ -742,12 +748,13 @@ class MainActivity : Activity() {
         }
     }
 
-    // The top of a page: back to the main screen, and the page's name
+    // The top of a page: back to the main screen, and the page's name, on a navy bar (UI trial)
     private fun pageTop(title: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(ui.iconButton("back", "Back") { show(Screen.MAIN) })
-        addView(ui.text(title, 20f, Palette.TEXT, 700).apply { setPadding(dp(4), 0, 0, 0) })
+        background = ui.box(Palette.HEAD)
+        addView(ui.iconButton("back", "Back", Palette.ON_HEAD) { show(Screen.MAIN) })
+        addView(ui.text(title, 18f, Palette.ON_HEAD, 700).apply { setPadding(dp(4), 0, 0, 0) })
     }
 
     private fun matchWidth(top: Int) =

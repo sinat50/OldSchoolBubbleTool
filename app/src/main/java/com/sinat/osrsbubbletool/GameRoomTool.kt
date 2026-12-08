@@ -209,7 +209,7 @@ class GameRoomTool(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dp(6), dp(10), dp(6), dp(10))
-        ui.press(this, Palette.BG, 8)
+        ui.press(this, Palette.BG, Ui.CORNER, Palette.RULE)
         addView(GameIcon(context, icon), LinearLayout.LayoutParams(dp(48), dp(48)))
         addView(label(name, 13f, bold = true).apply { gravity = Gravity.CENTER }, full(6))
         addView(ui.note(about).apply { gravity = Gravity.CENTER }, full(2))
@@ -248,7 +248,7 @@ class GameRoomTool(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             isClickable = true   // swipes don't reach the board while it's covered
-            background = GradientDrawable().apply { setColor(ColorUtils.setAlphaComponent(Palette.SURFACE, 0xE6)); cornerRadius = dp(8).toFloat() }
+            background = GradientDrawable().apply { setColor(ColorUtils.setAlphaComponent(Palette.SURFACE, 0xE6)); cornerRadius = dp(Ui.CORNER).toFloat() }
         }
 
         fun update() {
@@ -268,7 +268,7 @@ class GameRoomTool(
                     save2048(); board.refresh(); update()
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             } else if (won) {
-                over.addView(label("You made 2048!", 16f, bold = true).apply { gravity = Gravity.CENTER; setTextColor(Palette.ACCENT) })
+                over.addView(label("You made 2048!", 16f, bold = true).apply { gravity = Gravity.CENTER })
                 over.addView(button("Keep going", Ui.ButtonStyle.GOLD) {
                     prefs.edit { putBoolean("g2048_won_seen", true) }; update()
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
@@ -282,7 +282,7 @@ class GameRoomTool(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             // (the title gives way first in a narrow window, so the buttons and scores always fit)
-            addView(ui.oneLine(ui.text("2048", 18f, Palette.ACCENT, 700)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(ui.oneLine(ui.text("2048", 18f, Palette.TEXT, 700)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(helpButton("2048", help2048), LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { rightMargin = dp(4) })
             addView(scoreBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
             addView(bestBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
@@ -319,7 +319,7 @@ class GameRoomTool(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             // (the title gives way first in a narrow window, so the button and scores always fit)
-            addView(ui.oneLine(ui.text("Wing It", 17f, Palette.ACCENT, 700)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(ui.oneLine(ui.text("Wing It", 17f, Palette.TEXT, 700)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(helpButton("Wing It", helpFlyer), LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { rightMargin = dp(4) })
             addView(scoreBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
             addView(bestBox)
@@ -499,7 +499,7 @@ class GameRoomTool(
                     val name = names.getOrNull(start + k)
                     val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) }
                     if (name == null) { addView(View(context), lp); continue }
-                    addView(button(name, pickStyle(name == raking)) {
+                    addView(pickButton(name, name == raking) {
                         garden.rakePattern(SandGardenView.AUTO_PATTERNS.indexOf(name))
                         close()
                     }.apply { textSize = 12f }, lp)
@@ -513,7 +513,7 @@ class GameRoomTool(
         val names = SandGardenView.TOOL_NAMES
         fun row(tools: IntRange) = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            for (t in tools) addView(button(names[t], pickStyle(t == garden.tool)) {
+            for (t in tools) addView(pickButton(names[t], t == garden.tool) {
                 garden.tool = t
                 prefs.edit { putInt("sand_tool", t) }
                 picked()
@@ -541,13 +541,13 @@ class GameRoomTool(
             gravity = Gravity.CENTER_VERTICAL
             addView(label("Sand", 13f))
             // Each sand's colour on a square of its own: a fixed mid brown, as white and black sand must both show on
-            // it in light and dark mode. The picked one has a gold outline and a tick.
+            // it in light and dark mode. The picked one has an outline in the writing colour and a tick.
             val swatchBack = "#7D6C5B".toColorInt()
             val cells = ArrayList<FrameLayout>()
             val ticks = ArrayList<View>()
             fun mark() = cells.forEachIndexed { i, cell ->
                 val on = i == garden.sand
-                ui.press(cell, swatchBack, 8, if (on) Palette.ACCENT else null)
+                ui.press(cell, swatchBack, Ui.CORNER, if (on) Palette.TEXT else null)
                 cell.isSelected = on
                 ticks[i].visibility = if (on) View.VISIBLE else View.GONE
             }
@@ -864,7 +864,7 @@ class GameRoomTool(
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(button(l.name, pickStyle(i == chessLevel)) {
+                addView(pickButton(l.name, i == chessLevel) {
                     prefs.edit { putInt("chess_level", i) }
                     close()
                     changed()
@@ -887,7 +887,7 @@ class GameRoomTool(
     private fun helpButton(title: String, help: String) = ui.text("?", 15f, Palette.TEXT, 700).apply {
         gravity = Gravity.CENTER
         contentDescription = "How to play"
-        ui.press(this, Palette.RAISED, 8)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         setOnClickListener { showHelp(title, help) }
     }
 
@@ -924,7 +924,7 @@ class GameRoomTool(
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = GradientDrawable().apply { setColor(Palette.SURFACE); cornerRadius = dp(8).toFloat() }
+                background = GradientDrawable().apply { setColor(Palette.SURFACE); setStroke(dp(1), Palette.BORDER); cornerRadius = dp(Ui.CORNER).toFloat() }
                 isClickable = true   // taps on the card don't close it
                 // the title, with a cross in the top right corner to close the card (tapping outside it closes it too)
                 addView(LinearLayout(context).apply {
@@ -959,8 +959,10 @@ class GameRoomTool(
     private fun button(text: String, style: Ui.ButtonStyle = Ui.ButtonStyle.PLAIN, onClick: () -> Unit) =
         ui.button(text, style, onClick).apply { minWidth = 0 }
 
-    // The option that's in use is gold
-    private fun pickStyle(picked: Boolean) = if (picked) Ui.ButtonStyle.GOLD else Ui.ButtonStyle.PLAIN
+    // The option that's in use is filled in the header colour with a drawn tick, like every picked option (UI trial:
+    // gold is kept for "do this now")
+    private fun pickButton(text: String, picked: Boolean, onClick: () -> Unit) =
+        button(text, onClick = onClick).apply { ui.pickLook(this, text, picked, Palette.RAISED) }
 
     private fun label(text: String, size: Float, bold: Boolean = false) =
         ui.text(text, size, Palette.TEXT, if (bold) 700 else 400)

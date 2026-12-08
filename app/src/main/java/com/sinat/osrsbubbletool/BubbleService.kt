@@ -67,7 +67,7 @@ class BubbleService : Service() {
         const val BUBBLE_FADED_ALPHA = 0.4f // how see-through the bubble fades to (Settings → Fade when not in use)
         const val BUBBLE_FADE_MS = 3000L    // after this long without being touched
         const val BAR_HEIGHT_DP = 30        // height of the window's top bar (thin, to leave room for the tool)
-        const val WINDOW_CORNER_DP = 12     // how rounded the windows and the menu are
+        const val WINDOW_CORNER_DP = 2      // how rounded the windows and the menu are (UI trial: nearly square)
         const val PAGE_ZOOM_PERCENT = 70    // wiki text size: 100 = normal, lower = smaller
         const val XP_CALCULATOR_ZOOM_PERCENT = 85  // XP Calculator text size
         const val BACK_TAG = "back"         // (finds a window's ◀ button)
@@ -522,7 +522,7 @@ class BubbleService : Service() {
         // The list scrolls when there are more tools than fit on the screen
         val scroll = ScrollView(this).apply {
             background = GradientDrawable().apply {
-                setColor(Palette.RAISED)   // lighter than the main screen and windows, so the menu stands out from them
+                setColor(Palette.SURFACE)   // (UI trial: the window's own shade; the navy group bars and the frame set it apart)
                 cornerRadius = dp(WINDOW_CORNER_DP).toFloat()
             }
             clipToOutline = true   // (so the open tool's shade keeps to the rounded corners)
@@ -1264,13 +1264,13 @@ class BubbleService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun buildFrame(content: View, onBack: (() -> Unit)?, title: String): LinearLayout {
         val ui = Ui(toolContext)
-        val backButton = ui.iconButton("back", "Back") { onBack?.invoke(); backButtonSoon() }
+        val backButton = ui.iconButton("back", "Back", Palette.ON_HEAD) { onBack?.invoke(); backButtonSoon() }
         backButton.tag = BACK_TAG
         if (onBack == null) backButton.visibility = View.INVISIBLE // keep its space, hide it
-        val closeButton = ui.iconButton("close", "Close") { hideToolWindow() }
+        val closeButton = ui.iconButton("close", "Close", Palette.ON_HEAD) { hideToolWindow() }
 
         // The tool's name: drag it to move the window
-        val dragHandle = ui.text(title, 14f, Palette.TEXT, 600).apply {
+        val dragHandle = ui.text(title, 14f, Palette.ON_HEAD, 700).apply {
             gravity = Gravity.CENTER
             maxLines = 1
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
@@ -1317,7 +1317,7 @@ class BubbleService : Service() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Palette.RAISED)
+            setBackgroundColor(Palette.HEAD)   // the navy title bar, in light and dark
             // the buttons keep their full width to be easy to hit, but are only as tall as the bar
             addView(backButton, LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), ViewGroup.LayoutParams.MATCH_PARENT))
             addView(dragHandle)

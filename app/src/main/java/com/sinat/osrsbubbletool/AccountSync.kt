@@ -209,22 +209,27 @@ class AccountSync(context: Context) {
     val state: String get() = prefs.getString("code", "") ?: ""
 }
 
-// The little tag shown by the tools that use your account: "✓ Synced" in green, or a quiet grey "Not synced"
+// The little tag shown by the tools that use your account: "Synced" in green with a drawn tick, or a quiet grey "Not synced"
 // outline (not syncing isn't a mistake: many players never do). Tapping it opens the Bubble Sync tool.
 object SyncBadge {
 
     fun view(context: Context, sync: AccountSync, onClick: (() -> Unit)?): View = TextView(context).apply {
         val d = context.resources.displayMetrics.density
         val ok = sync.cached != null
-        text = if (ok) "✓ Synced" else "Not synced"
+        // (UI trial: a drawn tick in the writing, the app's font, and square corners like every other box)
+        text = if (ok) android.text.SpannableString("  Synced").apply {
+            val tick = StrokeIcon(Icons.path("check"), Color.WHITE).apply { setBounds(0, 0, (13 * d).toInt(), (13 * d).toInt()) }
+            setSpan(android.text.style.ImageSpan(tick, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE), 0, 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else "Not synced"
         textSize = 12f
         setTextColor(if (ok) Color.WHITE else Palette.MUTED)
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Ui(context).font(700)
         gravity = Gravity.CENTER
         setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
         background = GradientDrawable().apply {
             if (ok) setColor(Palette.TAG_GREEN) else setStroke(d.toInt().coerceAtLeast(1), Palette.MUTED)
-            cornerRadius = 20 * d
+            cornerRadius = Ui.CORNER * d
         }
         if (onClick != null) setOnClickListener { onClick() }
     }

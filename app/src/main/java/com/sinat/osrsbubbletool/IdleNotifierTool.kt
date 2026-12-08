@@ -152,7 +152,7 @@ class IdleNotifierTool(
         gravity = Gravity.CENTER
         minimumHeight = dp(Ui.TAP_SIZE)
         setPadding(dp(6), dp(4), dp(6), dp(4))
-        ui.press(this, Palette.RAISED, 8)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         addView(ui.text("Sound: $soundName", 13f, Palette.TEXT, 600).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(ui.icon("down", Palette.TEXT, 16).apply { if (soundListOpen) rotation = 180f })
@@ -204,9 +204,12 @@ class IdleNotifierTool(
                 h.addView(row(button("Start", Ui.ButtonStyle.GOLD) { startWatching() }, button("Cancel") { stop(null) }), full())
             }
             Mode.WATCHING -> {
-                h.addView(text("Watching since $startedAt. It buzzes after about $waitSeconds seconds of standing still, " +
-                    "then waits until you've worked again."), full())
-                if (alerts > 0) h.addView(text("Alerted $alerts time" + (if (alerts == 1) "" else "s") + ", last at $lastAlertAt."), full())
+                // (UI trial: while it watches, what it's doing sits in the yellow "this is happening now" box)
+                h.addView(ui.tipBox("Watching since $startedAt") {
+                    addView(text("It buzzes after about $waitSeconds seconds of standing still, then waits until you've " +
+                        "worked again."))
+                    if (alerts > 0) addView(text("Alerted $alerts time" + (if (alerts == 1) "" else "s") + ", last at $lastAlertAt."))
+                }, full())
                 h.addView(ui.note("If you zoom in or out, tap Stop and set it up again."), full())
                 h.addView(button("Stop", Ui.ButtonStyle.DANGER) { stop(null) }, full())
             }
@@ -337,10 +340,11 @@ class IdleNotifierTool(
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(Ui.TAP_SIZE)
                 setPadding(dp(10), 0, dp(10), 0)
-                ui.press(this, null, 8)
+                // (chosen: filled in the header colour with a white tick, like every picked option)
+                ui.press(this, if (chosen) Palette.HEAD else null)
                 // (the tick's space is kept on every row, so the names line up)
-                addView(ui.icon("check", Palette.ACCENT, 16).apply { visibility = if (chosen) View.VISIBLE else View.INVISIBLE })
-                addView(ui.text(name, 14f, if (chosen) Palette.ACCENT else Palette.TEXT, if (chosen) 700 else 500).apply {
+                addView(ui.icon("check", Palette.ON_HEAD, 16).apply { visibility = if (chosen) View.VISIBLE else View.INVISIBLE })
+                addView(ui.text(name, 14f, if (chosen) Palette.ON_HEAD else Palette.TEXT, if (chosen) 700 else 500).apply {
                     setPadding(dp(8), 0, 0, 0)
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 setOnClickListener { chooseSound(name) }

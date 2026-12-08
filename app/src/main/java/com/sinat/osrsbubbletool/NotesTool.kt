@@ -114,13 +114,15 @@ class NotesTool(private val context: Context, private val onTyping: (Boolean) ->
                 addView(ui.note("No notes yet. Tap New note to write one: a shopping list, a drop you're chasing, " +
                     "what to do next time you log in…"), full(10))
             }
+            // (UI trial: the notes as a ruled table, newest first)
+            val table = ui.table("Notes (${notes.size})")
             for (note in notes.sortedByDescending { it.updated }) {
-                addView(LinearLayout(context).apply {
+                table.addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(Ui.TAP_SIZE)
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                    ui.press(this, Palette.BG, 8)
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    ui.press(this, null)
                     addView(LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
@@ -131,8 +133,9 @@ class NotesTool(private val context: Context, private val onTyping: (Boolean) ->
                     val preview = note.body.lines().firstOrNull { it.isNotBlank() && it.trim() != note.title.trim() }
                     if (preview != null) addView(ui.oneLine(ui.note(preview.trim())), full(2))
                     setOnClickListener { openNote(note) }
-                }, full(4))
+                })
             }
+            if (notes.isNotEmpty()) addView(table, full(8))
         })
     }
 

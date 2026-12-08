@@ -182,7 +182,7 @@ class ZulrahTool(private val context: Context) {
         resetWord = ui.text("Sure?", 12f, Palette.BAD, 700).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         cell(FrameLayout(context).apply {
             contentDescription = "Reset the fight"
-            ui.press(this, Palette.RAISED, 8)
+            ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
             addView(resetIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             addView(resetWord, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             setOnClickListener { pressReset(this) }
@@ -191,7 +191,7 @@ class ZulrahTool(private val context: Context) {
 
     private fun toolButton(icon: String, label: String, onClick: () -> Unit) = FrameLayout(context).apply {
         contentDescription = label
-        ui.press(this, Palette.RAISED, 8)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         addView(ui.icon(icon, Palette.TEXT, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         setOnClickListener { onClick() }
     }

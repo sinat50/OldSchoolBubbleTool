@@ -31,7 +31,6 @@ package com.sinat.osrsbubbletool
 
 import android.content.Context
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -210,6 +209,9 @@ class QuestHelperTool(
     private var openPuzzle: QuestPuzzles.Puzzle? = null   // a puzzle solution, opened from a quest
     private val solverViews = QuestSolverViews(context) { show() }
     private var showPuzzles = false
+
+    // The finished steps in a guide, folded away (false) or listed, struck through (true)
+    private var showFinished = false
     private var showHelp = false                 // the "Help improve this quest guide" page
     private val expanded = HashSet<String>()   // requirement rows opened to show their own requirements
 
@@ -342,8 +344,10 @@ class QuestHelperTool(
 
         fun group(title: String, quests: List<QuestBook.QuestInfo>) {
             if (quests.isEmpty()) return
-            list.addView(ui.heading("$title (${quests.size})"), full(12))
-            quests.forEach { q -> standing.getValue(q).let { (status, missing) -> list.addView(questRow(q, status, missing), full(3)) } }
+            // (UI trial: each group is a ruled table under a navy bar)
+            val table = ui.table("$title (${quests.size})")
+            quests.forEach { q -> standing.getValue(q).let { (status, missing) -> table.addView(questRow(q, status, missing)) } }
+            list.addView(table, full(10))
         }
 
         if (data == null) {
@@ -361,12 +365,13 @@ class QuestHelperTool(
     }
 
     private fun questRow(q: QuestBook.QuestInfo, status: Status, missing: Int): View {
+        // a drawn mark: done (tick), started or ready (dot, orange or green), missing something (cross), not known
         val (mark, color) = when (status) {
-            Status.DONE -> "✓" to Palette.OK
-            Status.STARTED -> "◐" to Palette.CAUTION
-            Status.READY -> "●" to Palette.OK
-            Status.MISSING -> "✗" to Palette.BAD
-            Status.UNKNOWN -> "•" to Palette.TEXT
+            Status.DONE -> "check" to Palette.OK
+            Status.STARTED -> "dot" to Palette.CAUTION
+            Status.READY -> "dot" to Palette.OK
+            Status.MISSING -> "close" to Palette.BAD
+            Status.UNKNOWN -> "dot" to Palette.MUTED
         }
         val note = when {
             status == Status.MISSING -> "$missing missing"
@@ -375,7 +380,7 @@ class QuestHelperTool(
         }
         return tapRow().apply {
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            addView(label(mark, 13f, bold = true).apply { setTextColor(color); minWidth = dp(20) })
+            addView(ui.mark(mark, color).apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8) })
             addView(label(q.name, 13f).apply { if (status == Status.DONE) setTextColor(Palette.MUTED) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (note.isNotEmpty()) addView(label(note, 12f).apply { setTextColor(if (status == Status.MISSING) Palette.BAD else Palette.MUTED) })
@@ -527,7 +532,12 @@ class QuestHelperTool(
         if (p.steps.isNotEmpty()) {
             if (at >= p.steps.size) {
                 addView(card(current = true) {
-                    addView(label("Done! ✓", 15f, bold = true).apply { setTextColor(Palette.OK) })
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ui.mark("check", Palette.OK, 18))
+                        addView(label("Done!", 15f, bold = true).apply { setTextColor(Palette.OK); setPadding(dp(6), 0, 0, 0) })
+                    })
                     p.outro?.let { addView(label(it, 13f), full(4)) }
                     addView(button("Start over") { go(0) }, full(6))
                 }, full(8))
@@ -549,9 +559,10 @@ class QuestHelperTool(
                     gravity = Gravity.TOP
                     minimumHeight = 0
                     setPadding(dp(4), dp(6), dp(4), dp(6))
-                    addView(label(if (i < at) "✓" else "${i + 1}.", 12f, bold = i == at).apply {
-                        setTextColor(if (i < at) Palette.OK else Palette.TEXT); minWidth = dp(24)
-                    })
+                    addView(FrameLayout(context).apply {
+                        if (i < at) addView(ui.mark("check", Palette.OK), FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER_VERTICAL))
+                        else addView(label("${i + 1}.", 12f, bold = i == at))
+                    }, LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT))
                     addView(label(text, 12f).apply { if (i < at) setTextColor(Palette.MUTED) },
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     setOnClickListener { go(i) }
@@ -587,21 +598,28 @@ class QuestHelperTool(
             setPadding(dp(8), dp(6), dp(8), dp(12))
         }
 
-        column.addView(titleRow(q.name, "Wiki guide") { openWiki(q.wikiPage) })
+        // One row on top: the quest's name, then two small buttons, "Details" (requirements and rewards, folded
+        // away so the step you're on comes first) and "Wiki" (the wiki's guide). (UI trial: one row instead of
+        // three, so the step after this one fits on a sideways screen)
+        column.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(q.name, 15f, bold = true).apply { setTextColor(Palette.ACCENT) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(foldButton("Details", showDetails) { showDetails = !showDetails; show() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
+            addView(smallButton("Wiki") { openWiki(q.wikiPage) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
+        })
+        if (showDetails) column.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // (the sync tag at the end of the quest's facts, or on its own if there are none)
+            val facts = QuestBook.quest(q.name)?.let { questFacts(it) } ?: android.view.View(context)
+            addView(syncBadge(facts), full(2))
+            addView(summary(q.name, requirements), full(6))
+            addView(detailsCard(q, requirements), full(6))
+        }, full(4))
         helpButton(q.name)?.let { column.addView(it, full(6)) }
-
-        // Before you start: the quest's facts, whether you meet its requirements, and the full list, folded away so
-        // the step you're on comes first
-        column.foldOut(showDetails, "Requirements & rewards", "Hide requirements", { showDetails = !showDetails }) {
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                // (the sync tag at the end of the quest's facts, or on its own if there are none)
-                val facts = QuestBook.quest(q.name)?.let { questFacts(it) } ?: android.view.View(context)
-                addView(syncBadge(facts), full(2))
-                addView(summary(q.name, requirements), full(6))
-                addView(detailsCard(q, requirements), full(6))
-            }
-        }
         val puzzles = QuestPuzzles.forQuest(q.name)
         if (puzzles.isNotEmpty()) {
             column.addView(foldButton("Puzzle solutions (${puzzles.size})", showPuzzles) {
@@ -613,23 +631,47 @@ class QuestHelperTool(
             }
         }
 
-        // The current step, big
-        lateinit var current: View
-        if (at >= steps.size) {
-            current = card(current = true) {
-                addView(label("Quest complete! ✓", 15f, bold = true).apply { setTextColor(Palette.OK) })
-                addView(button("Start over") { setPosition(q, 0); show() }, full(6))
+        // The finished steps fold away behind a small "2 done" at the right of the box's header: tap it to list
+        // them under the box (UI trial: in the header rather than a row of its own, so more of what's next fits)
+        val finished = at.coerceAtMost(steps.size)
+        val done = if (finished == 0) null else LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(36)
+            setPadding(dp(10), 0, dp(8), 0)
+            ui.press(this, null, Ui.CORNER)
+            addView(ui.mark("check", Palette.OK, 12))
+            addView(ui.text("$finished done", 12f, Palette.TEXT, 700).apply { setPadding(dp(4), 0, dp(2), 0) })
+            addView(ui.icon("down", Palette.MUTED, 14).apply { rotation = if (showFinished) 180f else 0f })
+            contentDescription = "$finished finished steps, " + if (showFinished) "shown" else "hidden"
+            setOnClickListener { showFinished = !showFinished; show() }
+            // It looks 36 dp tall, but a finger gets 44: once it's laid out, the box it sits in passes it taps from
+            // a little further down too (into the top of the box's writing, which isn't tappable itself)
+            post {
+                val box = parent?.parent as? ViewGroup ?: return@post
+                val area = android.graphics.Rect(0, 0, width, height)
+                box.offsetDescendantRectToMyCoords(this, area)
+                area.bottom = area.top + dp(Ui.TAP_SIZE)
+                box.touchDelegate = android.view.TouchDelegate(area, this)
             }
-            column.addView(current, full(8))
+        }
+
+        // The current step, in the yellow "do this now" box: its section and number in the box's header row
+        if (at >= steps.size) {
+            column.addView(ui.tipBox("Quest complete", done) {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ui.mark("check", Palette.OK, 18))
+                    addView(label("All ${steps.size} steps done.", 14f, bold = true).apply { setPadding(dp(6), 0, 0, 0) })
+                })
+                addView(button("Start over") { setPosition(q, 0); show() }, full(6))
+            }, full(8))
         } else {
             val step = steps[at]
             val section = sectionOf(q, at)
-            current = card(current = true) {
-                addView(label(section.title, 12f, bold = true).apply { setTextColor(Palette.MUTED) })
-                addView(sectionInfo(section), full(2))
-                addView(label("Step ${at + 1} of ${steps.size}" + (if (step.optional) " (optional)" else ""), 12f, bold = true)
-                    .apply { setTextColor(Palette.ACCENT) }, full(6))
-                addView(stepBody(step), full(2))
+            column.addView(ui.tipBox("${section.title} · Step ${at + 1} of ${steps.size}" + (if (step.optional) " (optional)" else ""), done) {
+                addView(stepBody(step))
                 QuestPuzzles.forStep(q.name, section.title, step.text).forEach { p ->
                     addView(button("Solution: ${p.title}") { openPuzzleScreen(p) }, full(6))
                 }
@@ -639,32 +681,41 @@ class QuestHelperTool(
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) })
                     addView(button("Done", GOLD) { setPosition(q, at + 1); show() },
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply { leftMargin = dp(4) })
-                }, full(8))
-            }
-            column.addView(current, full(8))
+                }, full(6))
+            }, full(8))
         }
 
-        // Every step, by section. Tap one to jump there.
+        // Each section as a ruled table: a navy header bar, what it needs, then its steps. Tap a step to jump there.
+        // (The step you're on is in the box above, so it isn't listed again; nor is its section's name, which the
+        // box's header already says: the section you're in goes straight under the box with no header bar, and only
+        // if it has steps still to list, as what it needs is about the step in the box, which says what to bring.)
         var index = 0
         for (section in q.sections) {
-            column.addView(label(section.title, 13f, bold = true), full(14))
-            column.addView(sectionInfo(section), full(2))
-            for (step in section.steps) {
-                val i = index++
-                val row = tapRow(highlight = i == at).apply {
+            val first = index
+            index += section.steps.size
+            val shown = (first until index).filter { i -> i != at && (i > at || showFinished) }
+            val isCurrent = at in first until index
+            if (shown.isEmpty()) continue
+            val table = ui.table(if (isCurrent) null else section.title)
+            sectionInfo(section, table)
+            for (i in shown) {
+                val step = steps[i]
+                table.addView(tapRow().apply {
                     gravity = Gravity.TOP
                     minimumHeight = 0
-                    setPadding(dp(4), dp(6), dp(4), dp(6))
-                    addView(label(if (i < at) "✓" else "${i + 1}.", 12f, bold = i == at).apply {
-                        setTextColor(if (i < at) Palette.OK else Palette.TEXT)
-                        minWidth = dp(24)
-                    })
-                    addView(label(step.text, 12f).apply { if (i < at) setTextColor(Palette.MUTED) },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    setPadding(dp(6), dp(5), dp(6), dp(5))
+                    addView(FrameLayout(context).apply {
+                        if (i < at) addView(ui.mark("check", Palette.OK), FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER_VERTICAL))
+                        else addView(label("${i + 1}.", 12f).apply { setTextColor(Palette.MUTED) })
+                    }, LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.WRAP_CONTENT))
+                    addView(label(step.text, 12f).apply {
+                        // a finished step is struck through, like a ticked-off line in a guide
+                        if (i < at) { setTextColor(Palette.MUTED); paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG }
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     setOnClickListener { setPosition(q, i); show() }
-                }
-                column.addView(row, full(2))
+                })
             }
+            column.addView(table, full(8))
         }
 
         scroll.addView(column)
@@ -681,24 +732,24 @@ class QuestHelperTool(
         return q.sections.last()
     }
 
-    // What a section needs: its items, how to get there, and whether there's fighting (and against what)
-    private fun sectionInfo(section: Section): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        if (section.items.isNotEmpty()) {
-            addView(label("Items: " + section.items.joinToString(", "), 12f))
-        }
-        if (section.recommended.isNotEmpty()) {
-            addView(label("Recommended: " + section.recommended.joinToString(", "), 12f).apply { setTextColor(Palette.MUTED) }, full(1))
-        }
-        section.travel?.let { addView(label("Travel: $it", 12f).apply { setTextColor(Palette.ACCENT) }, full(1)) }
+    // What a section needs, as rows of a ruled table (a shaded name cell, then its value): its items, what's
+    // recommended, how to get there, and whether there's fighting (and against what)
+    private fun sectionInfo(section: Section, table: LinearLayout) {
+        fun fact(name: String, value: String, colour: Int = Palette.TEXT, bold: Boolean = false) = table.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(ui.text(name, 11f, Palette.MUTED, 700).apply {
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+                setBackgroundColor(Palette.RAISED)
+            }, LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(label(value, 12f, bold).apply { setTextColor(colour); setPadding(dp(6), dp(4), dp(6), dp(4)) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        })
+        if (section.items.isNotEmpty()) fact("Items", section.items.joinToString(", "))
+        if (section.recommended.isNotEmpty()) fact("Recommended", section.recommended.joinToString(", "), Palette.MUTED)
+        section.travel?.let { fact("Travel", it) }
         if (section.combat == true) {
-            addView(label("Combat: bring combat gear", 12f, bold = true).apply { setTextColor(Palette.BAD) }, full(1))
-            if (section.enemies.isNotEmpty()) {
-                addView(label("Enemies: " + section.enemies.joinToString(", "), 12f).apply { setTextColor(Palette.BAD) }, full(1))
-            }
-        } else if (section.combat == false) {
-            addView(label("No combat", 12f).apply { setTextColor(Palette.OK) }, full(1))
-        }
+            fact("Combat", if (section.enemies.isNotEmpty()) section.enemies.joinToString(", ") else "Bring combat gear", Palette.BAD, bold = true)
+        } else if (section.combat == false) fact("Combat", "None", Palette.OK)
     }
 
     // A step's instructions, what to say, what to bring, and any tip
@@ -876,10 +927,10 @@ class QuestHelperTool(
         for (req in reqs) {
             val c = QuestBook.check(req, data)
             val (mark, color) = when (c.met) {
-                Met.YES -> "✓" to Palette.OK
-                Met.NO -> "✗" to Palette.BAD
-                Met.PARTLY -> "✗" to Palette.CAUTION
-                Met.UNKNOWN -> "•" to Palette.TEXT
+                Met.YES -> "check" to Palette.OK
+                Met.NO -> "close" to Palette.BAD
+                Met.PARTLY -> "close" to Palette.CAUTION
+                Met.UNKNOWN -> "dot" to Palette.MUTED
             }
             val key = "$path>${(req as? Req.QuestDone)?.quest}"
             val sub = (req as? Req.QuestDone)?.let { QuestBook.quest(it.quest) }?.requirements.orEmpty()
@@ -890,7 +941,10 @@ class QuestHelperTool(
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(12) * depth, dp(1), 0, dp(1))
                 addView(label(if (canOpen) (if (isOpen) "▾" else "▸") else "", 12f, bold = true).apply { minWidth = dp(12) })
-                addView(label("$mark ${c.text}", 12f, bold = c.met == Met.NO).apply { setTextColor(color) },
+                addView(ui.mark(mark, color, 12).apply {
+                    (layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(3); rightMargin = dp(4) }
+                })
+                addView(label(c.text, 12f, bold = c.met == Met.NO).apply { setTextColor(if (c.met == Met.UNKNOWN) Palette.TEXT else color) },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 if (canOpen) setOnClickListener {
                     if (isOpen) expanded.remove(key) else expanded.add(key)
@@ -931,7 +985,8 @@ class QuestHelperTool(
     private fun titleRow(title: String, buttonText: String, onClick: () -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(label(title, 16f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(label(title, 16f, bold = true).apply { setTextColor(Palette.ACCENT) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(smallButton(buttonText, onClick))
     }
 
@@ -943,14 +998,11 @@ class QuestHelperTool(
         })
     }
 
-    // A block set apart by its shade, no outline: darker for most, lighter for the step you're on (current = true)
+    // A block in a thin ruled outline; the step you're on (current = true) goes in the yellow "do this now" box
     private fun card(current: Boolean = false, fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(8), dp(10), dp(10))
-        background = GradientDrawable().apply {
-            setColor(if (current) Palette.RAISED else Palette.BG)
-            cornerRadius = dp(8).toFloat()
-        }
+        background = if (current) ui.box(Palette.TIP, Palette.TIP_EDGE) else ui.box(Palette.BG, Palette.RULE)
         fill()
     }
 
@@ -971,7 +1023,7 @@ class QuestHelperTool(
         gravity = Gravity.CENTER
         minimumHeight = dp(Ui.TAP_SIZE)
         setPadding(dp(10), 0, dp(10), 0)
-        ui.press(this, Palette.RAISED, 8)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         addView(ui.oneLine(ui.text(text, 12f, Palette.TEXT, 600)))
         addView(ui.icon("down", Palette.MUTED, 16).apply { rotation = if (open) 180f else 0f },
             LinearLayout.LayoutParams(dp(16), dp(16)).apply { leftMargin = dp(6) })
@@ -986,20 +1038,20 @@ class QuestHelperTool(
         setPadding(dp(4), 0, dp(4), 0)
         ui.press(this, null, 8)
         addView(FrameLayout(context).apply {
-            background = GradientDrawable().apply { setColor(if (on) Palette.GOLD else Palette.RAISED); cornerRadius = dp(5).toFloat() }
-            if (on) addView(ui.icon("check", Palette.ON_GOLD, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
+            background = ui.box(if (on) Palette.HEAD else Palette.RAISED, if (on) Palette.BORDER else Palette.RULE)
+            if (on) addView(ui.icon("check", Palette.ON_HEAD, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
         }, LinearLayout.LayoutParams(dp(22), dp(22)))
         addView(ui.text(text, 13f).apply { setPadding(dp(10), 0, 0, 0) })
         contentDescription = text + if (on) ", on" else ", off"
         setOnClickListener { onClick() }
     }
 
-    // A row in a list you can tap: flat, with a ripple, the step you're on (or the open item) a lighter shade
+    // A row in a list you can tap, with a ripple; the step you're on (or the open item) in the yellow "this one" box
     private fun tapRow(highlight: Boolean = false) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(Ui.TAP_SIZE)
-        ui.press(this, if (highlight) Palette.RAISED else null, 6)
+        ui.press(this, if (highlight) Palette.TIP else null, Ui.CORNER, if (highlight) Palette.TIP_EDGE else null)
     }
 
     private fun label(text: String, size: Float, bold: Boolean = false) = ui.text(text, size, Palette.TEXT, if (bold) 600 else 400)

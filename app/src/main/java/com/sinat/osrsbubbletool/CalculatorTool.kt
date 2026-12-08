@@ -155,12 +155,14 @@ class CalculatorTool(private val context: Context) {
         ellipsize = android.text.TextUtils.TruncateAt.START   // a long sum shows its end
     }
 
-    // One key. "=" is the gold main key, C is in the stop-and-clear colour, and the maths signs are in gold writing.
+    // One key. "=" is the gold main key, C is in the stop-and-clear colour, and the maths signs are filled in the
+    // header colour with white writing (UI trial: gold is kept for the one main key)
     private fun key(k: String): TextView {
-        val colour = when (k) {
-            "=" -> Palette.ON_GOLD
-            "C" -> Palette.BAD
-            "÷", "×", "−", "+", "(", ")", "⌫" -> Palette.ACCENT
+        val sign = k in listOf("÷", "×", "−", "+", "(", ")", "⌫")
+        val colour = when {
+            k == "=" -> Palette.ON_GOLD
+            k == "C" -> Palette.BAD
+            sign -> Palette.ON_HEAD
             else -> Palette.TEXT
         }
         // (the rub-out key is still called "⌫" in the workings below; it just says Del on screen)
@@ -168,7 +170,11 @@ class CalculatorTool(private val context: Context) {
             gravity = Gravity.CENTER
             includeFontPadding = false
             contentDescription = when (k) { "⌫" -> "Delete"; "C" -> "Clear"; else -> k }
-            ui.press(this, if (k == "=") Palette.GOLD else Palette.RAISED, 8)
+            when {
+                k == "=" -> ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
+                sign -> ui.press(this, Palette.HEAD, Ui.CORNER)
+                else -> ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
+            }
             setOnClickListener { press(k) }
         }
     }

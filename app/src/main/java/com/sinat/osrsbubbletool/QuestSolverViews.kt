@@ -194,7 +194,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                         row.forEach { on ->
                             addView(View(context).apply {
                                 background = GradientDrawable().apply {
-                                    setColor(if (on) Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(3).toFloat()
+                                    setColor(if (on) Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(Ui.CORNER).toFloat()
                                 }
                             }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                         }
@@ -221,7 +221,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
             c.addView(label("Tick the places you've already dug up:", 13f, bold = true), full(8))
             S.KEY_SPOTS.forEachIndexed { i, spot ->
                 val found = prefs.getBoolean("key_found_$i", false)
-                c.addView(button((if (found) "✓ " else "") + spot.name, if (found) GOLD else PLAIN) {
+                c.addView(pick(spot.name, found) {
                     prefs.edit { putBoolean("key_found_$i", !found) }; refresh()
                 }.apply { textSize = 12f; gravity = Gravity.START or Gravity.CENTER_VERTICAL }, full(2))
             }
@@ -282,14 +282,14 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
         c.addView(card {
             addView(label("Order found so far:", 13f, bold = true))
             addView(label(if (order.isEmpty()) "Nothing yet" else order.mapIndexed { i, r -> "${i + 1}. $r" }.joinToString("   "),
-                14f, bold = true).apply { setTextColor(Palette.ACCENT) }, full(3))
+                14f, bold = true), full(3))
             if (order.isNotEmpty() && order.size < runes.size) {
                 addView(label("If it resets, activate these again first, in this order.", 12f), full(4))
             }
         }, full(8))
 
         if (order.size >= runes.size) {
-            c.addView(label("All ${runes.size} found! ✓", 14f, bold = true).apply { setTextColor(Palette.OK) }, full(8))
+            c.addView(label("All ${runes.size} found!", 14f, bold = true).apply { setTextColor(Palette.OK) }, full(8))
         } else {
             c.addView(label("Number ${order.size + 1}: try one, then tap what happened.", 13f, bold = true), full(10))
             for (r in runes) {
@@ -301,9 +301,9 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                     addView(label(r + if (isWrong) "  (not this one)" else "", 13f, bold = !isWrong)
                         .apply { if (isWrong) setTextColor(Palette.MUTED) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     if (!isWrong) {
-                        addView(button("✓ Worked", GOLD) { save(order + r, emptyList()) }.apply { textSize = 12f },
+                        addView(button("Worked", GOLD) { save(order + r, emptyList()) }.apply { textSize = 12f },
                             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
-                        addView(button("✗ Reset", DANGER) { save(order, wrong + r) }.apply { textSize = 12f })
+                        addView(button("Reset", DANGER) { save(order, wrong + r) }.apply { textSize = 12f })
                     } else {
                         // tapped ✗ by mistake: put it back, without losing the order found so far
                         addView(button("Undo") { save(order, wrong - r) }.apply { textSize = 12f })
@@ -328,7 +328,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                 for (col in 0 until 4) {
                     val i = row * 4 + col
                     val state = cells[i]
-                    addView(gridButton(when (state) { '1' -> "✓"; '2' -> "✗"; else -> "" },
+                    addView(gridButton(when (state) { '1' -> "check"; '2' -> "close"; else -> null },
                         when (state) { '1' -> Palette.TAG_GREEN; '2' -> Palette.TAG_RED; else -> Palette.RAISED }) {
                         val next = when (state) { '0' -> '1'; '1' -> '2'; else -> '0' }
                         prefs.edit {
@@ -354,7 +354,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
                         for (col in 0 until 4) addView(View(context).apply {
                             background = GradientDrawable().apply {
-                                setColor(if (path[row * 4 + col] == '1') Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(3).toFloat()
+                                setColor(if (path[row * 4 + col] == '1') Palette.TAG_GREEN else Palette.BG); cornerRadius = dp(Ui.CORNER).toFloat()
                             }
                         }, LinearLayout.LayoutParams(dp(30), dp(22)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
                     })
@@ -439,13 +439,13 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
             heights.forEachIndexed { i, h -> addView(pairRow("Tumbler ${i + 1}", if (green[i]) "$h  ✓ green, leave it" else "$h"), full(3)) }
         }, full(8))
         if (green.all { it }) {
-            c.addView(label("All four are green: the lock opens! ✓", 14f, bold = true).apply { setTextColor(Palette.OK) }, full(8))
+            c.addView(label("All four are green: the lock opens!", 14f, bold = true).apply { setTextColor(Palette.OK) }, full(8))
         } else {
             c.addView(label("After trying, tap each tumbler that showed a green circle (red and blue don't matter):", 12f, bold = true), full(10))
             c.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 (0 until 4).forEach { i ->
-                    addView(button((if (green[i]) "✓ " else "") + "${i + 1}", if (green[i]) GOLD else PLAIN) {
+                    addView(pick("${i + 1}", green[i]) {
                         save(heights, green.mapIndexed { j, g -> if (j == i) !g else g })
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
                 }
@@ -466,7 +466,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
     private fun choiceList(c: LinearLayout, key: String, options: List<String>): Int {
         val picked = choices[key] ?: -1
         options.forEachIndexed { i, text ->
-            c.addView(button(text, if (i == picked) GOLD else PLAIN) { choices[key] = i; refresh() }
+            c.addView(pick(text, i == picked) { choices[key] = i; refresh() }
                 .apply { textSize = 12f }, full(3))
         }
         return picked
@@ -480,7 +480,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                 orientation = LinearLayout.HORIZONTAL
                 row.forEachIndexed { j, text ->
                     val i = rowIndex * perRow + j
-                    addView(button(text, if (i == picked) GOLD else PLAIN) { choices[key] = i; refresh() }
+                    addView(pick(text, i == picked) { choices[key] = i; refresh() }
                         .apply { textSize = if (perRow >= 4) 11f else 12f; setPadding(dp(2), dp(7), dp(2), dp(7)) },
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
                 }
@@ -520,31 +520,40 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
     private fun pairRow(a: String, b: String): View = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         addView(label(a, 12f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-        addView(label(b, 13f, bold = true).apply { setTextColor(Palette.ACCENT) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f))
+        addView(label(b, 13f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f))
     }
 
     // The answer: a lighter block, no outline
     private fun card(fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(8), dp(10), dp(10))
-        background = GradientDrawable().apply { setColor(Palette.RAISED); cornerRadius = dp(8).toFloat() }
+        background = GradientDrawable().apply { setColor(Palette.RAISED); setStroke(dp(1), Palette.RULE); cornerRadius = dp(Ui.CORNER).toFloat() }
         fill()
     }
 
     private fun full(top: Int = 0) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-    private val GOLD = Ui.ButtonStyle.GOLD      // a picked option, or the main thing to do
+    private val GOLD = Ui.ButtonStyle.GOLD      // the main thing to do (a picked option uses pick)
     private val PLAIN = Ui.ButtonStyle.PLAIN
     private val DANGER = Ui.ButtonStyle.DANGER
 
     private fun button(text: String, style: Ui.ButtonStyle = PLAIN, onClick: () -> Unit) =
         ui.button(text, style, onClick).apply { minWidth = 0; minimumWidth = 0 }
 
-    // A square in a grid you tap to mark: filled green or red with white writing, or empty
-    private fun gridButton(text: String, fill: Int, onClick: () -> Unit) = ui.text(text, 13f, android.graphics.Color.WHITE, 700).apply {
+    // An option to pick (or tick): the picked one is filled in the header colour with a drawn tick, like every picked
+    // option (UI trial: gold is kept for "do this now")
+    private fun pick(text: String, on: Boolean, onClick: () -> Unit) =
+        button(text, PLAIN, onClick).apply { ui.pickLook(this, text, on, Palette.RAISED) }
+
+    // A square in a grid you tap to mark: filled green or red with a drawn white tick or cross, or empty
+    private fun gridButton(icon: String?, fill: Int, onClick: () -> Unit) = ui.text("", 13f, android.graphics.Color.WHITE, 700).apply {
         gravity = Gravity.CENTER
-        ui.press(this, fill, 6)
+        ui.press(this, fill, Ui.CORNER)
+        if (icon != null) foreground = android.graphics.drawable.LayerDrawable(arrayOf(StrokeIcon(Icons.path(icon), android.graphics.Color.WHITE))).apply {
+            setLayerSize(0, dp(16), dp(16))
+            setLayerGravity(0, Gravity.CENTER)
+        }
         setOnClickListener { onClick() }
     }
 

@@ -20,7 +20,7 @@ enum class ToolGroup(val label: String) {
 // its tools (so the whole menu can fit on the screen). Favourites always show.
 class BubbleMenu(
     context: Context,
-    private val openTool: BubbleService.Tool,      // shown in gold
+    private val openTool: BubbleService.Tool,      // shown in the yellow "this one" box
     private val hidden: Set<String>,               // tools left out in Settings
     private val favourites: List<String>,
     private val openGroups: Set<ToolGroup>,        // the headings that are unfolded
@@ -33,6 +33,9 @@ class BubbleMenu(
 
     fun build() = LinearLayout(ui.context).apply {
         orientation = LinearLayout.VERTICAL
+        // (UI trial: a thin ruled line between every row and bar, like a fan site's menu box; folded rows get none)
+        dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setColor(Palette.RULE); setSize(1, ui.dp(1)) }
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         val shown = BubbleService.Tool.entries.filter { it.inMenu && it.name !in hidden }
 
         addView(heading("Favourites"))
@@ -104,8 +107,10 @@ class BubbleMenu(
         const val HEADING_DP = 36   // a heading's height: it's tapped to fold, but kept slimmer than a tool's row
     }
 
-    private fun heading(label: String) = ui.text(label, 12f, Palette.MUTED, 700).apply {
-        setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(4))
+    // (UI trial: every heading is a navy bar with white writing, like a fan site's menu box)
+    private fun heading(label: String) = ui.headBar(label).apply {
+        minHeight = ui.dp(HEADING_DP)
+        setPadding(ui.dp(12), 0, ui.dp(12), 0)
     }
 
     // A heading you can tap to fold or unfold its tools: its name, how many tools it holds (shown while folded), and
@@ -119,9 +124,10 @@ class BubbleMenu(
         // which left the ripple floating where the heading had been)
         isClickable = true
         isFocusable = true
-        addView(ui.text(group.label, 12f, Palette.MUTED, 700), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ui.text("$count", 12f, Palette.MUTED, 500).apply { setPadding(0, 0, ui.dp(6), 0) })
-        addView(ui.icon("down", Palette.MUTED, 16))
+        background = ui.box(Palette.HEAD)
+        addView(ui.text(group.label, 12f, Palette.ON_HEAD, 700), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ui.text("$count", 12f, Palette.ON_HEAD_MUTED, 500).apply { setPadding(0, 0, ui.dp(6), 0) })
+        addView(ui.icon("down", Palette.ON_HEAD_MUTED, 16))
     }
 
     private fun toolRow(tool: BubbleService.Tool) = row(tool.icon, tool.label, tool == openTool, beta = tool.beta).apply {
@@ -134,8 +140,9 @@ class BubbleMenu(
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = ui.dp(Ui.TAP_SIZE)
         setPadding(ui.dp(12), 0, ui.dp(6), 0)
-        val shade = if (open) Palette.ACCENT else colour
-        ui.press(this, if (open) Palette.BG else null)
+        // the open tool sits in the yellow "this one" box
+        val shade = if (open) Palette.TEXT else colour
+        ui.press(this, if (open) Palette.TIP else null, outline = if (open) Palette.TIP_EDGE else null)
         addView(ui.icon(icon, shade))
         addView(ui.oneLine(ui.text(label, 13f, shade, if (open) 700 else 500)).apply {
             setPadding(ui.dp(10), 0, ui.dp(4), 0)
@@ -144,7 +151,8 @@ class BubbleMenu(
             setPadding(ui.dp(5), 0, ui.dp(5), 0)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Palette.BG)
-                cornerRadius = ui.dp(4).toFloat()
+                setStroke(ui.dp(1), Palette.RULE)
+                cornerRadius = ui.dp(Ui.CORNER).toFloat()
             }
         })
     }

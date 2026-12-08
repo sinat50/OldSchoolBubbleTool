@@ -59,12 +59,15 @@ class FarmingTool(private val context: Context) {
     private fun dp(value: Int) = ui.dp(value)
 
     fun buildView(): View {
-        list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), 0)
+        }
         addBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             minimumHeight = dp(Ui.TAP_SIZE)
-            ui.press(this, Palette.RAISED)
+            ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
             setOnClickListener {
                 addingTimer = !addingTimer
                 rebuild()
@@ -110,16 +113,16 @@ class FarmingTool(private val context: Context) {
 
         // Permission problems, shown only when there is one
         if (!FarmingTimers.notificationsAllowed(context)) {
-            list.addView(warning("Notifications are off for this app. Tap to turn them on.") {
+            list.addView(ui.banner("Notifications are off for this app. Tap to turn them on.") {
                 openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            })
+            }, full(4))
         }
         if (!FarmingTimers.canUseExactAlarms(context)) {   // (always allowed before Android 12, so this only shows on 12+)
-            list.addView(warning("Alerts may be a few minutes late. Tap and allow \"Alarms & reminders\" for on-time alerts.") {
+            list.addView(ui.banner("Alerts may be a few minutes late. Tap and allow \"Alarms & reminders\" for on-time alerts.") {
                 openSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     "package:${context.packageName}".toUri()))
-            })
+            }, full(4))
         }
 
         // "Herb run stopped. Undo", for a few seconds after a running timer was stopped or restarted
@@ -129,38 +132,41 @@ class FarmingTool(private val context: Context) {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(Ui.TAP_SIZE)
                 setPadding(dp(12), 0, dp(12), 0)
-                ui.press(this, Palette.RAISED)
+                ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
                 addView(ui.text(u.words, 13f, Palette.TEXT, 500), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ui.text("Undo", 13f, Palette.ACCENT, 700))
+                addView(ui.icon("reset", Palette.TEXT, 16))
+                addView(ui.text("Undo", 13f, Palette.TEXT, 700).apply { setPadding(dp(4), 0, 0, 0) })
                 setOnClickListener {
                     FarmingTimers.restore(context, u.id, u.end, u.notified)
                     undo = null
                     handler.removeCallbacks(forgetUndo)
                     rebuild()
                 }
-            })
+            }, full(4))
         }
 
         // Adding timers: the choices come first, so they're in view straight away
+        // (UI trial: the choices and the timers are ruled tables; a timer that's ready is in the gold "do this now" box)
         if (addingTimer) {
-            list.addView(ui.text("Choose a timer", 12f, Palette.MUTED, 700).apply {
-                setPadding(dp(12), dp(10), dp(12), dp(4))
-            })
-            for (kind in FarmingTimers.KINDS) list.addView(kindRow(kind))
+            val choose = ui.table("Choose a timer")
+            for (kind in FarmingTimers.KINDS) choose.addView(kindRow(kind))
+            list.addView(choose, full(4))
         }
 
         val now = System.currentTimeMillis()
         val timers = FarmingTimers.load(context)
-        timers.forEachIndexed { i, t -> list.addView(timerRow(t, now, striped = i % 2 == 1)) }
-        if (timers.isEmpty()) list.addView(ui.text("No timers yet. Tap Add timer.", 14f, Palette.MUTED).apply {
-            setPadding(dp(12), dp(14), dp(12), dp(14))
+        val table = ui.table("Timers" + if (timers.isEmpty()) "" else " (${timers.size})")
+        timers.forEach { t -> table.addView(timerRow(t, now)) }
+        if (timers.isEmpty()) table.addView(ui.text("No timers yet. Tap Add timer.", 14f, Palette.MUTED).apply {
+            setPadding(dp(8), dp(12), dp(8), dp(12))
         })
+        list.addView(table, full(4))
 
         list.addView(offsetRow())
 
         addBar.removeAllViews()
-        addBar.addView(ui.icon(if (addingTimer) "close" else "plus", Palette.ACCENT))
-        addBar.addView(ui.text(if (addingTimer) "Cancel" else "Add timer", 14f, Palette.ACCENT, 600).apply {
+        addBar.addView(ui.icon(if (addingTimer) "close" else "plus", Palette.TEXT))
+        addBar.addView(ui.text(if (addingTimer) "Cancel" else "Add timer", 14f, Palette.TEXT, 700).apply {
             setPadding(dp(6), 0, 0, 0)
         })
     }
@@ -169,10 +175,10 @@ class FarmingTool(private val context: Context) {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(Ui.TAP_SIZE)
-        setPadding(dp(12), 0, dp(12), 0)
-        ui.press(this, Palette.BG)
+        setPadding(dp(8), 0, dp(8), 0)
+        ui.press(this, null)
         addView(ui.text(kind.label, 14f, Palette.TEXT, 500), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ui.icon("plus", Palette.ACCENT))
+        addView(ui.icon("plus", Palette.MUTED))
         setOnClickListener {
             FarmingTimers.add(context, kind.key)
             addingTimer = false
@@ -180,20 +186,19 @@ class FarmingTool(private val context: Context) {
         }
     }
 
-    private fun timerRow(t: FarmingTimers.Timer, now: Long, striped: Boolean): View {
+    private fun timerRow(t: FarmingTimers.Timer, now: Long): View {
         val kind = t.kindInfo()
         val crop = t.cropInfo()
         val running = t.end > 0
         val ready = running && t.end <= now
         val hasCrops = kind.crops.size > 1
-        val shade = if (striped) Palette.BG else Palette.SURFACE
 
         // The name and how it's going. On a timer with crops, tapping here opens the list of crops.
         val details = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(64)
-            setPadding(dp(12), dp(6), dp(4), dp(6))
+            minimumHeight = dp(52)   // (UI trial: tighter rows, one line between each)
+            setPadding(dp(8), dp(4), dp(4), dp(4))
             addView(ui.oneLine(ui.text(kind.label, 14f, Palette.TEXT, 600)))
             if (hasCrops) addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -254,7 +259,8 @@ class FarmingTool(private val context: Context) {
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(shade)
+            // a ready timer is the one thing waiting for you: the gold "do this now" box
+            if (ready) background = ui.box(Palette.TIP, Palette.TIP_EDGE)
             addView(top)
             if (choosingCropFor == t.id && showCropsNext) {
                 showCropsNext = false
@@ -275,13 +281,14 @@ class FarmingTool(private val context: Context) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(Ui.TAP_SIZE)
         setPadding(dp(12), 0, dp(12), 0)
-        ui.press(this, Palette.RAISED)
-        val colour = if (picked) Palette.ACCENT else Palette.TEXT
+        // (the picked crop is filled in the header colour with a tick, like every picked option)
+        ui.press(this, if (picked) Palette.HEAD else Palette.BG)
+        val colour = if (picked) Palette.ON_HEAD else Palette.TEXT
         if (picked) addView(ui.icon("check", colour, 16))
         addView(ui.oneLine(ui.text(crop.name, 13f, colour, if (picked) 700 else 500)).apply {
             setPadding(if (picked) dp(6) else 0, 0, dp(6), 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ui.text(duration(kind, crop), 12f, Palette.MUTED))
+        addView(ui.text(duration(kind, crop), 12f, if (picked) Palette.ON_HEAD_MUTED else Palette.MUTED))
         setOnClickListener { onPick() }
     }
 
@@ -350,15 +357,6 @@ class FarmingTool(private val context: Context) {
         return remaining(minutes * 60_000L)
     }
 
-    private fun warning(text: String, onClick: () -> Unit) = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(Ui.TAP_SIZE)
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        ui.press(this, Palette.BG)
-        addView(ui.icon("warning", Palette.CAUTION))
-        addView(ui.text(text, 12f, Palette.TEXT).apply { setPadding(dp(10), 0, 0, 0) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        setOnClickListener { onClick() }
-    }
+    private fun full(top: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 }

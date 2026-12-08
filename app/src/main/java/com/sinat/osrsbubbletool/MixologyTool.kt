@@ -219,10 +219,11 @@ class MixologyTool(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(ui.note("Face the camera north or south."), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ui.text("?", 15f, Palette.TEXT, 700).apply {
+                addView(ui.text("?", 15f, if (introOpen) Palette.ON_HEAD else Palette.TEXT, 700).apply {
                     gravity = Gravity.CENTER
                     contentDescription = if (introOpen) "Hide instructions" else "Show instructions"
-                    ui.press(this, Palette.RAISED, 8, if (introOpen) Palette.ACCENT else null)
+                    // (open: filled in the header colour, like a picked option)
+                    if (introOpen) ui.press(this, Palette.HEAD, Ui.CORNER, Palette.BORDER) else ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
                     setOnClickListener { introOpen = !introOpen; show() }
                 }, LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { leftMargin = dp(4) })
             }, full())
@@ -231,7 +232,7 @@ class MixologyTool(
                     "station, and tells you when to tap the Alembic or Agitator.", 12f))
             }, full())
         }
-        // what it shows: each one ticked in gold while it's on, faded while it's off
+        // what it shows: each one filled in the header colour with a tick while it's on, plain while it's off
         h.addView(row(
             toggle("Recipes", showRecipes) { showRecipes = !showRecipes; redraw(); show() },
             toggle("Levers", showDots) { showDots = !showDots; redraw(); show() },

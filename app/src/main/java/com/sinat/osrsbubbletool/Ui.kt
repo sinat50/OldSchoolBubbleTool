@@ -17,8 +17,9 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 
-// The app's building blocks: writing in Inter, buttons, icons and the ripple when you tap. Redesigned screens
-// are made from these, so they all match and a change here reaches every one of them.
+// The app's building blocks: writing, buttons, icons and the ripple when you tap. Every screen is made from these, so
+// they all match and a change here reaches every one of them. (UI trial: the fan-site guide look, in PT Sans, with
+// square corners, thin ruled outlines and one gold box for "do this now".)
 class Ui(val context: Context) {
 
     // GOLD: the screen's main action. PLAIN: everything else. DANGER: stop, delete and the like.
@@ -26,9 +27,16 @@ class Ui(val context: Context) {
 
     fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
-    // Inter at a weight: 400 normal, 500 medium, 600 semi-bold, 700 bold
-    fun font(weight: Int): Typeface = fonts.getOrPut(weight) {
-        Typeface.Builder(context.assets, "fonts/Inter.ttf").setFontVariationSettings("'wght' $weight").build()
+    // PT Sans. It comes in two weights only, so 400 and 500 are its regular, 600 and 700 its bold.
+    fun font(weight: Int): Typeface = fonts.getOrPut(if (weight >= 600) 700 else 400) {
+        Typeface.createFromAsset(context.assets, if (weight >= 600) "fonts/PTSans-Bold.ttf" else "fonts/PTSans-Regular.ttf")
+    }
+
+    // A square-cornered box in `fill`, with a thin outline in `line` if given
+    fun box(fill: Int, line: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        if (line != null) setStroke(dp(1), line)
+        cornerRadius = dp(CORNER).toFloat()
     }
 
     fun text(value: String, size: Float = 14f, colour: Int = Palette.TEXT, weight: Int = 400) = TextView(context).apply {
@@ -47,7 +55,7 @@ class Ui(val context: Context) {
     // A quick ripple where you tap, on top of the view's own colour (fill = null: no colour of its own), with a thin
     // outline in `outline` if given
     fun press(view: View, fill: Int?, radius: Int = 0, outline: Int? = null) {
-        val corner = dp(radius).toFloat()
+        val corner = dp(minOf(radius, CORNER)).toFloat()   // (the trial look keeps every corner nearly square)
         val shape = if (fill == null && outline == null) null else GradientDrawable().apply {
             setColor(fill ?: Color.TRANSPARENT)
             if (outline != null) setStroke(dp(1), outline)
@@ -81,21 +89,24 @@ class Ui(val context: Context) {
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(dp(TAP_SIZE), dp(TAP_SIZE)).apply { leftMargin = dp(4) }
         contentDescription = "Show instructions"
-        press(this, Palette.RAISED, 8)
+        press(this, Palette.RAISED, 8, Palette.RULE)
         var shown: View? = null
         setOnClickListener {
             val open = shown
             if (open != null) {
                 into.removeView(open); shown = null
                 contentDescription = "Show instructions"
-                press(this, Palette.RAISED, 8)
+                press(this, Palette.RAISED, 8, Palette.RULE)
+                setTextColor(Palette.TEXT)
             } else {
                 val card = card { addView(text(text, 12f)) }
                 into.addView(card, at(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
                 shown = card
                 contentDescription = "Hide instructions"
-                press(this, Palette.RAISED, 8, Palette.ACCENT)
+                // (open: filled in the header colour, like a picked option; gold is kept for "do this now")
+                press(this, Palette.HEAD, 8, Palette.BORDER)
+                setTextColor(Palette.ON_HEAD)
             }
         }
     }
@@ -103,14 +114,58 @@ class Ui(val context: Context) {
     // A small heading over a group of things
     fun heading(value: String) = text(value, 12f, Palette.MUTED, 700)
 
+    // A charcoal header bar across a block, with its name in white (the window's title bar, list sections, the menu's groups)
+    fun headBar(value: String, size: Float = 12f) = text(value, size, Palette.ON_HEAD, 700).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(26)
+        setPadding(dp(8), dp(3), dp(8), dp(3))
+        background = box(Palette.HEAD)
+    }
+
+    // The gold "do this now" box: the step you're on, a tool that's watching, the one thing to look at. `header`:
+    // a row across its top in a deeper shade of its gold (what it is, where you are), or none
+    // (`side`: something small at the right end of the header row, like the Quest Helper's "2 done")
+    fun tipBox(header: String? = null, side: View? = null, fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = box(Palette.TIP, Palette.TIP_EDGE)
+        setPadding(dp(1), dp(1), dp(1), dp(1))   // (inside the outline)
+        if (header != null) addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Palette.TIP_HEAD)
+            addView(oneLine(text(header, 12f, Palette.ACCENT, 700)).apply { setPadding(dp(8), dp(4), dp(8), dp(4)) },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (side != null) addView(side, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            fill()
+        })
+    }
+
+    // A ruled table: a thin outline, a 1 dp line between rows, and a charcoal header bar on top if `header` is given.
+    // Add the rows to what it returns.
+    fun table(header: String? = null) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = box(Palette.SURFACE, Palette.RULE)
+        setPadding(dp(1), dp(1), dp(1), dp(1))
+        dividerDrawable = GradientDrawable().apply { setColor(Palette.RULE); setSize(1, dp(1)) }
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        if (header != null) addView(headBar(header))
+    }
+
+    // A drawn mark for a state: "check" (done, met), "close" (missing), "dot" (to do, not known), in `colour`
+    fun mark(kind: String, colour: Int, size: Int = 14) = icon(kind, colour, size)
+
     // Quieter writing that explains something
     fun note(value: String) = text(value, 12f, Palette.MUTED)
 
-    // A block that stands apart from the window behind it, by its darker shade (no outline)
+    // A block that stands apart from the window behind it: a darker shade inside a thin ruled outline
     fun card(fill: LinearLayout.() -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = GradientDrawable().apply { setColor(Palette.BG); cornerRadius = dp(8).toFloat() }
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        background = box(Palette.BG, Palette.RULE)
         fill()
     }
 
@@ -123,20 +178,24 @@ class Ui(val context: Context) {
         setHintTextColor(Palette.MUTED)
         minHeight = dp(TAP_SIZE)
         setPadding(dp(12), dp(8), dp(12), dp(8))
-        background = GradientDrawable().apply { setColor(Palette.BG); cornerRadius = dp(8).toFloat() }
+        background = box(Palette.BG, Palette.RULE)
     }
 
-    // How a picked option looks: gold writing with a tick, in a thin gold outline, on the grey it sits on. (A solid
-    // gold fill is kept for each screen's main button, so gold fill only ever means "do this".) fill: the option's own
-    // grey when it has one, null when it sits on a row of options that's grey already.
+    // How a picked option looks: charcoal with white bold writing and a drawn tick (gold is kept for "do this now").
+    // fill: the option's own shade when it has one, null when it sits on a row of options that's shaded already.
     fun pickLook(cell: TextView, name: String, on: Boolean, fill: Int? = null, tick: Boolean = true) {
-        cell.text = if (on && tick) "✓ $name" else name
-        cell.setTextColor(if (on) Palette.ACCENT else Palette.TEXT)
+        // (the tick is drawn into the writing itself, so it stays right beside the word wherever the word sits)
+        cell.text = if (on && tick) android.text.SpannableString("  $name").apply {
+            val mark = StrokeIcon(Icons.path("check"), Palette.ON_HEAD).apply { setBounds(0, 0, dp(14), dp(14)) }
+            setSpan(android.text.style.ImageSpan(mark, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE), 0, 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else name
+        cell.setTextColor(if (on) Palette.ON_HEAD else Palette.TEXT)
         cell.typeface = font(if (on) 700 else 500)
-        press(cell, fill, 8, if (on) Palette.ACCENT else null)
+        press(cell, if (on) Palette.HEAD else fill, CORNER, if (on) Palette.BORDER else null)
     }
 
-    // A button that turns something on or off: "✓ name" in gold with a gold outline while it's on, faded while it's off
+    // A button that turns something on or off: filled in the header colour with white writing and a drawn tick while it's on, plain while it's off
     fun toggle(name: String, on: Boolean, onClick: () -> Unit) = text(name, 13f).apply {
         gravity = Gravity.CENTER
         minHeight = dp(TAP_SIZE)
@@ -147,11 +206,11 @@ class Ui(val context: Context) {
         setOnClickListener { onClick() }
     }
 
-    // A row of options to pick one of; the picked one has gold writing, a tick and a gold outline (tick = false: no
+    // A row of options to pick one of; the picked one is charcoal with white writing and a drawn tick (tick = false: no
     // tick, where the words are already short and tight, like the diary tiers)
     fun <T> choices(options: List<Pair<T, String>>, picked: T, tick: Boolean = true, onPick: (T) -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
-        background = GradientDrawable().apply { setColor(Palette.RAISED); cornerRadius = dp(8).toFloat() }
+        background = box(Palette.RAISED, Palette.RULE)
         var now = picked
         val cells = options.map { (_, name) -> oneLine(text(name, 13f)).apply { gravity = Gravity.CENTER; minHeight = dp(TAP_SIZE) } }
         fun look() = options.forEachIndexed { i, (value, name) -> pickLook(cells[i], name, value == now, tick = tick) }
@@ -166,10 +225,10 @@ class Ui(val context: Context) {
         look()
     }
 
-    // A slider in the app's gold
+    // A slider in the rule grey (gold is kept for "do this now")
     fun slider(bar: SeekBar) = bar.apply {
-        progressTintList = ColorStateList.valueOf(Palette.ACCENT)
-        thumbTintList = ColorStateList.valueOf(Palette.GOLD)
+        progressTintList = ColorStateList.valueOf(Palette.BORDER)
+        thumbTintList = ColorStateList.valueOf(Palette.TEXT)
         progressBackgroundTintList = ColorStateList.valueOf(Palette.MUTED)   // (the empty part of the line, so it shows)
         minimumHeight = dp(TAP_SIZE)
     }
@@ -181,9 +240,9 @@ class Ui(val context: Context) {
         minimumHeight = dp(TAP_SIZE)
         setPadding(dp(12), dp(8), dp(12), dp(8))
         if (onClick != null) {
-            press(this, Palette.BG, 8)
+            press(this, Palette.BG, CORNER, Palette.CAUTION)
             setOnClickListener { onClick() }
-        } else background = GradientDrawable().apply { setColor(Palette.BG); cornerRadius = dp(8).toFloat() }
+        } else background = box(Palette.BG, Palette.CAUTION)
         addView(icon("warning", Palette.CAUTION))
         addView(text(value, 12f).apply { setPadding(dp(10), 0, 0, 0) },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -200,12 +259,16 @@ class Ui(val context: Context) {
         minHeight = dp(TAP_SIZE)
         minWidth = dp(92)
         setPadding(dp(10), 0, dp(10), 0)
-        press(this, if (style == ButtonStyle.GOLD) Palette.GOLD else Palette.RAISED, 8)
+        typeface = font(700)
+        // the main button is solid gold; the others are shaded inside a thin rule, like the fan sites' buttons
+        if (style == ButtonStyle.GOLD) press(this, Palette.GOLD, CORNER, Palette.TIP_EDGE)
+        else press(this, Palette.RAISED, CORNER, Palette.RULE)
         setOnClickListener { onClick() }
     }
 
     companion object {
         const val TAP_SIZE = 44   // the smallest a button can be, in dp
+        const val CORNER = 2      // how rounded corners are, in dp: nearly square in the trial look
         private val fonts = HashMap<Int, Typeface>()   // (each weight is only made once)
     }
 }

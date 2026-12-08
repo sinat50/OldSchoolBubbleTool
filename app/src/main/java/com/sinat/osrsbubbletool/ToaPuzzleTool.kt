@@ -285,19 +285,22 @@ class ToaPuzzleTool(
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(label("Tombs of Amascut puzzles", 15f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label("Pick the puzzle you're in", 15f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(helpButton(), LinearLayout.LayoutParams(dp(HELP_SIZE_DP), dp(HELP_SIZE_DP)).apply { leftMargin = dp(4) })
         }, full())
         help("Pick the puzzle you're in: the first five are on the Path of Scabaras, the mirrors on the Path of Het. " +
             "The light, addition, sequence and matching puzzles and the Path of Het can read the screen; " +
             "you can also tap in what you see, and the answer is marked on the map.\n\nFor the best results " +
             "reading the screen: $CAMERA_ADVICE")
+        // (UI trial: the puzzles as one ruled table)
+        val table = ui.table()
+        addView(table, full(6))
         Page.entries.drop(1).forEach { p ->
-            addView(LinearLayout(context).apply {
+            table.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(6), dp(10), dp(6))
-                ui.press(this, Palette.RAISED, 8)
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                ui.press(this, null)
                 // a little picture of the puzzle's board, then its name
                 addView(puzzleIcon(p), LinearLayout.LayoutParams(dp(ICON_W_DP), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(10) })
                 addView(LinearLayout(context).apply {
@@ -306,7 +309,7 @@ class ToaPuzzleTool(
                     addView(ui.note(p.about))
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 setOnClickListener { open(p) }
-            }, full(6))
+            })
         }
     }
 
@@ -949,20 +952,27 @@ class ToaPuzzleTool(
         // bottom of the screen)
         manualButton(matchManual) { matchManual = !matchManual }
         if (matchManual) {
-            // The brushes: nine symbols, then "matched" and "erase". The one picked is gold.
+            // The brushes: nine symbols, then "matched" and "erase". The one picked is filled in the header colour,
+            // like every picked option (UI trial: gold is kept for "do this now"); the tick and cross are drawn icons.
             val brushes = (0..BRUSH_ERASE).map { 0 to it }
             addView(Board(1, 11, brushes, maxHeightDp = 44, onTap = { b -> matchBrush = b; show() }) { canvas, b, r ->
                 val picked = b == matchBrush
-                painter.tile(canvas, r, if (picked) Palette.GOLD else Palette.BG)
+                painter.tile(canvas, r, if (picked) Palette.HEAD else Palette.BG)
                 when (b) {
-                    in 0..8 -> painter.glyph(canvas, ToaPuzzles.MATCHING_SYMBOLS[b], r, if (picked) INK else GLYPH_LIT)
-                    BRUSH_MATCHED -> painter.text(canvas, "✓", r.centerX(), r.centerY(), r.height() * 0.55f, if (picked) Palette.ON_GOLD else Palette.OK)
-                    else -> painter.text(canvas, "✗", r.centerX(), r.centerY(), r.height() * 0.55f, if (picked) Palette.ON_GOLD else Palette.BAD)
+                    in 0..8 -> painter.glyph(canvas, ToaPuzzles.MATCHING_SYMBOLS[b], r, if (picked) Palette.ON_HEAD else GLYPH_LIT)
+                    else -> {
+                        val mark = StrokeIcon(Icons.path(if (b == BRUSH_MATCHED) "check" else "close"),
+                            if (picked) Palette.ON_HEAD else if (b == BRUSH_MATCHED) Palette.OK else Palette.BAD)
+                        val half = r.height() * 0.36f
+                        mark.setBounds((r.centerX() - half).toInt(), (r.centerY() - half).toInt(),
+                            (r.centerX() + half).toInt(), (r.centerY() + half).toInt())
+                        mark.draw(canvas)
+                    }
                 }
             }, full(6))
             addView(matchBoardsView(maxHeightDp = 150), full(8))
             addView(status(when {
-                memory.done.size == 18 -> "All nine pairs matched: done! ✓"
+                memory.done.size == 18 -> "All nine pairs matched: done!"
                 memory.activePair() != null -> "Step on the other green tile."
                 else -> "Flip a tile: if its match is known, both turn green."
             }), full(8))
@@ -1075,7 +1085,7 @@ class ToaPuzzleTool(
                     showMatchNote("Watching. Walk the tiles.")
                     val screenW = context.resources.displayMetrics.widthPixels
                     if (memory.merge(tiles, boards, screenW, SystemClock.uptimeMillis())) { show(); refreshMapOverlay() }
-                    if (memory.done.size == 18) { stopMatchWatch("All nine pairs matched: done! ✓"); return@post }
+                    if (memory.done.size == 18) { stopMatchWatch("All nine pairs matched: done!"); return@post }
                     // a symbol not settled yet: look again now instead of at the next regular look
                     if (memory.unsure && quickLooks < MATCH_QUICK_LOOKS) {
                         quickLooks++
@@ -1189,7 +1199,7 @@ class ToaPuzzleTool(
                 addView(label("Looking for the boards…", 12f, bold = true).apply {
                     setTextColor(Color.WHITE)
                     setPadding(dp(6), dp(2), dp(6), dp(2))
-                    background = GradientDrawable().apply { setColor("#99000000".toColorInt()); cornerRadius = dp(4).toFloat() }
+                    background = GradientDrawable().apply { setColor("#99000000".toColorInt()); cornerRadius = dp(Ui.CORNER).toFloat() }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) })
             }
             when (page) {
@@ -1390,13 +1400,13 @@ class ToaPuzzleTool(
     // A short tip above a page's buttons
     private fun LinearLayout.tip(text: String) = addView(ui.note("Tip: $text"), full())
 
-    // What the last reading or Watch said, on a full page
-    private fun LinearLayout.pageNote(text: String) = addView(ui.text(text, 12f, Palette.ACCENT, 500), full(4))
+    // What the last reading or Watch said, on a full page (UI trial: plain bold writing; gold is kept for "do this now")
+    private fun LinearLayout.pageNote(text: String) = addView(ui.text(text, 12f, Palette.TEXT, 600), full(4))
 
-    // The same on the shrunk window. A reading that failed ("Couldn't read...") gets the warning sign and plain
-    // writing, as it's the note that matters most; others stay gold. 12 sp, the app's smallest writing.
+    // The same on the shrunk window. A reading that failed ("Couldn't read...") gets the warning sign, as it's the
+    // note that matters most. 12 sp, the app's smallest writing.
     private fun smallNote(text: String, widest: Int? = null): View {
-        val words = ui.text(text, 12f, if (text.startsWith("Couldn't")) Palette.TEXT else Palette.ACCENT)
+        val words = ui.text(text, 12f, Palette.TEXT, if (text.startsWith("Couldn't")) 400 else 600)
         widest?.let { words.maxWidth = it }
         if (!text.startsWith("Couldn't")) return words
         return LinearLayout(context).apply {
@@ -1428,7 +1438,7 @@ class ToaPuzzleTool(
         minimumWidth = dp(SMALL_ICON_W_DP)
         minimumHeight = dp(SMALL_BUTTON_DP)
         contentDescription = name
-        ui.press(this, Palette.RAISED, 8)
+        ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         addView(ui.icon(icon, Palette.TEXT, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
         setOnClickListener { onClick() }
     }
@@ -1442,10 +1452,11 @@ class ToaPuzzleTool(
     }
 
     // The small ? that shows or hides the page's instructions
-    private fun helpButton() = ui.text("?", 15f, if (helpOpen) Palette.ON_GOLD else Palette.TEXT, 700).apply {
+    // (open: filled in the header colour, like a picked option)
+    private fun helpButton() = ui.text("?", 15f, if (helpOpen) Palette.ON_HEAD else Palette.TEXT, 700).apply {
         gravity = Gravity.CENTER
         contentDescription = if (helpOpen) "Hide instructions" else "Show instructions"
-        ui.press(this, if (helpOpen) Palette.GOLD else Palette.RAISED, 8)
+        if (helpOpen) ui.press(this, Palette.HEAD, Ui.CORNER, Palette.BORDER) else ui.press(this, Palette.RAISED, Ui.CORNER, Palette.RULE)
         setOnClickListener { helpOpen = !helpOpen; show() }
     }
 

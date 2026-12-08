@@ -110,7 +110,7 @@ class GearLoadoutsTool(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         minimumHeight = dp(Ui.TAP_SIZE)
-        ui.press(this, Palette.GOLD, 8)
+        ui.press(this, Palette.GOLD, Ui.CORNER, Palette.TIP_EDGE)
         addView(ui.icon("plus", Palette.ON_GOLD, 18))
         addView(ui.text("New loadout", 13f, Palette.ON_GOLD, 600).apply { setPadding(dp(6), 0, 0, 0) })
         setOnClickListener { createLoadout() }
@@ -146,19 +146,22 @@ class GearLoadoutsTool(
             list.addView(ui.text("No loadouts yet. Tap New loadout, then Scan Current Loadout to save screenshots of " +
                 "your inventory, equipment, rune pouch and spellbook.", 13f, Palette.MUTED), fullWidth(10))
         }
+        // (UI trial: the loadouts as a ruled table)
+        val table = ui.table("Loadouts (${loadouts.size})")
         for (l in loadouts) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(Ui.TAP_SIZE)
-                setPadding(dp(12), dp(6), dp(8), dp(6))
-                ui.press(this, Palette.BG, 8)
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                ui.press(this, null)
                 setOnClickListener { showLoadout(l) }
             }
             row.addView(ui.text(l.name, 14f, Palette.TEXT, 500), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(ui.icon("next", Palette.MUTED, 18))
-            list.addView(row, fullWidth(4))
+            table.addView(row)
         }
+        if (loadouts.isNotEmpty()) list.addView(table, fullWidth(10))
         setContent(ScrollView(context).apply { addView(list) })
     }
 
@@ -201,10 +204,12 @@ class GearLoadoutsTool(
         // pouch and spellbook under them the same way
         fun part(p: Part): View? {
             val file = pictures[p] ?: return null
+            // (UI trial: each screenshot under a header bar with its name, like a guide's picture box)
             return column().apply {
-                addView(ui.heading(p.label))
+                addView(ui.headBar(p.label), if (p == Part.SPELLBOOK)
+                    LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), ViewGroup.LayoutParams.WRAP_CONTENT) else fullWidth())
                 addView(picture(file, small = p == Part.SPELLBOOK), if (p == Part.SPELLBOOK)
-                    LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), dp(SPELLBOOK_SIZE)).apply { topMargin = dp(4) } else fullWidth(4))
+                    LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), dp(SPELLBOOK_SIZE)).apply { topMargin = dp(2) } else fullWidth(2))
             }
         }
         fun pair(a: View?, b: View?) {

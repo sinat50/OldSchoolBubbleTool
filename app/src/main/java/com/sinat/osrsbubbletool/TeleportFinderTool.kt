@@ -335,30 +335,34 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         val p = page
         if (p == null) {
             // still typing: suggestions, or recent searches
+            // (UI trial: suggestions and recent searches as a ruled table)
             val list = if (query.trim().length >= 2) suggestions else recent()
-            if (list.isNotEmpty() && query.trim().length < 2) results.addView(ui.heading("Recent"), full(4))
-            for (t in list) results.addView(row(t) { pick(t) }, full(3))
+            if (list.isEmpty()) return
+            val table = ui.table(if (query.trim().length < 2) "Recent" else "Places on the wiki map")
+            for (t in list) table.addView(row(t) { pick(t) })
+            results.addView(table, full(4))
             return
         }
         if (spots.isEmpty()) return
 
-        // More than one spot (versions of an NPC, or areas a monster lives): pick one first.
-        // The list goes away once one is picked; "Change place" (or ◀) brings it back.
+        // More than one spot (versions of an NPC, or areas a monster lives): pick one first. The list goes away once
+        // one is picked; "Change place" (or ◀) brings it back.
         if (spots.size > 1 && spot < 0 && !any) {
-            results.addView(ui.heading("Where?"), full(4))
+            val wrap = ui.table("Where? (${spots.size})")
             for ((i, s) in spots.withIndex()) {
-                results.addView(LinearLayout(context).apply {
+                wrap.addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(Ui.TAP_SIZE)
-                    setPadding(dp(10), dp(6), dp(10), dp(6))
-                    ui.press(this, Palette.RAISED, 8)
+                    setPadding(dp(8), dp(5), dp(8), dp(5))
+                    ui.press(this, null)
                     addView(ui.text(if (s.levels.isEmpty()) s.label else "${s.label}  ·  ${s.levels}", 13f, Palette.TEXT, 500),
                         LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     addView(ui.icon("next", Palette.MUTED, 16))
                     setOnClickListener { spot = i; refresh(); toTop() }
-                }, full(3))
+                })
             }
+            results.addView(wrap, full(4))
             return
         }
 
@@ -448,12 +452,14 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                 full(8))
             return
         }
+        // The teleports, closest first, as one ruled table (UI trial: rows of a table instead of separate cards)
+        val table = ui.table("Closest teleports")
         for (r in list) {
             val miss = missing(r.teleport)
-            results.addView(ui.card {
+            table.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(7), dp(10), dp(7))
+                setPadding(dp(8), dp(6), dp(8), dp(6))
                 if (miss.isNotEmpty()) alpha = 0.55f
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
@@ -482,8 +488,9 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
                     if (r.tiles > 6) addView(ui.note(TeleportData.describe(r.tiles).substringAfter(" · ")).apply { gravity = Gravity.END })
                     if (r.viaEntrance && r.via == null && !r.guess) addView(ui.text("via entrance", 12f, Palette.CAUTION).apply { gravity = Gravity.END })
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(6) })
-            }, full(4))
+            })
         }
+        results.addView(table, full(8))
         if (data != null) results.addView(ui.note("Faded: teleports your quests or levels don't allow yet. Items you own aren't checked."), full(6))
     }
 
@@ -502,8 +509,8 @@ class TeleportFinderTool(private val context: Context, private val openSync: () 
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(Ui.TAP_SIZE)
-        setPadding(dp(10), dp(8), dp(10), dp(8))
-        ui.press(this, Palette.BG, 8)
+        setPadding(dp(8), dp(6), dp(8), dp(6))
+        ui.press(this, null)
         addView(label(text, 13f, bold = true))
         setOnClickListener { onClick() }
     }

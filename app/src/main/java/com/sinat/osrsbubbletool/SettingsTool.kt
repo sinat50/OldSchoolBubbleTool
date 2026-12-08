@@ -3,7 +3,6 @@ package com.sinat.osrsbubbletool
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -88,82 +87,66 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         setOnScrollChangeListener { _, _, y, _, _ -> savedScroll = y }
     }
 
-    // The settings themselves, added to a column (the app's screen adds its own title and Back button)
+    // The settings themselves, added to a column (the app's screen adds its own title and Back button). (UI trial:
+    // each group is a ruled table under a header bar, one row per setting: its name, its buttons, and a note.)
     fun addSettings(column: LinearLayout) = column.apply {
         // ---- Look ----
         section("Look")
-        heading("Dark mode")
-        addView(choices(listOf(AppSettings.OFF to "Off", AppSettings.ON to "On", AppSettings.MATCH_PHONE to "Match phone"),
+        setting("Dark mode", choices(listOf(AppSettings.OFF to "Off", AppSettings.ON to "On", AppSettings.MATCH_PHONE to "Match phone"),
             AppSettings.darkMode(context), wide = AppSettings.MATCH_PHONE) {
             prefs.edit { putInt(AppSettings.DARK_MODE, it) }
             onRedraw()
-        }, full(4))
-        note("Websites in the tools (the Wiki, GE Prices...) turn dark too, if they have a dark look of their own.")
-
-        heading("Tool text size")
-        addView(stepper({ AppSettings.toolTextSize(context) }, AppSettings.TOOL_TEXT_MIN, AppSettings.TOOL_TEXT_MAX) {
+        }, "Websites in the tools (the Wiki, GE Prices...) turn dark too, if they have a dark look of their own.")
+        setting("Tool text size", stepper({ AppSettings.toolTextSize(context) }, AppSettings.TOOL_TEXT_MIN, AppSettings.TOOL_TEXT_MAX) {
             prefs.edit { putInt(AppSettings.TOOL_TEXT_SIZE, it) }
             onRedraw()
-        }, full(4))
-        note("The writing in the app's own tools, like the Quest Helper and Notepad.")
-
-        heading("Web page text size")
-        addView(stepper({ AppSettings.textSize(context) }, AppSettings.TEXT_MIN, AppSettings.TEXT_MAX) {
+        }, "The writing in the app's own tools, like the Quest Helper and Notepad.")
+        setting("Web page text size", stepper({ AppSettings.textSize(context) }, AppSettings.TEXT_MIN, AppSettings.TEXT_MAX) {
             prefs.edit { putInt(AppSettings.TEXT_SIZE, it) }
-        }, full(4))
-        note("For the Wiki, DPS Calculator, XP Calculator, GE Prices, Shooting Star Tracker and Tears of Guthix Worlds. You can also pinch a page to zoom it.")
+        }, "For the Wiki, DPS Calculator, XP Calculator, GE Prices, Shooting Star Tracker and Tears of Guthix Worlds. You can also pinch a page to zoom it.")
 
         // ---- Bubble ----
         section("Bubble")
-        heading("Size")
-        addView(choices(listOf(30 to "Small", 36 to "Normal", 46 to "Large"), AppSettings.bubbleSizeDp(context)) {
+        setting("Size", choices(listOf(30 to "Small", 36 to "Normal", 46 to "Large"), AppSettings.bubbleSizeDp(context)) {
             prefs.edit { putInt(AppSettings.BUBBLE_SIZE, it) }
-        }, full(4))
-        heading("Fade when not in use")
-        addView(onOff(AppSettings.bubbleFades(context)) { prefs.edit { putBoolean(AppSettings.BUBBLE_FADE, it) } }, full(4))
-        note("The bubble turns see-through a few seconds after you last touched it, so it hides less of the game.")
-        heading("Hold time for the menu")
-        addView(choices(listOf(400 to "Short", 600 to "Normal", 900 to "Long"), AppSettings.longPressMs(context).toInt()) {
+        })
+        setting("Fade when not in use", onOff(AppSettings.bubbleFades(context)) { prefs.edit { putBoolean(AppSettings.BUBBLE_FADE, it) } },
+            "The bubble turns see-through a few seconds after you last touched it, so it hides less of the game.")
+        setting("Hold time for the menu", choices(listOf(400 to "Short", 600 to "Normal", 900 to "Long"), AppSettings.longPressMs(context).toInt()) {
             prefs.edit { putInt(AppSettings.LONG_PRESS, it) }
-        }, full(4))
-        heading("Vibrate when the menu opens")
-        addView(onOff(AppSettings.vibrates(context)) { prefs.edit { putBoolean(AppSettings.VIBRATE, it) } }, full(4))
+        })
+        setting("Vibrate when the menu opens", onOff(AppSettings.vibrates(context)) { prefs.edit { putBoolean(AppSettings.VIBRATE, it) } })
 
         // ---- Windows ----
         section("Windows")
-        heading("Width in landscape")
-        addView(choices(listOf(160 to "Narrow", 200 to "Normal", 250 to "Wide"), (AppSettings.windowWidthInches(context) * 100).toInt()) {
+        setting("Width in landscape", choices(listOf(160 to "Narrow", 200 to "Normal", 250 to "Wide"), (AppSettings.windowWidthInches(context) * 100).toInt()) {
             prefs.edit { putInt(AppSettings.WINDOW_WIDTH, it) }
-        }, full(4))
-        note("For windows you haven't resized yourself.")
+        }, "For windows you haven't resized yourself.")
         val reset = ui.button("Reset all window sizes and places") {}
         reset.setOnClickListener {
             context.getSharedPreferences("window_sizes", Context.MODE_PRIVATE).edit { clear() }
             prefs.edit { putLong(AppSettings.WINDOWS_RESET, System.currentTimeMillis()) }
             reset.text = "Windows reset"
         }
-        addView(reset, full(10))
+        setting(null, reset)
 
         // ---- Menu ----
         section("Tools in the menu")
-        note("Untick the tools you don't use to keep the bubble's menu short.")
-        addView(toolTicks(), full(4))
+        setting(null, null, "Untick the tools you don't use to keep the bubble's menu short.")
+        addToolTicks()
 
         // ---- Updates ----
         section("Updates")
-        heading("Check for a new version when the app opens")
-        addView(onOff(AppSettings.checksUpdates(context)) { prefs.edit { putBoolean(AppSettings.CHECK_UPDATES, it) } }, full(4))
-        note("Asks GitHub for the latest version number. Nothing about you is sent.")
+        setting("Check for a new version when the app opens",
+            onOff(AppSettings.checksUpdates(context)) { prefs.edit { putBoolean(AppSettings.CHECK_UPDATES, it) } },
+            "Asks GitHub for the latest version number. Nothing about you is sent.")
     }
 
-    // The tools, ticked when they're in the menu (two columns when there's room)
-    private fun toolTicks(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(Palette.RAISED); cornerRadius = dp(8).toFloat() }
-        clipToOutline = true
+    // The tools, ticked when they're in the menu, as rows of the section's table (two columns when there's room)
+    private fun addToolTicks() {
         val tools = BubbleService.Tool.entries.filter { it.inMenu }
         for (row in tools.chunked(if (wide) 2 else 1)) {
-            addView(LinearLayout(context).apply {
+            table.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 for (tool in row) addView(toolTick(tool), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 if (row.size < (if (wide) 2 else 1)) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -180,7 +163,7 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         addView(ui.icon(tool.icon))
         addView(ui.oneLine(ui.text(tool.label, 13f, Palette.TEXT, 500)).apply { setPadding(dp(10), 0, dp(6), 0) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val tick = ui.icon("check", Palette.ACCENT)
+        val tick = ui.mark("check", Palette.OK, 18)   // (green: gold is kept for "do this now")
         fun look() {
             val shown = tool.name !in AppSettings.hiddenTools(context)
             tick.alpha = if (shown) 1f else 0f
@@ -196,11 +179,11 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         }
     }
 
-    // A row of options to pick one of; the picked one has gold writing, a tick and a gold outline
+    // A row of options to pick one of; the picked one is filled in the header colour with a drawn tick
     private fun choices(options: List<Pair<Int, String>>, current: Int, wide: Int? = null, onPick: (Int) -> Unit): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable().apply { setColor(Palette.RAISED); cornerRadius = dp(8).toFloat() }
+            background = ui.box(Palette.RAISED, Palette.RULE)
             var picked = current
             val cells = options.map { (_, name) -> ui.oneLine(ui.text(name, 13f)).apply { gravity = Gravity.CENTER; minHeight = dp(Ui.TAP_SIZE) } }
             fun look() = options.forEachIndexed { i, (value, name) -> ui.pickLook(cells[i], name, value == picked) }
@@ -239,12 +222,22 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         addView(ui.iconButton("plus", "Bigger", fill = Palette.RAISED) { change(AppSettings.TEXT_STEP) })
     }
 
-    // (in quiet grey, like the bubble menu's headings: gold is kept for main buttons and picked options)
-    private fun LinearLayout.section(title: String) = addView(ui.heading(title), full(20))
+    // The table the next settings go in: each group of settings is one, under a header bar with its name
+    private lateinit var table: LinearLayout
 
-    private fun LinearLayout.heading(text: String) = addView(ui.text(text, 13f, Palette.TEXT, 600), full(12))
+    private fun LinearLayout.section(title: String) {
+        table = ui.table(title)
+        addView(table, full(12))
+    }
 
-    private fun LinearLayout.note(text: String) = addView(ui.text(text, 12f, Palette.MUTED), full(4))
+    // One setting, as a row of the table: its name, its buttons, then a note in quieter writing (each one optional)
+    private fun setting(name: String?, control: View?, note: String? = null) = table.addView(LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(8), dp(6), dp(8), dp(8))
+        if (name != null) addView(ui.text(name, 13f, Palette.TEXT, 600))
+        if (control != null) addView(control, full(if (name != null) 4 else 0))
+        if (note != null) addView(ui.note(note), full(if (name != null || control != null) 4 else 0))
+    })
 
     private fun full(top: Int = 0) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }

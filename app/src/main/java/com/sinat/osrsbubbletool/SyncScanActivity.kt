@@ -64,7 +64,7 @@ class SyncScanActivity : ComponentActivity() {
         status = ui.text("Point the camera at the QR code in RuneLite's Bubble Tool Sync panel.", 14f, Color.WHITE, 500).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply { setColor("#B0000000".toColorInt()); cornerRadius = dp(8).toFloat() }
+            background = GradientDrawable().apply { setColor("#B0000000".toColorInt()); cornerRadius = dp(Ui.CORNER).toFloat() }
         }
         val cancel = ui.button("Cancel") { finish() }
         val controls = LinearLayout(this).apply {

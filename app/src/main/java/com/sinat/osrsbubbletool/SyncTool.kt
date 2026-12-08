@@ -80,19 +80,19 @@ class SyncTool(
 
         val data = sync.cached
         if (data != null) {
-            addView(ui.card {
-                addView(ui.text(data.name.ifEmpty { "Your account" }, 15f, Palette.TEXT, 700))
-                addView(ui.note("Read in RuneLite " + ago(data.readAt)), full(1))
-                val quests = QuestBook.tally(data, miniquests = false)
-                val miniquests = QuestBook.tally(data, miniquests = true)
-                val tiers = QuestBook.diaries.flatMap { d -> d.tiers.map { t -> data.diaryTasks(d.region, t.tier) } }
-                addView(stat("Quests done", "${quests.done} / ${quests.total}"), full(8))
-                addView(stat("Miniquests done", "${miniquests.done} / ${miniquests.total}"), full(2))
-                addView(stat("Quest points", "${QuestBook.questPoints(data)}"), full(2))
-                QuestBook.combatLevel(data)?.let { addView(stat("Combat level", "$it"), full(2)) }
-                addView(stat("Total level", "${data.levels.values.sum()}"), full(2))
-                addView(stat("Diaries complete", "${tiers.count { it != null && it.all { done -> done } }} / ${tiers.size}"), full(2))
-            }, full(10))
+            // (UI trial: your account as a ruled table under a header bar with its name)
+            val table = ui.table(data.name.ifEmpty { "Your account" })
+            val quests = QuestBook.tally(data, miniquests = false)
+            val miniquests = QuestBook.tally(data, miniquests = true)
+            val tiers = QuestBook.diaries.flatMap { d -> d.tiers.map { t -> data.diaryTasks(d.region, t.tier) } }
+            table.addView(stat("Quests done", "${quests.done} / ${quests.total}"))
+            table.addView(stat("Miniquests done", "${miniquests.done} / ${miniquests.total}"))
+            table.addView(stat("Quest points", "${QuestBook.questPoints(data)}"))
+            QuestBook.combatLevel(data)?.let { table.addView(stat("Combat level", "$it")) }
+            table.addView(stat("Total level", "${data.levels.values.sum()}"))
+            table.addView(stat("Diaries complete", "${tiers.count { it != null && it.all { done -> done } }} / ${tiers.size}"))
+            table.addView(ui.note("Read in RuneLite " + ago(data.readAt)).apply { setPadding(dp(8), dp(4), dp(8), dp(5)) })
+            addView(table, full(10))
         }
 
         // Gold marks the one main action: Scan, or Save while the paste box is open
@@ -134,16 +134,24 @@ class SyncTool(
         }
         message?.let { addView(ui.banner(it), full(8)) }
 
-        addView(ui.card {
-            addView(ui.text("How to sync", 12f, Palette.TEXT, 600))
-            addView(ui.text("1. On your PC, install the Bubble Tool Sync plugin in RuneLite (Plugin Hub).\n" +
-                "2. Log in to the game and click the plugin's icon in RuneLite's side bar: it shows a QR code.\n" +
-                "3. Tap Scan here and point your phone's camera at the code.\n\n" +
-                "Or use the plugin's Copy text (then Paste code here), or its Export file: get the account-….txt " +
-                "file onto your phone (for example through Google Drive or a USB cable), then tap Import file.\n\n" +
-                "Scan again after finishing quests or diary tasks, or gaining levels. The app only knows what " +
-                "your last scan showed.", 12f), full(2))
-        }, full(12))
+        // How to sync: a ruled table, one numbered step per row, then the other ways and a note
+        val how = ui.table("How to sync")
+        listOf("On your PC, install the Bubble Tool Sync plugin in RuneLite (Plugin Hub).",
+            "Log in to the game and click the plugin's icon in RuneLite's side bar: it shows a QR code.",
+            "Tap Scan here and point your phone's camera at the code.").forEachIndexed { i, step ->
+            how.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                addView(ui.text("${i + 1}.", 12f, Palette.MUTED, 700), LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(ui.text(step, 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            })
+        }
+        how.addView(ui.text("Or use the plugin's Copy text (then Paste code here), or its Export file: get the account-….txt " +
+            "file onto your phone (for example through Google Drive or a USB cable), then tap Import file.", 12f)
+            .apply { setPadding(dp(8), dp(5), dp(8), dp(5)) })
+        how.addView(ui.note("Scan again after finishing quests or diary tasks, or gaining levels. The app only knows what " +
+            "your last scan showed.").apply { setPadding(dp(8), dp(5), dp(8), dp(6)) })
+        addView(how, full(12))
     }
 
     // Opens the phone's file chooser for the plugin's exported file; the bubble brings this window back after
@@ -162,6 +170,7 @@ class SyncTool(
 
     private fun stat(name: String, value: String) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
+        setPadding(dp(8), dp(5), dp(8), dp(5))
         addView(ui.text(name, 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(ui.text(value, 12f, Palette.TEXT, 600))
     }
