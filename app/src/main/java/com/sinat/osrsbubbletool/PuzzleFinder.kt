@@ -19,11 +19,22 @@ object PuzzleFinder {
     // The empty space's dark brown, which the game's brightness setting doesn't change: exactly 55,28,0 on the
     // owner's screenshots at every brightness. Kept close to that, as a picture can have a plain brown just like
     // it (the Tree puzzle's trunk is 79,37,3 at the lowest brightness, and was taken for a second empty space).
-    private fun isWood(c: Int): Boolean {
+    //
+    // The Theatre of Blood puzzle has its own, lighter brown: exactly 73,46,4, set by the game's own script for the
+    // puzzle window (read from the game's files, December 2026; until then the empty space of that puzzle was never
+    // found). It's kept just as close: the Tree's trunk has less green than it at the lowest brightness (37), and
+    // more red than it at any brightness where its green gets that high (90 or more).
+    //
+    // Which of the two browns a colour is: 1 = the usual one, 2 = Theatre of Blood's, 0 = neither.
+    private fun woodKind(c: Int): Int {
         val r = (c shr 16) and 0xFF
         val g = (c shr 8) and 0xFF
         val b = c and 0xFF
-        return b <= 8 && r in 45..65 && g in 20..36
+        return when {
+            b <= 8 && r in 45..65 && g in 20..36 -> 1
+            b <= 10 && r in 67..79 && g in 41..51 -> 2
+            else -> 0
+        }
     }
 
     // The lines between the tiles: dark brown with no blue in it. The brightness setting makes them darker or
@@ -156,6 +167,7 @@ object PuzzleFinder {
             val col = pos % GRID
             val row = pos / GRID
             var empty = true
+            var kind = 0   // which brown this tile's spots are (all of them the same one)
             var minR = 255; var maxR = 0
             val spots = if (pos in covered) RING else GRID_SPOTS
             loop@ for ((fx, fy) in spots) {
@@ -163,7 +175,9 @@ object PuzzleFinder {
                 val y = (tiles.top + (row + fy) * tileH).toInt()
                 if (x < 0 || y < 0 || x >= p.width || y >= p.height) return -1
                 val c = p.rgb(x, y)
-                if (!isWood(c)) { empty = false; break@loop }
+                val wood = woodKind(c)
+                if (wood == 0 || (kind != 0 && wood != kind)) { empty = false; break@loop }
+                kind = wood
                 val r = (c shr 16) and 0xFF
                 if (r < minR) minR = r
                 if (r > maxR) maxR = r
@@ -207,6 +221,23 @@ object PuzzleFinder {
         return changed
     }
 
+    // Did these tiles (changedTiles between two tileLooks) change places among themselves? True if each of them now
+    // looks like another of them looked before (at least 6 of its 8 spots within 40 in red + green + blue: a tile is
+    // read a pixel or so off in another place). Something drawn over the tiles (the bubble, a menu) looks like none of
+    // them, so it isn't taken for tiles that moved.
+    fun movedAmongThemselves(before: IntArray, after: IntArray, changed: Set<Int>): Boolean {
+        if (changed.size < 2) return false
+        val spots = LOOK_SPOTS.size
+        return changed.all { place ->
+            changed.any { other ->
+                other != place && (0 until spots).count { i ->
+                    val a = after[place * spots + i]; val b = before[other * spots + i]
+                    a < 0 || b < 0 || colourChange(a, b) <= 40
+                } >= 6
+            }
+        }
+    }
+
     // How many planned moves were made, now that the empty space has gone from `from` to `to` and these tiles look
     // different (changedTiles since the last move; null if not known). 0 = it wasn't the plan (read the tiles again).
     //
@@ -218,8 +249,11 @@ object PuzzleFinder {
     // - the plan going round a square of 4 tiles brings the empty space back where it was; then only the tiles show
     //   that anything happened.
     // So the empty space being at a planned place counts only if nothing changed off the plan's way there, and, for a
-    // place more than one move along, something on the way did change (tiles that look alike may not show a change,
-    // so not all of them need to).
+    // place more than one move along, the places on the way did change: all of them, or all but one when there are
+    // three or more (a tile that looks like the one before it may not show a change). The two ends don't count as
+    // "on the way": they change with any move, and a plan that comes back through its starting place would otherwise
+    // take one step off the plan for several along it. (Until December 2026 one changed place on the way was enough,
+    // and the game's jump to its server's board was sometimes taken for four planned moves round a square.)
     fun movesMade(solution: List<Int>, step: Int, from: Int, to: Int, changed: Set<Int>?, lookahead: Int): Int {
         if (from == to && changed.isNullOrEmpty()) return 0
         for (k in 0 until minOf(lookahead, solution.size - step)) {
@@ -227,8 +261,39 @@ object PuzzleFinder {
             if (changed == null) { if (from != to) return k + 1 else continue }
             val onTheWay = solution.subList(step, step + k).toSet()
             if (!(onTheWay + from + to).containsAll(changed)) continue
-            if (k > 0 && onTheWay.none { it in changed }) continue
+            if (k > 0 && !wayChanged(onTheWay, from, to, changed)) continue
             return k + 1
+        }
+        return 0
+    }
+
+    // Did the places on the way between `from` and `to` change, as they must when tiles moved through them? All of
+    // them, or all but one when there are three or more (see movesMade).
+    private fun wayChanged(onTheWay: Set<Int>, from: Int, to: Int, changed: Set<Int>): Boolean {
+        val between = onTheWay - from - to
+        if (between.isEmpty()) return false
+        val unchanged = between.count { it !in changed }
+        return unchanged == 0 || (unchanged == 1 && between.size >= 3)
+    }
+
+    // How many of the last moves were undone, now that the empty space has gone from `from` back to `to` and these
+    // tiles look different (changedTiles since the last move; null if not known). 0 = it isn't a step back.
+    //
+    // `trail` = where the empty space has been, move by move, ending where it is now (`from`). The game draws its
+    // server's board one second after your last move, and a tile whose tap hasn't reached the server yet jumps back
+    // with no tap (several tiles, for a fast tapper), then forward again a little later (read from the game's own
+    // scripts, December 2026: .scratch/puzzle-box-cache/findings.md). It's the mirror of movesMade: the empty space
+    // is where it was `k` moves ago, nothing changed off the way back there, and, for more than one move, the places
+    // on the way did. Without the tiles' looks only a single step back can be told.
+    fun movesBack(trail: List<Int>, from: Int, to: Int, changed: Set<Int>?, lookahead: Int): Int {
+        if (trail.isEmpty() || trail.last() != from || from == to) return 0
+        for (k in 1..minOf(lookahead, trail.size - 1)) {
+            if (trail[trail.size - 1 - k] != to) continue
+            if (changed == null) { if (k == 1) return 1 else continue }
+            val way = trail.subList(trail.size - 1 - k, trail.size)
+            if (!way.containsAll(changed)) continue
+            if (k > 1 && !wayChanged(way.subList(1, k).toSet(), from, to, changed)) continue
+            return k
         }
         return 0
     }
@@ -300,7 +365,13 @@ object PuzzleFinder {
 // it says. It keeps the plan, how far along it you are, where the empty space is and the board as it is now. No Android
 // parts, so it's tested on the PC (MoveFollowerTest). `settleMs`: a move off the plan counts once seen twice, or after
 // this long; `lookahead`: how many planned moves ahead a fast tapper can get.
-class MoveFollower(settleMs: Long, private val lookahead: Int) {
+//
+// In the game a tile moves on the screen the moment it's tapped, and one second after your last move the game draws
+// the board as its server has it. A tile whose tap hasn't reached the server yet then jumps back with no tap, and
+// forward again up to a second later (.scratch/puzzle-box-cache/findings.md, part 1). So the screen can go back along
+// the moves just made as well as forward along the plan, and the follower goes with it either way, keeping its plan:
+// no new plan is worked out and nothing is read again (`trail`, Event.Back).
+class MoveFollower(private val settleMs: Long, private val lookahead: Int) {
     var solution: List<Int> = emptyList()
         private set
     var step = 0
@@ -318,6 +389,12 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
     private val candidate = Settle(settleMs)    // where a look last saw the empty space
     private var roundTrip = 0                   // moves that look made round and back to the same empty space...
     private var roundTripSeen = 0               // ...and on how many looks in a row
+    // Where the empty space has been over the last moves, ending where it is now, so a tile that jumps back can be
+    // followed (PuzzleFinder.movesBack). Kept from plan to plan while the board is known, started again when the
+    // tiles are read from a picture.
+    private val trail = ArrayList<Int>()
+    private var shuffled: Set<Int>? = null      // tiles that changed places with the empty space staying put...
+    private var shuffledSince = 0L              // ...and since when they've looked that way
 
     // Every planned move is made
     val done get() = step >= solution.size
@@ -325,6 +402,8 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
     // What a look showed (null from look: nothing to do yet)
     sealed class Event {
         object Moved : Event()                          // planned moves were made: step moved on (see done)
+        class Back(val moves: Int) : Event()            // this many of the last moves were undone (the game's jump
+                                                        // back, or you put a tile back): step moved back, same plan
         class OffPlan(val board: IntArray) : Event()    // one step off the plan: the new board, known exactly
         class Reread(val free: Set<Int>?) : Event()     // something else: read the tiles at these places again (null:
                                                         // the whole board) and work out a new plan from there
@@ -339,6 +418,9 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
         empty = start.indexOf(TileMatcher.EMPTY)
         candidate.clear()
         if (!keepLooks) looksAtMove = null
+        // (a plan from a board read afresh starts a new trail; one from the board already known carries on)
+        if (!keepLooks || trail.lastOrNull() != empty) { trail.clear(); trail += empty }
+        shuffled = null
         latestLooks = null
         roundTrip = 0
     }
@@ -347,6 +429,7 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
         board = null
         solution = emptyList()
         step = 0
+        trail.clear()
     }
 
     // The tiles' looks on a new screen (PuzzleFinder.tileLooks)
@@ -358,32 +441,49 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
         if (seen != null) candidate.see(seen, now)
         val newEmpty = candidate.value
         // the empty space still where it was (or the screen unchanged since it was seen there)
-        if (seen == empty || (seen == null && newEmpty == empty)) return checkRoundTrip(latestLooks)
+        if (seen == empty || (seen == null && newEmpty == empty)) return checkRoundTrip(latestLooks, now)
+        shuffled = null
         if (newEmpty == -1 || newEmpty == empty) return null
         // A planned move, with the tiles changed just as the plan says, counts on the first look that shows it, so
-        // the guide moves on as soon as the game does. Anything else (a move off the plan, or the tiles' looks
+        // the guide moves on as soon as the game does. So does a step back along the moves just made (the game's
+        // jump back), with the tiles changed just so. Anything else (a move off the plan, or the tiles' looks
         // not known) waits to be seen twice, in case it was a passing glitch.
-        if (!candidate.settled(now) && plannedMoves(newEmpty, latestLooks) == 0) return null
+        if (!candidate.settled(now) && !alongThePlan(newEmpty, latestLooks)) return null
         return onEmptyMoved(newEmpty, latestLooks)
     }
 
-    // How many planned moves bring the empty space to `newEmpty`, checked against the tiles that changed (0 = not a
-    // planned move, or the tiles' looks aren't known)
-    private fun plannedMoves(newEmpty: Int, looks: IntArray?): Int {
-        val before = looksAtMove ?: return 0
-        if (looks == null) return 0
-        return PuzzleFinder.movesMade(solution, step, empty, newEmpty, PuzzleFinder.changedTiles(before, looks), lookahead)
+    // Is the empty space at `newEmpty` planned moves made, or the last moves undone, by the tiles that changed?
+    // (False too when the tiles' looks aren't known.)
+    private fun alongThePlan(newEmpty: Int, looks: IntArray?): Boolean {
+        val before = looksAtMove ?: return false
+        if (looks == null) return false
+        return whichWay(newEmpty, PuzzleFinder.changedTiles(before, looks)) != 0
+    }
+
+    // Which way the empty space went to get to `newEmpty`: +n = n planned moves made, -n = the last n moves undone,
+    // 0 = neither. A plan can go round a square of tiles and back through places it has just been, so the same place
+    // can be both some moves on and some moves back (2 back and 4 on, round a square: found by MoveFollowerGameTest,
+    // December 2026). Then it's the way that leaves fewer tiles unchanged that should have changed.
+    private fun whichWay(newEmpty: Int, changed: Set<Int>?): Int {
+        val on = PuzzleFinder.movesMade(solution, step, empty, newEmpty, changed, lookahead)
+        val back = if (board != null) PuzzleFinder.movesBack(trail, empty, newEmpty, changed, lookahead) else 0
+        if (on == 0 || back == 0 || changed == null) return if (on > 0) on else -back
+        val unchangedOn = (solution.subList(step, step + on) + empty).toSet().count { it !in changed }
+        val unchangedBack = trail.subList(trail.size - 1 - back, trail.size).toSet().count { it !in changed }
+        return if (unchangedBack < unchangedOn || (unchangedBack == unchangedOn && back < on)) -back else on
     }
 
     // The empty space is where it was, but did tiles move? A fast player can go round a square of 4 tiles within one
     // game tick, and the empty space ends where it started (found on the emulator's practice puzzle, November 2026).
     // Counts once the same change is seen on two looks in a row (an unchanged screen counts as another look).
-    private fun checkRoundTrip(looks: IntArray?): Event? {
+    private fun checkRoundTrip(looks: IntArray?, now: Long): Event? {
         if (looks == null) return null
         val before = looksAtMove
         if (before == null) { looksAtMove = looks; return null }
-        val made = PuzzleFinder.movesMade(solution, step, empty, empty, PuzzleFinder.changedTiles(before, looks), lookahead)
-        if (made == 0) { roundTrip = 0; return null }
+        val changed = PuzzleFinder.changedTiles(before, looks)
+        val made = PuzzleFinder.movesMade(solution, step, empty, empty, changed, lookahead)
+        if (made == 0) { roundTrip = 0; return checkShuffled(before, looks, changed, now) }
+        shuffled = null
         if (made != roundTrip) { roundTrip = made; roundTripSeen = 1; return null }
         if (++roundTripSeen < 2) return null
         roundTrip = 0
@@ -392,25 +492,47 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
         return Event.Moved
     }
 
+    // The empty space is where it was and it wasn't a trip round the plan, but tiles changed places among themselves.
+    // That's the game drawing its server's board when the server made other moves than the screen showed: after a
+    // jump back, a tap can be a move on the screen's board and a different move on the server's, and the two can
+    // end with the same empty space (found by MoveFollowerGameTest, December 2026; before, the guide carried on, or
+    // said "Solved!", on a board that wasn't the screen's). Once it has stood for a moment, those tiles are read
+    // again. Something drawn over the tiles isn't tiles changing places, and is left alone as before.
+    private fun checkShuffled(before: IntArray, looks: IntArray, changed: Set<Int>, now: Long): Event? {
+        if (board == null || !PuzzleFinder.movedAmongThemselves(before, looks, changed)) { shuffled = null; return null }
+        if (changed != shuffled) { shuffled = changed; shuffledSince = now; return null }
+        if (now - shuffledSince < settleMs) return null
+        shuffled = null
+        looksAtMove = looks
+        return Event.Reread(changed)
+    }
+
     // After a move, the empty space sits where the tapped tile was. `looks` = the tiles' looks now, to tell how
     // many planned moves were made (PuzzleFinder.movesMade)
     private fun onEmptyMoved(newEmpty: Int, looks: IntArray?): Event {
         val before = looksAtMove
         val changed = if (before != null && looks != null) PuzzleFinder.changedTiles(before, looks) else null
-        val made = PuzzleFinder.movesMade(solution, step, empty, newEmpty, changed, lookahead)
+        val way = whichWay(newEmpty, changed)
         looksAtMove = looks
-        if (made > 0) {
-            makeMoves(made)
+        if (way > 0) {
+            makeMoves(way)
             empty = newEmpty
             return Event.Moved
         }
         val known = board
+        // The last move or moves undone (the game's jump back to its server's board, or you put a tile back): the
+        // guide steps back with it and keeps its plan
+        if (known != null && way < 0) {
+            stepBack(known, -way)
+            return Event.Back(-way)
+        }
         // One step off the plan, with only those two tiles changed: the tile next to the empty space was tapped
         // instead of the planned one. The new board is known exactly, so the new plan is worked out straight away,
         // with no picture to take and nothing to read.
         if (known != null && changed != null && nextTo(empty, newEmpty) && (changed - setOf(empty, newEmpty)).isEmpty()) {
             slide(known, newEmpty)
             empty = newEmpty
+            remember(newEmpty)
             return Event.OffPlan(known)
         }
         // Anything else (several moves at once, an undo): the tiles are read again. Only the tiles whose look changed
@@ -420,12 +542,31 @@ class MoveFollower(settleMs: Long, private val lookahead: Int) {
         return Event.Reread(free)
     }
 
+    // Undoes the last `count` moves on the kept board and in the plan. A move from before this plan was made (a move
+    // off the plan that the new plan started from) goes back in front of the plan: the way on is to make it again.
+    private fun stepBack(b: IntArray, count: Int) {
+        repeat(count) {
+            val undone = trail.removeAt(trail.size - 1)   // where the empty space is: the tile came from here
+            slide(b, trail.last())
+            if (step > 0) step-- else solution = listOf(undone) + solution
+        }
+        empty = trail.last()
+        roundTrip = 0
+    }
+
+    // Adds the empty space's new place to the trail (only the last few moves are kept)
+    private fun remember(place: Int) {
+        trail += place
+        while (trail.size > lookahead + 2) trail.removeAt(0)
+    }
+
     // Makes `count` planned moves on the kept board, and moves the guide on
     private fun makeMoves(count: Int) {
         val b = board
         if (b != null) for (k in 0 until count) {
             val tap = solution.getOrNull(step + k) ?: break
             slide(b, tap)
+            remember(tap)
         }
         step += count
     }

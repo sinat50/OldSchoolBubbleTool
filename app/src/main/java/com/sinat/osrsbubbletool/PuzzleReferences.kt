@@ -9,7 +9,15 @@ import android.os.Looper
 class PuzzleReferences(context: Context) {
 
     // tiles[tile] = the tile's 8 x 8 average colours, in tile order (left to right, top to bottom; 24 is the empty space)
-    class Puzzle(val name: String, val tiles: Array<FloatArray>)
+    // lookAlikes: the pairs of tiles whose summaries are nearly the same, and the corner that tells them apart
+    class Puzzle(val name: String, val tiles: Array<FloatArray>, val lookAlikes: List<LookAlike> = emptyList())
+
+    // Two tiles (a and b) that look the same but for one corner: the Castle's 5 and 9, the Tree's 0 and 4, and 10 and
+    // 14. left..bottom: the box they differ in, as fractions of a tile's cell (0 to 1 across the cell); difference:
+    // tile a's colours minus tile b's in that box, as 4 x 4 squares of red, green, blue. Only how the two differ is
+    // kept, not what either looks like (TileMatcher.cornerScore uses it).
+    class LookAlike(val a: Int, val b: Int, val left: Float, val top: Float, val right: Float, val bottom: Float,
+                    val difference: FloatArray)
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val assets = context.applicationContext.assets

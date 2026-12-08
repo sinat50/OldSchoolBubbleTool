@@ -32,6 +32,13 @@ object TileMatcher {
     const val MAX_WORST_RATIO = 7f     // the worst tile's difference, in times the middle tile's (at least 1)
     private const val LOOK_ALIKE = 1.5f  // two tiles whose summaries differ this little look the same
 
+    // Look-alike tiles are told apart by the one corner where they differ (cornerScore): near 1 when the two are
+    // the right way round and near -1 when they're swapped. On the PC test's screens the right way round never scored
+    // under 0.64 at any brightness, or 0.36 with the puzzle found 3 pixels off (PuzzleAllBoxesTest, December 2026),
+    // so a score this far from 0 settles it; nearer 0 (something over the corner), the summaries' answer stands.
+    const val CORNER_SURE = 0.25f
+    const val CORNER_SQUARES = 4       // the corner is compared as 4 x 4 squares
+
     // board[position] = the tile sitting at that position (positions and tiles are numbered
     // left to right, top to bottom, 0-24). Tile 24 is the empty space.
     class Result(
@@ -91,6 +98,7 @@ object TileMatcher {
         val read = (0 until TILES).filter { it != empty && (!pinned || it in free!!) }
 
         var bestName = ""
+        var bestPuzzle: PuzzleReferences.Puzzle? = null
         var bestBoard = IntArray(TILES)
         var bestCost: Array<DoubleArray>? = null
         var bestReference: Array<FloatArray>? = null
@@ -124,6 +132,7 @@ object TileMatcher {
             if (average < bestDiff) {
                 nextDiff = bestDiff
                 bestName = puzzle.name
+                bestPuzzle = puzzle
                 bestBoard = board
                 bestCost = cost
                 bestReference = reference
@@ -131,13 +140,27 @@ object TileMatcher {
             } else if (average < nextDiff) nextDiff = average
         }
 
+        // Look-alike tiles (two of the Castle's, four of the Tree's) have nearly the same summary, so the summaries
+        // can put them the wrong way round. The one corner where each pair differs settles it (since December 2026):
+        // swapped if the corner clearly says so. In a re-read, only when both of them are among the tiles read again.
+        val settled = HashSet<Int>()   // tiles whose place the corner check is sure of
+        for (pair in bestPuzzle?.lookAlikes.orEmpty()) {
+            val atA = bestBoard.indexOf(pair.a)
+            val atB = bestBoard.indexOf(pair.b)
+            if (atA < 0 || atB < 0 || (pinned && (atA !in free!! || atB !in free))) continue
+            val score = cornerScore(pixels, width, height, atA, atB, pair)
+            if (score <= -CORNER_SURE) { bestBoard[atA] = pair.b; bestBoard[atB] = pair.a }
+            if (score <= -CORNER_SURE || score >= CORNER_SURE) { settled += pair.a; settled += pair.b }
+        }
+
         // An unsolvable reading means two tiles were mixed up. If two tiles that look the same (plain sky, say)
         // can be swapped, that's the answer: swap the pair whose swap costs the least. Any other pair would be a
         // guess (since November 2026; it used to swap any pair, even when a tile was misread because something
-        // covered it), so the reading stays unsolvable and is refused.
+        // covered it), so the reading stays unsolvable and is refused. So would swapping a pair the corner check
+        // has just settled.
         var corrected = emptyList<Int>()
         if (!isSolvable(bestBoard) && bestCost != null && bestReference != null) {
-            val fix = cheapestSwap(bestBoard, bestCost, bestReference)
+            val fix = cheapestSwap(bestBoard, bestCost, bestReference, settled)
             if (fix != null) {
                 val (a, b) = fix
                 val t = bestBoard[a]
@@ -160,15 +183,53 @@ object TileMatcher {
         return Result(bestName, bestBoard, bestDiff, isSolvable(bestBoard), corrected, puzzleRatio, worstRatio)
     }
 
+    // A first scan, allowed to nudge the tiles' area a few pixels. Some puzzles (Cerberus, with its thin chains and
+    // flames) read much less surely with the area 3 pixels off: on the owner's phone a Cerberus board that the PC read
+    // surely from a screenshot was refused as "too much like two puzzles" (December 2026). So the area moved by up to
+    // 2 steps each way (a step = 1/250 of the puzzle's width, 2 pixels on the owner's phone) is tried too, even when
+    // the area as found reads surely (it may only just pass), and the surest reading kept: a sure one over an unsure
+    // one, then the one that fits best (25 readings, about 80 ms on the PC). `pixels` = the tiles plus `margin`
+    // extra pixels on every side.
+    class Nudged(val result: Result, val dx: Int, val dy: Int)
+
+    fun identifyNudged(pixels: IntArray, width: Int, height: Int, margin: Int,
+                       puzzles: List<PuzzleReferences.Puzzle>): Nudged? {
+        val w = width - 2 * margin
+        val h = height - 2 * margin
+        if (w < GRID || h < GRID) return null
+        val step = nudgeStep(w)
+        val offsets = mutableListOf(0 to 0)
+        for (dy in -2..2) for (dx in -2..2) {
+            if ((dx != 0 || dy != 0) && maxOf(abs(dx), abs(dy)) * step <= margin) offsets += dx * step to dy * step
+        }
+        var best: Nudged? = null
+        for ((dx, dy) in offsets) {
+            val cut = IntArray(w * h) { i -> pixels[(margin + dy + i / w) * width + margin + dx + i % w] }
+            val result = identify(cut, w, h, puzzles) ?: continue
+            val b = best?.result
+            val better = b == null ||
+                (result.doubt() == null && b.doubt() != null) ||
+                ((result.doubt() == null) == (b.doubt() == null) && result.difference < b.difference)
+            if (better) best = Nudged(result, dx, dy)
+        }
+        return best
+    }
+
+    // The nudge step for tiles this wide, and the margin a scan cuts around them for identifyNudged
+    fun nudgeStep(width: Int) = maxOf(1, width / 250)
+    fun nudgeMargin(width: Int) = 2 * nudgeStep(width)
+
     // Finds the two positions (neither holding the empty space) whose tiles look the same and can be swapped
     // with the smallest increase in difference. Swapping two tiles always flips solvability. Null if no two do.
-    private fun cheapestSwap(board: IntArray, cost: Array<DoubleArray>, reference: Array<FloatArray>): Pair<Int, Int>? {
+    // (`settled`: tiles the corner check has placed for sure, which are left where they are.)
+    private fun cheapestSwap(board: IntArray, cost: Array<DoubleArray>, reference: Array<FloatArray>,
+                             settled: Set<Int> = emptySet()): Pair<Int, Int>? {
         var best: Pair<Int, Int>? = null
         var bestIncrease = NEVER / 2   // (never a swap onto an impossible pairing)
         for (a in 0 until TILES) {
-            if (board[a] == EMPTY) continue
+            if (board[a] == EMPTY || board[a] in settled) continue
             for (b in a + 1 until TILES) {
-                if (board[b] == EMPTY) continue
+                if (board[b] == EMPTY || board[b] in settled) continue
                 if (difference(reference[board[a]], reference[board[b]]) >= LOOK_ALIKE) continue
                 val increase = cost[a][board[b]] + cost[b][board[a]] - cost[a][board[a]] - cost[b][board[b]]
                 if (increase < bestIncrease) {
@@ -178,6 +239,55 @@ object TileMatcher {
             }
         }
         return best
+    }
+
+    // Which way round two look-alike tiles are, from the corner where they differ: the screen's colours there at
+    // place `atA` minus those at place `atB`, compared with how tile a differs from tile b (pair.difference). About 1
+    // if tile a is at atA and tile b at atB, about -1 if they're the other way round, near 0 if it can't be told
+    // (how alike the two patterns are, whatever their strength: the brightness setting makes every difference
+    // bigger or smaller, but never turns a darker colour into the lighter of two). `pixels` = just the tiles, as for identify.
+    fun cornerScore(pixels: IntArray, width: Int, height: Int, atA: Int, atB: Int, pair: PuzzleReferences.LookAlike): Float {
+        val a = cornerColours(pixels, width, height, atA, pair)
+        val b = cornerColours(pixels, width, height, atB, pair)
+        var alike = 0f
+        var size = 0f
+        var seen = 0f
+        for (i in pair.difference.indices) {
+            val d = a[i] - b[i]
+            alike += d * pair.difference[i]
+            size += pair.difference[i] * pair.difference[i]
+            seen += d * d
+        }
+        return if (size <= 0f || seen <= 0f) 0f else alike / kotlin.math.sqrt(size * seen)
+    }
+
+    // The average colours of the 4 x 4 squares of a look-alike pair's corner, in the tile at this place
+    private fun cornerColours(pixels: IntArray, w: Int, h: Int, place: Int, pair: PuzzleReferences.LookAlike): FloatArray {
+        val tileW = w / GRID.toFloat()
+        val tileH = h / GRID.toFloat()
+        val x0 = (place % GRID + pair.left) * tileW
+        val y0 = (place / GRID + pair.top) * tileH
+        val boxW = (pair.right - pair.left) * tileW
+        val boxH = (pair.bottom - pair.top) * tileH
+        val result = FloatArray(CORNER_SQUARES * CORNER_SQUARES * 3)
+        for (cy in 0 until CORNER_SQUARES) {
+            val sy0 = (y0 + boxH * cy / CORNER_SQUARES).toInt().coerceIn(0, h - 1)
+            val sy1 = max(sy0 + 1, (y0 + boxH * (cy + 1) / CORNER_SQUARES).toInt()).coerceAtMost(h)
+            for (cx in 0 until CORNER_SQUARES) {
+                val sx0 = (x0 + boxW * cx / CORNER_SQUARES).toInt().coerceIn(0, w - 1)
+                val sx1 = max(sx0 + 1, (x0 + boxW * (cx + 1) / CORNER_SQUARES).toInt()).coerceAtMost(w)
+                var r = 0L; var g = 0L; var b = 0L; var count = 0
+                for (y in sy0 until sy1) for (x in sx0 until sx1) {
+                    val c = pixels[y * w + x]
+                    r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF
+                    count++
+                }
+                val i = (cy * CORNER_SQUARES + cx) * 3
+                val n = max(1, count).toFloat()
+                result[i] = r / n; result[i + 1] = g / n; result[i + 2] = b / n
+            }
+        }
+        return result
     }
 
     // The game's brightness setting (and a phone's night mode or colour settings) changes the tiles' colours, and
@@ -282,13 +392,29 @@ object TileMatcher {
         val b = ByteBuffer.wrap(bytes)
         require(b.remaining() >= 5 && b.get() == 'P'.code.toByte() && b.get() == 'Z'.code.toByte() &&
             b.get() == 'L'.code.toByte() && b.get() == '1'.code.toByte()) { "not a puzzle tiles file" }
-        return List(b.get().toInt() and 0xFF) {
+        val read = List(b.get().toInt() and 0xFF) {
             val name = ByteArray(b.get().toInt() and 0xFF).also { b.get(it) }.toString(Charsets.UTF_8)
-            PuzzleReferences.Puzzle(name, Array(TILES) {
+            name to Array(TILES) {
                 val colours = ByteArray(TILE_BYTES).also { b.get(it) }
                 FloatArray(TILE_BYTES) { i -> (colours[i].toInt() and 0xFF).toFloat() }
-            })
+            }
         }
+        // Then the look-alike tiles, if the file has them: "LOOK", how many, and for each pair its puzzle, the two
+        // tiles, the box they differ in (in 200ths of a cell) and the difference there (halved, signed bytes)
+        val lookAlikes = HashMap<Int, MutableList<PuzzleReferences.LookAlike>>()
+        if (b.remaining() >= 5 && b.get() == 'L'.code.toByte() && b.get() == 'O'.code.toByte() &&
+            b.get() == 'O'.code.toByte() && b.get() == 'K'.code.toByte()) {
+            repeat(b.get().toInt() and 0xFF) {
+                val puzzle = b.get().toInt() and 0xFF
+                val tileA = b.get().toInt() and 0xFF
+                val tileB = b.get().toInt() and 0xFF
+                val box = FloatArray(4) { (b.get().toInt() and 0xFF) / 200f }
+                val difference = FloatArray(CORNER_SQUARES * CORNER_SQUARES * 3) { b.get().toInt() * 2f }
+                lookAlikes.getOrPut(puzzle) { mutableListOf() } +=
+                    PuzzleReferences.LookAlike(tileA, tileB, box[0], box[1], box[2], box[3], difference)
+            }
+        }
+        return read.mapIndexed { i, (name, tiles) -> PuzzleReferences.Puzzle(name, tiles, lookAlikes[i].orEmpty()) }
     }
 
     private fun difference(a: FloatArray, b: FloatArray): Float {

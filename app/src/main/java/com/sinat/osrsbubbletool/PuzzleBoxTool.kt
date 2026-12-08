@@ -66,6 +66,7 @@ class PuzzleBoxTool(
     private var scanning = false               // from tapping Scan until the tiles are read (or the scan fails)
     private var misses = 0                     // looks in a row where the puzzle's frame wasn't there
     private var finished = false               // solved, showing "Solved!" for a moment
+    private var finishes = 0                   // how many times "Solved!" has come up (a tile can jump back after it)
     private var replanAt = 0L                  // when to re-read the tiles, or 0 if not needed
     // changes whenever guiding stops, so old results are ignored (@Volatile: a search still running in the
     // background reads it too, and gives up as soon as it changes)
@@ -191,10 +192,11 @@ class PuzzleBoxTool(
     }
 
     // What a scan found. rough: where the puzzle roughly is (null = not found); area: the tiles, lined up
-    // exactly; puzzle: the tiles cut out (null = off the screen); frame: the frame's colours around them.
-    // (Nothing is shown in the window: the screenshot is let go once the tiles are read.)
+    // exactly; puzzle: the tiles cut out (null = off the screen), with `margin` extra pixels on every side so the
+    // area can be nudged (TileMatcher.identifyNudged; margin 0 near the screen's edge); frame: the frame's colours
+    // around them. (Nothing is shown in the window: the screenshot is let go once the tiles are read.)
     private class Scan(val rough: Rect?, val area: Rect?, val lined: Boolean, val fitConfidence: Float,
-                       val puzzle: Bitmap?, val frame: IntArray = IntArray(0))
+                       val puzzle: Bitmap?, val frame: IntArray = IntArray(0), val margin: Int = 0)
 
     // The slow part of a scan (background thread): line the grid up and cut out the tiles
     private fun prepare(shot: Bitmap, found: Rect?): Scan {
@@ -215,7 +217,16 @@ class PuzzleBoxTool(
         val confidence = fit?.confidence ?: 0f
 
         val puzzle = crop(shot, area) ?: return Scan(rough, area, lined, confidence, null)
-        return Scan(rough, area, lined, confidence, puzzle, PuzzleFinder.frameColours(BitmapPixels(shot), area))
+        val frame = PuzzleFinder.frameColours(BitmapPixels(shot), area)
+        // the tiles with a margin around them, if it's all on the screen
+        val margin = TileMatcher.nudgeMargin(puzzle.width)
+        val wide = Rect(area).apply { inset(-margin, -margin) }
+        if (puzzle.width == area.width() && puzzle.height == area.height() &&
+            wide.left >= 0 && wide.top >= 0 && wide.right <= shot.width && wide.bottom <= shot.height) {
+            val wider = Bitmap.createBitmap(shot, wide.left, wide.top, wide.width(), wide.height())
+            return Scan(rough, area, lined, confidence, wider, frame, margin)
+        }
+        return Scan(rough, area, lined, confidence, puzzle, frame)
     }
 
     private fun showResult(scan: Scan, id: Int) {
@@ -251,15 +262,25 @@ class PuzzleBoxTool(
                 status?.text = "Couldn't read the puzzle data: $error."
                 return@load
             }
-            identify(puzzle, puzzles) { match ->
-                if (id != planId) return@identify   // stopped meanwhile
-                if (match == null) {
-                    scanning = false
-                    status?.text = "Couldn't read the tiles. Try scanning again."
-                    return@identify
+            // (in the background, like identify: a nudged reading can take a few tries)
+            val margin = scan.margin
+            Thread {
+                val pixels = IntArray(puzzle.width * puzzle.height)
+                puzzle.getPixels(pixels, 0, puzzle.width, 0, 0, puzzle.width, puzzle.height)
+                val nudged = try { TileMatcher.identifyNudged(pixels, puzzle.width, puzzle.height, margin, puzzles) }
+                             catch (e: Exception) { null }
+                handler.post {
+                    if (destroyed || id != planId) return@post   // stopped meanwhile
+                    if (nudged == null) {
+                        scanning = false
+                        status?.text = "Couldn't read the tiles. Try scanning again."
+                        return@post
+                    }
+                    // the guide follows the tiles where they were read best
+                    if (nudged.dx != 0 || nudged.dy != 0) lastArea?.offset(nudged.dx, nudged.dy)
+                    showMatch(nudged.result, lined)
                 }
-                showMatch(match, lined)
-            }
+            }.start()
         }
     }
 
@@ -420,7 +441,7 @@ class PuzzleBoxTool(
         // null = the screen hasn't changed since the last look
         val look = capture.sample {
             if (!PuzzleFinder.frameVisible(it, area, lastFrame)) Look.Closed
-            else if (finished) Look.Watching
+            // (also while "Solved!" shows: the game can still make the last tile jump back, see MoveFollower)
             else Look.Tiles(PuzzleFinder.emptySpace(it, area, guide.coveredTiles), PuzzleFinder.tileLooks(it, area))
         }
         if (look == Look.Closed) {
@@ -432,7 +453,6 @@ class PuzzleBoxTool(
             return
         }
         if (look != null) misses = 0
-        if (finished || look == Look.Watching) return   // just watching for it to close
         val tiles = look as? Look.Tiles
         if (tiles != null) {
             follower.seeLooks(tiles.looks)
@@ -446,8 +466,13 @@ class PuzzleBoxTool(
         lastSeen = now
         val event = follower.look(tiles?.empty, now) ?: return
         lastMoveAt = now
+        // (a tile that jumps back after "Solved!", or a board that turns out different: the guide carries on)
+        if (finished && !(event is MoveFollower.Event.Moved && follower.done)) finished = false
         when (event) {
             is MoveFollower.Event.Moved -> if (follower.done) finish() else updateGuide()
+            // a tile jumped back (the game drew its server's board, or you put the tile back): the same plan, a step
+            // earlier, with nothing to work out or read
+            is MoveFollower.Event.Back -> updateGuide()
             is MoveFollower.Event.OffPlan -> {
                 showReplanning()
                 solveAndGuide(event.board, puzzleName, keepLooks = true)
@@ -466,7 +491,6 @@ class PuzzleBoxTool(
     // What one look at the puzzle saw (capture.sample gives null instead when the screen hasn't changed)
     private sealed class Look {
         object Closed : Look()      // the puzzle's frame is gone: it was closed
-        object Watching : Look()    // solved: only watching for the puzzle to close
         // where the empty space is (-1: can't tell, a tile is sliding), and the tiles' looks (PuzzleFinder.tileLooks)
         class Tiles(val empty: Int, val looks: IntArray) : Look()
     }
@@ -535,12 +559,17 @@ class PuzzleBoxTool(
     }
 
     private fun finish() {
-        finished = true   // keep watching only so it disappears the moment the puzzle closes
+        // Keeps watching for a moment: so it disappears the moment the puzzle closes, and because the game can still
+        // make the last tile jump back up to a second after the last move (then the guide carries on, trackOnce)
+        finished = true
         guide.setMoves(emptyList())
         guide.setMessage("Solved!", GuideColours.GREEN)
         status?.text = "Puzzle solved!"
         val id = planId
-        handler.postDelayed({ if (id == planId) stopGuide("Puzzle solved! Scan again for another one.") }, SOLVED_SHOW_MS)
+        val finish = ++finishes
+        handler.postDelayed({
+            if (id == planId && finished && finish == finishes) stopGuide("Puzzle solved! Scan again for another one.")
+        }, SOLVED_SHOW_MS)
     }
 
     // Reads a few pixels straight from a picture (LightBoxReader.Pixels copies the whole picture first,
