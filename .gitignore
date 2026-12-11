@@ -20,6 +20,8 @@ local.properties
 *.apk
 *.aab
 /app/release/
+# (and where Android Studio puts the signed Google Play build: Build > Generate Signed App Bundle or APK > "play")
+/app/play/
 /app/build
 /.kotlin
 
