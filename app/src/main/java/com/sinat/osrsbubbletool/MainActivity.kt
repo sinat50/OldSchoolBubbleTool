@@ -31,6 +31,11 @@ class MainActivity : Activity() {
         // The app's Discord server (also in the README and at the top of every release's notes)
         const val DISCORD_INVITE = "https://discord.gg/MM6mFmkGh"   // (Quest Helper's help page uses it too)
 
+        // The Google Play test (GitHub version only): players join the testers' Google group, then sign up for the
+        // test with the same Google account. Take this out once the app is public on Google Play.
+        private const val TESTERS_GROUP = "https://groups.google.com/g/old-school-bubble-tool-testers"
+        private const val PLAY_TEST_SIGN_UP = "https://play.google.com/apps/testing/com.sinat.osrsbubbletool"
+
         // The BSD 2-Clause licence conditions and disclaimer (used by the Zulrah, ToA Puzzle Helper, Mastering Mixology, RuneLite, Teleport Finder and Quest Helper credits)
         private const val BSD_TERMS =
             "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n" +
@@ -52,6 +57,17 @@ class MainActivity : Activity() {
         val saved = savedInstanceState?.getString("screen")
         show(Screen.entries.firstOrNull { it.name == saved } ?: Screen.MAIN)
         if (savedInstanceState == null) Thread { removeOldDownloads(); removeWikiSyncData() }.start()
+        if (savedInstanceState == null && screen == Screen.MAIN) inviteToPlayTestOnce()
+    }
+
+    // The first time the GitHub version is opened, it asks once if the player would like to test the Google Play
+    // version. After that it's only shown from the main screen's "Google Play Test" row.
+    private fun inviteToPlayTestOnce() {
+        if (BuildConfig.PLAY_STORE) return
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        if (prefs.getBoolean("play_test_invite_shown", false)) return
+        prefs.edit { putBoolean("play_test_invite_shown", true) }
+        showPlayTestInvite()
     }
 
     // Test versions of the app downloaded the game pictures instead of coming with them. Those copies
@@ -245,6 +261,7 @@ class MainActivity : Activity() {
             mainRow("gear", "Settings") { show(Screen.SETTINGS) },
             mainRow("shield", "Permissions") { show(Screen.PERMISSIONS) },
             mainRow("flag", "Report An Issue") { chooseWhereToReport() })
+        if (!BuildConfig.PLAY_STORE) rows += mainRow("star", "Google Play Test") { showPlayTestInvite() }
         if (AppSettings.checksUpdates(this@MainActivity)) {
             val state = ui.text("", 12f, Palette.MUTED, 600)
             updateStatus = state
@@ -347,14 +364,48 @@ class MainActivity : Activity() {
             addView(button("Discord") { box?.dismiss(); openDiscord() }, matchWidth(8))
             addView(ui.button("Cancel") { box?.dismiss() }, matchWidth(8))
         }
-        box = AlertDialog.Builder(this).setView(choices).create().apply {
-            // the box's edge like a tool window's (a dark line outside a lighter one), so it shows on the dimmed
-            // screen behind it in dark mode too
+        box = showBox(choices)
+    }
+
+    // A small box over the main screen, with its edge like a tool window's (a dark line outside a lighter one), so it
+    // shows on the dimmed screen behind it in dark mode too
+    private fun showBox(content: View): AlertDialog =
+        AlertDialog.Builder(this).setView(content).create().apply {
             window?.setBackgroundDrawable(android.graphics.drawable.LayerDrawable(arrayOf(
                 ui.box(Palette.EDGE), ui.box(Palette.BORDER), ui.box(Palette.SURFACE)
             )).apply { setLayerInset(1, dp(1), dp(1), dp(1), dp(1)); setLayerInset(2, dp(2), dp(2), dp(2), dp(2)) })
             show()
         }
+
+    // "Google Play Test" (GitHub version only): what the test is and how to join it. Joining is done on Google's own
+    // pages (the group, then the sign-up page); the app collects and sends nothing.
+    private fun showPlayTestInvite() {
+        var box: AlertDialog? = null
+        fun step(number: Int, words: String) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(ui.text("$number.", 13f, Palette.ACCENT, 700), LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(label(words, 13f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            addView(ui.text("Help bring the app to Google Play", 17f, Palette.TEXT, 700))
+            addView(label("Old School Bubble Tool is coming to Google Play. First, Google needs at least 12 players " +
+                "to test it for 14 days. Would you like to help?", 13f), matchWidth(6))
+            addView(step(1, "Join the testers' group with your Google account."), matchWidth(14))
+            addView(ui.button("Join the group", Ui.ButtonStyle.GOLD) { openPage(TESTERS_GROUP.toUri()) }, matchWidth(6))
+            addView(step(2, "Sign up for the test with the same Google account. If it doesn't let you in yet, " +
+                "wait a few minutes after joining and try again."), matchWidth(14))
+            addView(button("Sign up for the test") { openPage(PLAY_TEST_SIGN_UP.toUri()) }, matchWidth(6))
+            addView(step(3, "Install Old School Bubble Tool from Google Play. It updates this version: your settings, " +
+                "loadouts and notes are kept."), matchWidth(14))
+            addView(step(4, "Keep it installed for 14 days and use it as usual. Problems or ideas? Tell us on Discord."), matchWidth(8))
+            addView(ui.text("Only the app's developer can see who joined the group. The app itself sends nothing.",
+                12f, Palette.MUTED), matchWidth(12))
+            addView(ui.button("Not now") { box?.dismiss() }, matchWidth(12))
+        }
+        // (in a scrolling box, as it's taller than the screen when the phone is sideways)
+        box = showBox(ScrollView(this).apply { addView(content) })
     }
 
     private fun openDiscord() = openPage(DISCORD_INVITE.toUri(), "Couldn't open Discord or a browser")
