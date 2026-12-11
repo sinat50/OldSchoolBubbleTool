@@ -16,13 +16,29 @@ android {
         versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // True only in the Play build below: it has no GitHub update check (UpdateChecker) and no Ko-fi link
+        // (MainActivity.mainLinks)
+        buildConfigField("boolean", "PLAY_STORE", "false")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
+        // The build for GitHub: Build > Generate Signed App Bundle or APK > APK > "release"
         release {
             optimization {
                 enable = false
             }
+        }
+        // The build for Google Play: Build > Generate Signed App Bundle or APK > Android App Bundle > "play".
+        // The same as release, but without the GitHub update check (an app from Google Play may only be updated by
+        // Google Play) and with a GitHub link in place of Ko-fi (Google Play doesn't allow links to outside payments).
+        create("play") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "PLAY_STORE", "true")
         }
     }
     compileOptions {

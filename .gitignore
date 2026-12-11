@@ -23,6 +23,13 @@ local.properties
 /app/build
 /.kotlin
 
+# Google Play: the code proving to Google that this app's package name is ours (only needed on this computer, for
+# the signed APK sent to Play Console), and the files Google's PEPK tool uses to hand the signing key to Play
+# (they belong in the Keys folder, never in the project)
+/app/src/main/assets/adi-registration.properties
+pepk*.jar
+encryption_public_key.pem
+
 # Notes passed between work sessions (not part of the app)
 /HANDOFF.md
 

@@ -57,7 +57,8 @@ object AppSettings {
     fun hiddenTools(context: Context): Set<String> = prefs(context).getStringSet(HIDDEN_TOOLS, emptySet()) ?: emptySet()
     fun favourites(context: Context) = Favourites.read(prefs(context).getString(FAVOURITE_TOOLS, null))
     fun setFavourites(context: Context, names: List<String>) = prefs(context).edit { putString(FAVOURITE_TOOLS, Favourites.write(names)) }
-    fun checksUpdates(context: Context) = prefs(context).getBoolean(CHECK_UPDATES, true)
+    // (never in the Google Play build, which Google Play keeps up to date: UpdateChecker.IN_THIS_BUILD)
+    fun checksUpdates(context: Context) = UpdateChecker.IN_THIS_BUILD && prefs(context).getBoolean(CHECK_UPDATES, true)
 
     // "Reset all window sizes and places": forgets every size and place you've dragged a window to, whether the bubble
     // is running or not: the tool windows' sizes, the two solvers' spots, and the Zulrah strip's side and height. The
@@ -166,11 +167,13 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         setting(null, null, "Untick the tools you don't use to keep the bubble's menu short.")
         addToolTicks()
 
-        // ---- Updates ----
-        section("Updates")
-        setting("Check for a new version when the app opens",
-            onOff(AppSettings.checksUpdates(context)) { prefs.edit { putBoolean(AppSettings.CHECK_UPDATES, it) } },
-            "Asks GitHub for the latest version number. Nothing about you is sent.")
+        // ---- Updates ---- (not in the Google Play build: Google Play updates the app itself)
+        if (UpdateChecker.IN_THIS_BUILD) {
+            section("Updates")
+            setting("Check for a new version when the app opens",
+                onOff(AppSettings.checksUpdates(context)) { prefs.edit { putBoolean(AppSettings.CHECK_UPDATES, it) } },
+                "Asks GitHub for the latest version number. Nothing about you is sent.")
+        }
     }
 
     // The tools, ticked when they're in the menu, as rows of the section's table (two columns when there's room)

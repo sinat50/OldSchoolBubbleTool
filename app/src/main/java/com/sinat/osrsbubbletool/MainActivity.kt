@@ -269,7 +269,7 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    // The Ko-fi and Discord links, always in view
+    // The Ko-fi (GitHub in the Google Play build) and Discord links, always in view
     private fun mainLinks() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setBackgroundColor(Palette.HEAD)   // (a charcoal footer bar)
@@ -282,7 +282,9 @@ class MainActivity : Activity() {
             addView(ui.text(words, 13f, Palette.ON_HEAD, 700).apply { setPadding(dp(8), 0, 0, 0) })
             setOnClickListener { onClick() }
         }
-        addView(link("coffee", "Buy me a coffee") { openKofi() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
+        // (Google Play doesn't allow links to outside payments, so its build links to the app's GitHub page instead)
+        if (BuildConfig.PLAY_STORE) addView(link("code", "GitHub") { openGitHub() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        else addView(link("coffee", "Buy me a coffee") { openKofi() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f))
         addView(link("chat", "Discord") { openDiscord() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
 
@@ -329,6 +331,9 @@ class MainActivity : Activity() {
 
     // The owner's Ko-fi page, for anyone who'd like to say thanks
     private fun openKofi() = openPage("https://ko-fi.com/sinat50".toUri())
+
+    // The app's GitHub page (its code, news and a place to report problems), in the Google Play build's footer
+    private fun openGitHub() = openPage("https://github.com/sinat50/OldSchoolBubbleTool".toUri())
 
     // "Report An Issue": a small box asking where to report it, GitHub (the report form) or the Discord server (a chat, the same link as the README's and the release notes')
     private fun chooseWhereToReport() {

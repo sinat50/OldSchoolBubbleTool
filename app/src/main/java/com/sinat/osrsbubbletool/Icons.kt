@@ -59,6 +59,7 @@ object Icons {
         "download" to "M12 4v11M7 10l5 5 5-5M5 20h14",
         "coffee" to "M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M9 3v3M13 3v3",
         "chat" to "M4 5h16v11H9l-5 4z",
+        "code" to "M9 7l-5 5 5 5M15 7l5 5-5 5",
         "warning" to "M12 4 2.8 20h18.4zM12 10v4.500M12 17.500h.01",
         // the Game Room's games
         "game_2048" to "M7 7V3h14v14h-4M3 7h14v14H3zM7.4 12.5a2.6 2.6 0 0 1 5.2.2c0 1.8-5.2 3.4-5.2 5.3h5.4",   // a "2" tile, another behind it

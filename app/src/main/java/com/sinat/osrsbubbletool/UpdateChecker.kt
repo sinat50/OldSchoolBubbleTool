@@ -12,6 +12,10 @@ import org.json.JSONObject
 // hour (never in the background), and sends nothing about you or your phone.
 object UpdateChecker {
 
+    // False in the Google Play build (the "play" build type in app/build.gradle.kts): an app from Google Play may only
+    // be updated by Google Play, so that build has no Updates row on the main screen and no Updates setting.
+    const val IN_THIS_BUILD = !BuildConfig.PLAY_STORE
+
     private const val LATEST_API = "https://api.github.com/repos/sinat50/OldSchoolBubbleTool/releases/latest"
     const val RELEASES_PAGE = "https://github.com/sinat50/OldSchoolBubbleTool/releases/latest"
 
