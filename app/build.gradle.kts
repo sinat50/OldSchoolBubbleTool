@@ -12,8 +12,8 @@ android {
         applicationId = "com.sinat.osrsbubbletool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17   // (the GitHub build gets one less, see androidComponents below)
-        versionName = "1.3.1"
+        versionCode = 18   // (the GitHub build gets one less, see androidComponents below)
+        versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
