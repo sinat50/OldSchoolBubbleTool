@@ -29,7 +29,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_NOTIFICATIONS = 1
         // The app's Discord server (also in the README and at the top of every release's notes)
-        const val DISCORD_INVITE = "https://discord.gg/MM6mFmkGh"   // (Quest Helper's help page uses it too)
+        const val DISCORD_INVITE = "https://discord.gg/qEg6tVsa89"   // (Quest Helper's help page uses it too)
 
         // The Google Play test (GitHub version only): players join the testers' Google group, then sign up for the
         // test with the same Google account. Take this out once the app is public on Google Play.
