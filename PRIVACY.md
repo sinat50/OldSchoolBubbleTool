@@ -1,6 +1,6 @@
 # Privacy policy: Old School Bubble Tool
 
-Last updated: 10 December 2026
+Last updated: 18 December 2026
 
 Old School Bubble Tool is a free Android app made by one person (sinat50). It has no ads, no analytics, no tracking
 and no account of its own. **The developer never receives anything from the app.** This page explains what the app
@@ -69,5 +69,5 @@ If this policy changes, the new version will be posted here, with a new date at 
 
 ## Questions
 
-Ask on the app's Discord (https://discord.gg/MM6mFmkGh) or open an issue on GitHub
+Ask on the app's Discord (https://discord.gg/qEg6tVsa89) or open an issue on GitHub
 (https://github.com/sinat50/OldSchoolBubbleTool/issues).

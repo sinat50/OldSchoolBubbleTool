@@ -8,7 +8,7 @@
   A floating toolbox for Old School RuneScape on Android.<br>
   Free, no ads, and no accounts.<br>
   Enjoying it? <a href="https://ko-fi.com/sinat50">☕ Buy me a coffee</a><br>
-  Questions, ideas or bugs? <a href="https://discord.gg/MM6mFmkGh">💬 Join the Discord</a>
+  Questions, ideas or bugs? <a href="https://discord.gg/qEg6tVsa89">💬 Join the Discord</a>
 </p>
 
 ---
@@ -76,7 +76,7 @@ Typing in a tool window (a note, a search) brings up the keyboard with just its 
 - Tools that look things up ask for them directly: Teleport Finder searches go to the OSRS Wiki, and Better GE asks the OSRS Wiki's real-time prices site (prices.runescape.wiki) for each item you open in the Grand Exchange, one item at a time, saying it's this app and which version (as any app or browser says what it is).
 - What some tools compare your screen with (the Puzzle Box Solver's short colour summaries of each tile, and Import my gear's of each item) comes with the app, so nothing needs downloading and those tools work offline. The app comes with no game pictures.
 - When you open the app, it checks GitHub for a newer version (at most once an hour). The **Updates** row on the main screen says **Up to date** or **Update available** and opens the latest release page; if it couldn't check yet, it says **Check now**, and tapping it checks straight away. Nothing about you is sent (GitHub sees your internet address, as with any website). You can turn this off in Settings. The Google Play version doesn't check GitHub: Google Play keeps it up to date.
-- Found a problem? **Report An Issue**, in the main screen's list, lets you pick the [Discord](https://discord.gg/MM6mFmkGh) or GitHub. GitHub opens a short report form (you'll need a free GitHub account), with your phone model, Android version, screen size and the app's version already filled in. You see everything before you send it, and can change or remove any of it.
+- Found a problem? **Report An Issue**, in the main screen's list, lets you pick the [Discord](https://discord.gg/qEg6tVsa89) or GitHub. GitHub opens a short report form (you'll need a free GitHub account), with your phone model, Android version, screen size and the app's version already filled in. You see everything before you send it, and can change or remove any of it.
 - **Google Play Test**, in the main screen's list, explains how to help test the coming Google Play version: join the testers' Google group, sign up for the test with the same Google account, then install it from Google Play, which updates the version you have and keeps your settings, loadouts and notes. It shows by itself once, the first time you open this version. Joining happens on Google's own pages; the app sends nothing, and only the developer can see who joined the group. (Not in the Google Play version.)
 - **Buy me a coffee**, in the bar at the bottom of the main screen's list (beside Discord), opens the developer's Ko-fi page in your browser, if you'd like to say thanks. Nothing about you is sent, and the app stays free and ad-free either way. (The Google Play version has a **GitHub** link there instead, as Google Play doesn't allow links to outside payments.)
 
