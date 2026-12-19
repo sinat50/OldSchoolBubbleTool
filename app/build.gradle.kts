@@ -12,22 +12,46 @@ android {
         applicationId = "com.sinat.osrsbubbletool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.3.0"
+        versionCode = 17   // (the GitHub build gets one less, see androidComponents below)
+        versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // True only in the Play build below: it has no GitHub update check (UpdateChecker) and no Ko-fi link
+        // (MainActivity.mainLinks)
+        buildConfigField("boolean", "PLAY_STORE", "false")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
+        // The build for GitHub: Build > Generate Signed App Bundle or APK > APK > "release"
         release {
             optimization {
                 enable = false
             }
         }
+        // The build for Google Play: Build > Generate Signed App Bundle or APK > Android App Bundle > "play".
+        // The same as release, but without the GitHub update check (an app from Google Play may only be updated by
+        // Google Play) and with a GitHub link in place of Ko-fi (Google Play doesn't allow links to outside payments).
+        create("play") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "PLAY_STORE", "true")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+// The GitHub build ("release") has a version code one lower than the Google Play build of the same version: Google Play
+// only offers its version to someone who has the GitHub one when its number is higher.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(android.defaultConfig.versionCode!! - 1) }
     }
 }
 
