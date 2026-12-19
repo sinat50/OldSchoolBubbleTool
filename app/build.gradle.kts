@@ -12,7 +12,7 @@ android {
         applicationId = "com.sinat.osrsbubbletool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
+        versionCode = 17   // (the GitHub build gets one less, see androidComponents below)
         versionName = "1.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -44,6 +44,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+// The GitHub build ("release") has a version code one lower than the Google Play build of the same version: Google Play
+// only offers its version to someone who has the GitHub one when its number is higher.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(android.defaultConfig.versionCode!! - 1) }
     }
 }
 

@@ -33,7 +33,8 @@ class MainActivity : Activity() {
 
         // The Google Play test (GitHub version only): players join the testers' Google group, then sign up for the
         // test with the same Google account. Take this out once the app is public on Google Play.
-        private const val TESTERS_GROUP = "https://groups.google.com/g/old-school-bubble-tool-testers"
+        // (the group's About page: its front page tells anyone who hasn't joined yet that they have no permission)
+        private const val TESTERS_GROUP = "https://groups.google.com/g/old-school-bubble-tool-testers/about"
         private const val PLAY_TEST_SIGN_UP = "https://play.google.com/apps/testing/com.sinat.osrsbubbletool"
 
         // The BSD 2-Clause licence conditions and disclaimer (used by the Zulrah, ToA Puzzle Helper, Mastering Mixology, RuneLite, Teleport Finder and Quest Helper credits)
@@ -392,14 +393,14 @@ class MainActivity : Activity() {
             addView(ui.text("Help bring the app to Google Play", 17f, Palette.TEXT, 700))
             addView(label("Old School Bubble Tool is coming to Google Play. First, Google needs at least 12 players " +
                 "to test it for 14 days. Would you like to help?", 13f), matchWidth(6))
-            addView(step(1, "Join the testers' group with your Google account."), matchWidth(14))
+            addView(step(1, "Join the testers' group with the Google account you use in the Play Store on this phone."), matchWidth(14))
             addView(ui.button("Join the group", Ui.ButtonStyle.GOLD) { openPage(TESTERS_GROUP.toUri()) }, matchWidth(6))
             addView(step(2, "Sign up for the test with the same Google account. If it doesn't let you in yet, " +
                 "wait a few minutes after joining and try again."), matchWidth(14))
             addView(button("Sign up for the test") { openPage(PLAY_TEST_SIGN_UP.toUri()) }, matchWidth(6))
             addView(step(3, "Install Old School Bubble Tool from Google Play. It updates this version: your settings, " +
                 "loadouts and notes are kept."), matchWidth(14))
-            addView(step(4, "Keep it installed for 14 days and use it as usual. Problems or ideas? Tell us on Discord."), matchWidth(8))
+            addView(step(4, "Stay signed up and keep it installed for at least 14 days, and use it as usual. Problems or ideas? Tell us on Discord."), matchWidth(8))
             addView(ui.text("Only the app's developer can see who joined the group. The app itself sends nothing.",
                 12f, Palette.MUTED), matchWidth(12))
             addView(ui.button("Not now") { box?.dismiss() }, matchWidth(12))
