@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -19,7 +20,7 @@ import androidx.core.content.edit
 
 // The Overload Timer: while an overload runs (Chambers of Xeric, or the Nightmare Zone), counts down to its next
 // refresh, every 15 seconds, right on the overload's square in the game's buff bar. White, then yellow with a yellow
-// frame for the last 3 seconds ("drink now": a brew's lowered stats come straight back), and red for the last 15 seconds,
+// frame just before it ("drink now": a brew's lowered stats come straight back), and red for the last 15 seconds,
 // which end in the overload running out. Started once, it finds each overload by itself: raids keep your hands full
 // (a player's idea, December 2026).
 //
@@ -38,6 +39,7 @@ class OverloadTool(
         const val RETRY_MS = 50L           // no fresh picture just after waking: try again this much later,
         const val RETRIES = 4              // at most this many times
         const val BUZZ_MS = 120L
+        const val LATEST_DRINK = 10        // yellow can start this many seconds or ticks before a refresh, at the most
     }
 
     private val ui = Ui(context)
@@ -63,6 +65,11 @@ class OverloadTool(
     private var buzz: Boolean                  // a short buzz when it's time to drink
         get() = prefs.getBoolean("buzz", false)
         set(v) = prefs.edit { putBoolean("buzz", v) }
+
+    private var yellowAt: Int                  // the number yellow starts at: one for seconds, another for ticks
+        get() = prefs.getInt(if (inSeconds) "yellow_seconds" else "yellow_ticks",
+            if (inSeconds) OverloadClock.DRINK_SECONDS else OverloadClock.DRINK_TICKS).coerceIn(1, LATEST_DRINK)
+        set(v) = prefs.edit { putInt(if (inSeconds) "yellow_seconds" else "yellow_ticks", v.coerceIn(1, LATEST_DRINK)) }
 
     private val captureStopped: () -> Unit = {
         if (!destroyed && watch != null) stop("Screen capture is off. Tap Start to turn it back on.")
@@ -101,11 +108,31 @@ class OverloadTool(
         } else {
             h.addView(ui.note("Counts down to each refresh, on the overload in the game's buff bar. Yellow: drink now. Red: it's running out."), full())
         }
-        h.addView(ui.choices(listOf(true to "Seconds", false to "Ticks"), inSeconds) { inSeconds = it; draw(now()) }, full())
+        h.addView(ui.choices(listOf(true to "Seconds", false to "Ticks"), inSeconds) { inSeconds = it; countChanged() }, full())
+        h.addView(yellowRow(), full())
         h.addView(ui.toggle("Vibrate", buzz) { buzz = !buzz; show() }, full())
         h.addView(if (watch != null) ui.button("Stop", Ui.ButtonStyle.DANGER) { stop(null) }
                   else ui.button("Start", Ui.ButtonStyle.GOLD) { start() }, full())
         note?.let { h.addView(if (it.startsWith("Waiting")) ui.note(it) else ui.banner(it), full()) }
+    }
+
+    // When the number turns yellow (and the phone buzzes, with Vibrate on)
+    private fun yellowRow() = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val unit = if (inSeconds) "second" else "tick"
+        addView(ui.text("Yellow at $yellowAt $unit${if (yellowAt == 1) "" else "s"}", 13f, Palette.TEXT, 500),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ui.iconButton("minus", "Yellow later", fill = Palette.RAISED) { yellowAt -= 1; countChanged() })
+        addView(ui.iconButton("plus", "Yellow sooner", fill = Palette.RAISED) { yellowAt += 1; countChanged() },
+            LinearLayout.LayoutParams(ui.dp(Ui.TAP_SIZE), ui.dp(Ui.TAP_SIZE)).apply { leftMargin = ui.dp(8) })
+    }
+
+    // Seconds or ticks, or when yellow starts, was changed: at once, also while it's counting
+    private fun countChanged() {
+        watch?.drinkAt(yellowAt, inSeconds)
+        draw(now())
+        show()
     }
 
     // (only the words change, not the whole window)
@@ -128,7 +155,7 @@ class OverloadTool(
             }
             return
         }
-        watch = OverloadWatch(looks)
+        watch = OverloadWatch(looks).also { it.drinkAt(yellowAt, inSeconds) }
         status = ""
         retries = 0
         capture.matchScreenSize()

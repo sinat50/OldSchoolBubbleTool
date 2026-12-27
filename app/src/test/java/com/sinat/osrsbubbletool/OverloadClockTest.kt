@@ -53,6 +53,25 @@ class OverloadClockTest {
         assertEquals("15 s, 25 ticks, COUNTING", said(115.3))
     }
 
+    // Players choose when it turns yellow, in seconds or in game ticks: from the moment the count shows that number
+    @Test
+    fun yellowStartsAtTheNumberThePlayerPicked() {
+        val clock = OverloadClock()
+        clock.miss(99_900)
+        clock.watch(sip = 100.0, from = 100.0, to = 116.0)
+        // the numbers the player sees between 101 and 115 (the refresh), and which of them are yellow
+        fun yellow(number: (OverloadClock.Shown) -> Int) = (1010..1149).map { clock.at(it / 10.0) }
+            .filter { it.look == Look.NOW }.map(number).distinct()
+        clock.drinkAt(6, inSeconds = true)
+        assertEquals(listOf(6, 5, 4, 3, 2, 1), yellow { it.seconds })
+        clock.drinkAt(1, inSeconds = true)
+        assertEquals(listOf(1), yellow { it.seconds })
+        clock.drinkAt(2, inSeconds = false)
+        assertEquals(listOf(2, 1), yellow { it.ticks })
+        clock.drinkAt(10, inSeconds = false)
+        assertEquals((10 downTo 1).toList(), yellow { it.ticks })
+    }
+
     // The last 15 seconds end in the overload running out, not in a refresh (the last one is at 4:45), so they're red
     // to the end and never yellow: a drink then wouldn't be made up for
     @Test
@@ -64,6 +83,8 @@ class OverloadClockTest {
         assertEquals(Look.ENDING, clock.at(385.2).look)
         assertEquals(Look.ENDING, clock.at(399.0).look)     // 1 second to go
         assertEquals(2, clock.at(399.0).ticks)
+        clock.drinkAt(10, inSeconds = true)                 // however early the player wants yellow
+        assertEquals(Look.ENDING, clock.at(392.0).look)
     }
 
     // Started with an overload already running: "4m" could be anywhere in that minute, so it waits ("...") until the

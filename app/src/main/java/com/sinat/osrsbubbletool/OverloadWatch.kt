@@ -59,6 +59,9 @@ class OverloadWatch(private val looks: OverloadReader.Looks) {
 
     fun shown(now: Long): OverloadClock.Shown = clock.shown(now)
 
+    // When "drink now" starts: when the count shows this number
+    fun drinkAt(number: Int, inSeconds: Boolean) = clock.drinkAt(number, inSeconds)
+
     // How long until the next look
     fun nextLookMs(now: Long): Long {
         val seen = seenAt

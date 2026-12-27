@@ -21,7 +21,7 @@ class OverloadClock {
         NONE,       // no overload known
         WAITING,    // one is running, but not lined up yet ("...")
         COUNTING,   // counting down to the next refresh
-        NOW,        // the last 3 seconds before it: drink now
+        NOW,        // just before it, from when the player picked: drink now
         ENDING      // the last 15 seconds, which end in the overload running out
     }
 
@@ -32,7 +32,8 @@ class OverloadClock {
         const val TICK_MS = 600L
         const val OVERLOAD_TICKS = 500       // 300 seconds
         const val REFRESH_TICKS = 25         // 15 seconds
-        const val NOW_TICKS = 5              // "drink now": the last 3 seconds before a refresh (the owner's choice)
+        const val DRINK_SECONDS = 3          // "drink now" starts at this number, unless the player picks another
+        const val DRINK_TICKS = 5            // ...and counting in ticks, at the same moment
         const val PAST_END_MS = 1_000L       // this long after the latest it could end, an overload is forgotten
         private const val UNEVEN_MS = 200L   // the game's numbers change this much sooner or later than its ticks (measured):
                                              // a look this far out still fits, so the count doesn't wobble
@@ -49,12 +50,16 @@ class OverloadClock {
         val middle get() = (earliest + latest) / 2
     }
 
+    private var drinkMs = DRINK_SECONDS * 1000L   // "drink now" starts this long before a refresh
     private var end: End? = null
     private var fitAt = 0L               // the last look that fitted it
     private var odd: End? = null         // what the last looks said, if they didn't fit `end` but agreed with each other,
     private var oddSince = 0L            // ...since this look
     private var absentSince: Long? = null   // looks have found no overload since then,
     private var absentAt = 0L               // ...the last of them then
+
+    // "Drink now" starts when the count shows `number`, in seconds or in game ticks
+    fun drinkAt(number: Int, inSeconds: Boolean) { drinkMs = number * (if (inSeconds) 1000L else TICK_MS) }
 
     // A look at `now` found the overload's square, saying `label` ("4m", "25s"; null: it couldn't be read)
     fun see(now: Long, label: String?) {
@@ -128,7 +133,7 @@ class OverloadClock {
         val ticks = roundUp(toRefresh, TICK_MS)
         val look = when {
             left <= REFRESH_TICKS * TICK_MS -> Look.ENDING   // no refresh after this: the overload runs out
-            ticks <= NOW_TICKS -> Look.NOW
+            toRefresh <= drinkMs -> Look.NOW
             else -> Look.COUNTING
         }
         return Shown(look, ticks, roundUp(toRefresh, 1000L))

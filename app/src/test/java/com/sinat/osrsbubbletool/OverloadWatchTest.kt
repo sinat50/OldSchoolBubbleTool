@@ -112,4 +112,20 @@ class OverloadWatchTest {
         other.look(overload, 5_800); other.look(overload, 5_900)
         assertEquals(OverloadClock.Look.COUNTING, other.shown(5_900).look)
     }
+
+    // The buzz goes with the yellow, whenever the player wants that ("17s": 1.2 to 1.8 s to the refresh)
+    @Test
+    fun theBuzzComesWhenThePlayersYellowStarts() {
+        assumeTrue(File(dir, "t_2108.5.png").isFile)
+        val picture = shot("2108.5")
+        fun buzzAfter(set: OverloadWatch.() -> Unit): Long? {
+            val watch = OverloadWatch(looks).apply(set)
+            watch.look(picture, 0)
+            watch.look(picture, 100)
+            return (100L..1_500L step 100).firstOrNull { watch.buzzDue(it) }
+        }
+        assertEquals("yellow at 3 seconds: already", 100L, buzzAfter { drinkAt(3, inSeconds = true) })
+        val late = buzzAfter { drinkAt(1, inSeconds = false) }     // the last 0.6 s: 0.6 to 1.2 s from now
+        assertTrue("yellow at 1 tick: $late", late != null && late in 600L..1_200L)
+    }
 }
