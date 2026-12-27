@@ -77,7 +77,7 @@ class BubbleService : Service() {
         const val NOTES_TYPING_WIDTH = 0.6f // how much of the screen's width the Notepad takes while you type (sideways)
         const val MENU_WIDTH_DP = 224       // width of the long-press menu (at the normal tool text size)
         // tools whose window starts only as tall as what's in them
-        val FIT_TO_CONTENTS = setOf(Tool.IDLE_NOTIFIER, Tool.MIXOLOGY, Tool.INVENTORY_SETUPS)
+        val FIT_TO_CONTENTS = setOf(Tool.IDLE_NOTIFIER, Tool.OVERLOAD, Tool.MIXOLOGY, Tool.INVENTORY_SETUPS)
         const val MENU_MAX_PORTRAIT_DP = 340 // tallest the long-press menu gets in portrait (it scrolls past that)
         private const val CARVED = "carved"  // a window corner carved into the Zen Garden's frame (see applyFrameless)
 
@@ -258,6 +258,7 @@ class BubbleService : Service() {
         PUZZLE_BOX("Puzzle Box Solver", ToolGroup.GUIDES, "puzzle"),
         LIGHT_BOX("Light Box Solver", ToolGroup.GUIDES, "bulb"),
         TOA_PUZZLES("ToA Puzzle Helper", ToolGroup.GUIDES, "pyramid"),
+        OVERLOAD("Overload Timer", ToolGroup.GUIDES, "hourglass"),   // counts down to an overload's next refresh, on its square in the buff bar
         MIXOLOGY("Mastering Mixology", ToolGroup.GUIDES, "flask"),   // recipes beside the orders and dots on the levers
         ZULRAH("Zulrah Helper", ToolGroup.GUIDES, "island"),
         QUESTS("Quest Helper", ToolGroup.GUIDES, "book", beta = true),
@@ -714,7 +715,8 @@ class BubbleService : Service() {
         // (opening the window may first do a waiting dark mode or text size change, which builds the tools again:
         // the Wiki is then built afresh on this page, see rebuildToolWindows)
         wikiLinkOpening = url
-        if (currentTool != Tool.WIKI || shownWindow == null) openTool(Tool.WIKI)
+        // (web == null with the Wiki open: Android closed its page and the window says so, see webPageGone)
+        if (currentTool != Tool.WIKI || shownWindow == null || web == null) openTool(Tool.WIKI)
         wikiLinkOpening = null
         if (wikiWeb !== web) wikiReturnIndex = -1   // (built afresh: there's no page before this one)
         wikiReturnTo = returnTo
@@ -1202,10 +1204,10 @@ class BubbleService : Service() {
             onBack = { wikiWeb?.let { wikiBack(it) } },
             canGoBack = { wikiReturnTo != null || wikiWeb?.canGoBack() == true }
         )
-        Tool.XP_CALCULATOR -> webPage(XP_CALCULATOR_URL, XP_CALCULATOR_ZOOM_PERCENT)
-        Tool.SHOOTING_STARS -> webPage(SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
-        Tool.TEARS_OF_GUTHIX -> webPage(TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
-        Tool.PRICES -> webPage(PRICES_URL, PRICES_ZOOM_PERCENT)
+        Tool.XP_CALCULATOR -> webPage(tool, XP_CALCULATOR_URL, XP_CALCULATOR_ZOOM_PERCENT)
+        Tool.SHOOTING_STARS -> webPage(tool, SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
+        Tool.TEARS_OF_GUTHIX -> webPage(tool, TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
+        Tool.PRICES -> webPage(tool, PRICES_URL, PRICES_ZOOM_PERCENT)
         // (closing the window keeps it watching; tap the bubble to stop it)
         Tool.BETTER_GE -> BetterGeTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
@@ -1244,6 +1246,10 @@ class BubbleService : Service() {
             ToolParts(t::buildView, onBack = null, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching)
         }
+        // (closing the window keeps it watching; tap the bubble to stop it)
+        Tool.OVERLOAD -> OverloadTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+            ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
+        }
         // (closing the window keeps it watching; tap the bubble to see what it sees, or to stop)
         Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture, runningTag) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
@@ -1272,10 +1278,10 @@ class BubbleService : Service() {
     }
 
     // A tool that's just a web page, with ◀ going back a page
-    private fun webPage(url: String, zoomPercent: Int): ToolParts {
+    private fun webPage(tool: Tool, url: String, zoomPercent: Int): ToolParts {
         var web: WebView? = null
         return ToolParts(
-            buildView = { buildWebView(url, zoomPercent).also { web = it } },
+            buildView = { buildWebView(lostPages.remove(tool) ?: url, zoomPercent).also { web = it } },
             onBack = { web?.let { if (it.canGoBack()) it.goBack() } },
             canGoBack = { web?.canGoBack() == true }
         )
@@ -1888,7 +1894,15 @@ class BubbleService : Service() {
             if (Palette.dark) setBackgroundColor(Palette.WINDOW)   // no white flash while a page loads
             settings.builtInZoomControls = true   // allow pinch-to-zoom
             settings.displayZoomControls = false  // hide the +/- zoom buttons
+            // On a phone short of memory, Android may close a page that's hidden before it closes the bubble or the
+            // game (the page is loaded again when its window is next opened, see webPageGone)
+            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    webPageGone(view, lowMemory = !detail.didCrash())
+                    return true   // (dealt with: without this, Android closes the whole app, bubble included)
+                }
+
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     if (url?.contains("prices.runescape.wiki") == true) view.evaluateJavascript(PASSIVE_TOUCH_JS, null)
                 }
@@ -1914,6 +1928,51 @@ class BubbleService : Service() {
         webZoom[web] = textZoomPercent
         applyTextSize(web)
         return web
+    }
+
+    // Android runs web pages in a process of their own, and closes it when the phone runs low on memory (or a page
+    // crashes it). Every page open is lost together, and this is called once for each. The page can't be used again,
+    // so its tool is put away and set up afresh, at the same page, when it's next opened. If its window is open now, it
+    // says what happened and waits for a tap: loading it again by itself could go round and round on a phone that's
+    // still short of memory.
+    // Where each lost page was. (The Wiki's goes in pendingWikiUrl, and the DPS Calculator just opens again: it
+    // remembers your gear itself.)
+    private val lostPages = mutableMapOf<Tool, String>()
+
+    private fun webPageGone(web: WebView, lowMemory: Boolean) {
+        val tool = toolWindows.entries.firstOrNull { isInside(web, it.value) }?.key
+        if (tool != null && !destroyed) {
+            // (a page that crashed isn't gone back to, or it could crash every time: the tool opens at its start)
+            val page = if (lowMemory) web.url else null
+            if (tool == Tool.WIKI) { wikiWeb = null; pendingWikiUrl = page; wikiReturnIndex = -1 }
+            else if (page != null && tool != Tool.DPS_CALCULATOR) lostPages[tool] = page
+            toolParts.remove(tool)?.let { it.onDestroy() }
+            backButtons.remove(tool)?.let { it.visibility = View.INVISIBLE }   // (nothing to go back to)
+            val window = toolWindows.remove(tool)
+            if (window != null && window === shownWindow) bodyOf(window)?.let { body ->
+                body.removeViewAt(0)   // (the tool's content; the resize corner stays above the notice)
+                body.addView(pageGoneNotice(tool, lowMemory), 0,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+        }
+        webViews.remove(web)
+        webZoom.remove(web)
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
+    }
+
+    private fun pageGoneNotice(tool: Tool, lowMemory: Boolean): View {
+        val ui = Ui(toolContext)
+        return LinearLayout(toolContext).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Palette.WINDOW)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            addView(ui.text(if (lowMemory) "Your phone ran low on memory, so Android closed this page."
+                else "This page stopped working.", 14f).apply { gravity = Gravity.CENTER })
+            addView(ui.button("Load again", Ui.ButtonStyle.GOLD) { openTool(tool) }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
     }
 
     // The page's own text size, made bigger or smaller by the Settings text size

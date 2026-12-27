@@ -23,8 +23,9 @@ Uninstalling the app deletes everything it saved.
 
 ## Screen capture
 
-Some tools read the game from your screen: the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Mastering
-Mixology, the Idle Notifier, Better GE, Gear Loadouts' Scan Current Loadout and the DPS Calculator's Import my gear.
+Some tools read the game from your screen: the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, the Overload
+Timer, Mastering Mixology, the Idle Notifier, Better GE, Gear Loadouts' Scan Current Loadout and the DPS Calculator's
+Import my gear.
 
 - The screen is only captured while you use one of these tools, after you allow it, and Android shows that capture
   is on. On Android 14 and newer you can share just the game, so your notifications and other apps are never seen.

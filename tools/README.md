@@ -81,6 +81,15 @@ cd osrs-dps-calc && git checkout <CalculatorItems.COMMIT>
 
 If you move to a newer version of the repository, update `COMMIT` in `CalculatorItems.kt`, then rebuild `equipment.json`.
 
+## Overload Timer (`overload/`)
+
+`python tools/overload/build_overload_looks.py` (from the project folder; needs Pillow) makes `overload/looks.tsv`: the
+two overloads' icons (Chambers of Xeric and Nightmare Zone) as 9 x 8 squares of colour, with how far off an icon may be
+and still count, and the shapes of the digits, "m" and "s" in the game's small font as rows of bits. No pictures and
+no font go into the app. It downloads RuneLite's item icons and small font, none of them kept, and stops if the three
+Chambers overloads no longer look the same. `OverloadReaderTest` checks the result on moments of a recorded raid
+(`Documents\Androiddev\overload_recordings`) and against every other potion.
+
 ## Better GE (`better-ge/`)
 
 `py tools/better-ge/build_items.py` (from the project folder; needs Pillow and numpy) makes `ge/items.tsv` (every

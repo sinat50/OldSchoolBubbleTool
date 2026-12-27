@@ -521,7 +521,7 @@ class MainActivity : Activity() {
 
         addView(permissionCard(
             "Screen capture",
-            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, Mastering Mixology, the Idle Notifier, Better GE, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
+            "Used by the Puzzle Box and Light Box Solvers, the ToA Puzzle Helper, the Overload Timer, Mastering Mixology, the Idle Notifier, Better GE, Gear Loadouts' \"Scan Current Loadout\" and the DPS Calculator's \"Import my gear\" to look at the game screen. Android doesn't allow apps to turn this on ahead of time, so it asks the first time you use one of those tools, once each time the bubble is started. On Android 14 and newer you can choose \"A single app\" and pick Old School RuneScape, so only the game is ever captured. Pictures stay on your phone.",
             allowed = null, onAllow = null
         ), matchWidth(10))
     }
@@ -705,7 +705,7 @@ class MainActivity : Activity() {
 
         section("RuneLite",
             "Farming growth times based on RuneLite's Time Tracking plugin. Teleport Finder: newer teleport destinations " +
-            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Better GE: every item's in-game name, from RuneLite's item name list, and the names are read off the screen by their shapes, worked out on a computer from the game font in RuneLite (the font isn't included). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
+            "and the list of dungeon entrances, from RuneLite's world map. Older Gear Loadouts' item lists: which items can be noted, and their noted item IDs, from RuneLite's item list (github.com/runelite/runelite). Better GE: every item's in-game name, from RuneLite's item name list, and the names are read off the screen by their shapes, worked out on a computer from the game font in RuneLite (the font isn't included). Overload Timer: the overload is recognised by a colour summary (a few squares of colour, not a picture) worked out from RuneLite's item icons, and its number by shapes worked out from the game font in RuneLite (neither is included; the icons are (c) Jagex Ltd). Import my gear: which items look exactly alike, worked out from RuneLite's item icons (static.runelite.net; the pictures are (c) Jagex Ltd and aren't included). Bubble Sync: each quest's RuneLite quest ID, from RuneLite's quest list.\n\n" +
             "Copyright (c) 2016-2017, Adam <Adam@sigterm.info>\nCopyright (c) 2018-2019, Abex\n" +
             "Copyright (c) 2018, NotFoxtrot <https://github.com/NotFoxtrot>\nCopyright (c) 2018, Morgan Lewis <https://github.com/MESLewis>\n" +
             "Copyright (c) 2020, Arman S <https://github.com/Rman887>\n" +
