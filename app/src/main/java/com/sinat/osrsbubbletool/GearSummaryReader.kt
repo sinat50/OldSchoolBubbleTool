@@ -144,11 +144,18 @@ object GearSummaryReader {
         """.trim().split(Regex("\\s+")).flatMap { c -> listOf(0, 2, 4).map { c.substring(it, it + 2).toInt(16).toFloat() } }.toFloatArray()
 
     // One way of laying the squares on a slot (a half-pixel grid and a nudge): each square's colour on screen (red, green,
-    // blue), and whether it's used (not where an amount's digits cover most of it)
-    private class Squares(val colour: FloatArray, val used: BooleanArray)
+    // blue), and how much it counts: 1, or less with some of it behind an amount's digits, as what still shows of it can
+    // be lighter or darker than the whole square (0 with most of it hidden)
+    private class Squares(val colour: FloatArray, val weight: FloatArray)
+
+    // By how many of a square's 16 pixels show: a quarter hidden counts for a quarter, half hidden hardly at all. (Tried on
+    // every ammo item, December 2026: leaving those squares out was better with short amounts and far worse with long ones.)
+    private val WEIGHTS = FloatArray(SQUARE * SQUARE + 1) { showing ->
+        if (showing * 2 < SQUARE * SQUARE) 0f else (showing / (SQUARE * SQUARE).toFloat()).pow(5)
+    }
 
     private fun squaresOf(grid: CanvasGrid, dx: Int, dy: Int): Squares {
-        val colour = FloatArray(SQUARES * 3); val used = BooleanArray(SQUARES)
+        val colour = FloatArray(SQUARES * 3); val weight = FloatArray(SQUARES)
         for (sq in 0 until SQUARES) {
             val x0 = dx + (sq % SQUARES_X) * SQUARE; val y0 = dy + (sq / SQUARES_X) * SQUARE
             var sr = 0; var sg = 0; var sb = 0; var n = 0
@@ -158,11 +165,11 @@ object GearSummaryReader {
                 val c = grid.rgb[a]
                 sr += (c shr 16) and 0xFF; sg += (c shr 8) and 0xFF; sb += c and 0xFF; n++
             }
-            if (n * 2 < SQUARE * SQUARE) continue
+            weight[sq] = WEIGHTS[n]
+            if (weight[sq] == 0f) continue
             colour[sq * 3] = sr.toFloat() / n; colour[sq * 3 + 1] = sg.toFloat() / n; colour[sq * 3 + 2] = sb.toFloat() / n
-            used[sq] = true
         }
-        return Squares(colour, used)
+        return Squares(colour, weight)
     }
 
     // A brightness setting's shading, for ordinary items and for lava capes
@@ -185,12 +192,13 @@ object GearSummaryReader {
         }
         var best = Float.MAX_VALUE
         for (w in ways) {
-            var sum = 0f; var n = 0
+            var sum = 0f; var n = 0f
             for (sq in 0 until SQUARES) {
-                if (!w.used[sq]) continue
+                val weight = w.weight[sq]
+                if (weight == 0f) continue
                 val k = sq * 3
-                sum += abs(scratch[k] - w.colour[k]) + abs(scratch[k + 1] - w.colour[k + 1]) + abs(scratch[k + 2] - w.colour[k + 2])
-                n++
+                sum += weight * (abs(scratch[k] - w.colour[k]) + abs(scratch[k + 1] - w.colour[k + 1]) + abs(scratch[k + 2] - w.colour[k + 2]))
+                n += weight
             }
             if (n > 0 && sum / (3f * n) < best) best = sum / (3f * n)
         }

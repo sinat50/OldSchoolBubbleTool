@@ -4,15 +4,19 @@ package com.sinat.osrsbubbletool
 // to the calculator's item for each slot. No Android parts, so it's tested on the PC (GearImportTest).
 object GearImport {
 
-    // Bolts that fit about this much (or less) worse than the best guess count as just as likely: the kinds of gem
-    // bolts differ only in their tips, which the ammo's amount covers
-    private const val AMMO_MARGIN = 0.4f
+    // Bolts that fit this much (or less) worse than the best guess count as just as likely: the kinds of gem bolts differ
+    // only in their tips, which a long amount covers. (It was wider while the summaries were blurrier, and then Topaz,
+    // Opal and Pearl bolts that were read right were loaded as Ruby or Diamond.)
+    private const val AMMO_MARGIN = 0.1f
 
     // How well a reading has to fit to be believed, and how far ahead of a different item it has to be to be sure.
     // (On the owner's screenshots the right item fits within 4.6 and is usually 2 or more ahead. On every item drawn
     // over a slot, December 2026: nearly all wrong readings were less than 0.3 ahead, and about 1 in 50 right ones.)
     private const val TOO_FAR = 8f
     private const val CLOSE = 0.3f
+    // For ammo, closer still: its kinds look so alike that 0.3 would also question more than 1 in 4 right readings (on every
+    // ammo item drawn with an amount, this questions 1 in 7, and 133 of the 136 wrong ones)
+    private const val AMMO_CLOSE = 0.12f
 
     // The gem bolts people use in fights, preferred over the others when several fit about as well
     private val COMMON_BOLTS = listOf("ruby", "diamond", "dragonstone", "onyx")
@@ -52,10 +56,8 @@ object GearImport {
                 data[id]?.let { item -> calculatorId(id, slot, item.name, item.pictures.firstOrNull())?.also { picked = item } }
             }
             val read = picked ?: data[same.first().first]
-            // (for bolts, only another of the common kinds is worth a mention: the others are passed over on purpose)
-            val bolts = read != null && isCommonBolt(read)
             val or = all.firstOrNull { (other, fit) ->
-                fit < best + CLOSE && data[other]?.let { kind(it) != read?.let(::kind) && (!bolts || isCommonBolt(it)) } == true
+                fit < best + (if (slot == "ammo") AMMO_CLOSE else CLOSE) && data[other]?.let { kind(it) != read?.let(::kind) } == true
             }?.let { data[it.first] }
             out[slot] = Pick(id, read, or = or)
         }

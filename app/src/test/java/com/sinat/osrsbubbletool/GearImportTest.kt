@@ -141,6 +141,32 @@ class GearImportTest {
         assertTrue("${wrong.size} wrong of ${wornCount.get()} items", wrong.size <= wornCount.get() / 100)
     }
 
+    // Every ammo there is, with an amount of 1 or 2 digits on it, so only a corner is hidden (the plain and enchanted bolts
+    // count as one: they're loaded enchanted). The ogre brutal arrows are left out: their metals are only a few pixels.
+    // With 4 or 5 digits the tips are hidden, which is what the "Check your ammo slot" message is for; how those do is
+    // measured on the practice app's drawing (tools/puzzle-sim/gear_batch.py ammo).
+    // (5 of 888 wrong when this was written; 9 when half-hidden squares counted as much as the others.)
+    @Test
+    fun readsAmmoBehindAShortAmount() {
+        val icons = File("../tools/items/icon_cache")
+        assumeTrue(icons.isDirectory)
+        fun kind(name: String) = name.replace(Regex("\\([^)]*\\)"), "").trim()
+        val ammo = (0 until summaries.count).filter { CalculatorItems.SLOT_ORDER[summaries.slots[it]] == "ammo" }.map { summaries.ids[it] }
+            .filter { File(icons, "$it.png").isFile && !items[it]!!.name.contains("brutal") }
+        val wrong = IntStream.range(0, ammo.size * 6).parallel().mapToObj { n ->
+            val id = ammo[n / 6]; val brightness = listOf(0.75f, 1.2f, 1.65f)[n % 3]; val amount = Random(n).nextInt(1, 100)
+            val fake = FakeGearScreen(0x181411, 2.1066f)
+            // (with a black d'hide body, chaps and Ava's assembler on: the brightness setting is judged by all of it)
+            for ((slot, item) in listOf("ammo" to id, "body" to 2503, "legs" to 2497, "cape" to 22109))
+                fake.wear(slot, ImageIO.read(File(icons, "$item.png")).getRGB(0, 0, 36, 32, null, 0, 36), brightness)
+            fake.amount("ammo", amount)
+            val want = kind(items[alike[id] ?: id]!!.name); val read = picks(fake.screen()).getValue("ammo").read?.let { kind(it.name) }
+            if (read == want) null else "$want x$amount at $brightness read as $read"
+        }.toList().filterNotNull()
+        println("Ammo: ${wrong.size} wrong of ${ammo.size * 6}: " + wrong.joinToString("; "))
+        assertTrue("${wrong.size} wrong of ${ammo.size * 6}", wrong.size <= ammo.size * 6 / 150)
+    }
+
     // Made-up readings (no screenshots needed): a head read best as the Pink snelm (34801), with the Blood'n'tar
     // snelm (3329) as a worse second guess, and a weapon read best as the Eye of Ayak (uncharged) (31115), with the
     // charged Eye of Ayak (31113) fitting nearly as well. calculatorHas: the IDs the calculator knows.
@@ -240,12 +266,27 @@ class GearImportTest {
         assertEquals("Dwarven helmet", items[got["head"]!!.id!!]?.name)
     }
 
+    // The common kinds only come first in a tie: Topaz read a little ahead of Ruby is Topaz (as far ahead as the owner's
+    // real Ruby dragon bolts were of Topaz, the other way round)
+    @Test
+    fun aRarerBoltReadClearlyIsLoaded() {
+        val got = chooseAll("ammo" to listOf(21961 to 2.0f, 21967 to 2.33f))
+        assertEquals("Topaz dragon bolts (e)", items[got["ammo"]!!.id!!]?.name)
+        assertEquals("Loaded your gear into the calculator.", GearImport.message(got))
+    }
+
+    @Test
+    fun saysWhenACommonBoltWasPickedOverARarerOne() {
+        val tied = chooseAll("ammo" to listOf(21961 to 2.0f, 21967 to 2.05f))
+        assertEquals("Loaded your gear into the calculator. Check your ammo slot: it looks like Ruby dragon bolts (e), but could be " +
+            "Topaz dragon bolts (e).", GearImport.message(tied))
+    }
+
     @Test
     fun boltsAreEnchantedAndTheCommonKindsComeFirst() {
         // Topaz dragon bolts (21961) a hair ahead of Ruby (21967) and Onyx (21973)
         val got = chooseAll("ammo" to listOf(21961 to 2.0f, 21967 to 2.05f, 21973 to 2.6f))
         assertEquals("Ruby dragon bolts (e)", items[got["ammo"]!!.id!!]?.name)
-        assertEquals("Loaded your gear into the calculator.", GearImport.message(got))
         // two of the common kinds nearly level: worth a look
         assertEquals("Onyx dragon bolts (e)", chooseAll("ammo" to listOf(21967 to 2.0f, 21973 to 2.1f))["ammo"]?.or?.name)
     }
