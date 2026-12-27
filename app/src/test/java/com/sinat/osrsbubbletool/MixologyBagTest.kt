@@ -185,18 +185,28 @@ class MixologyBagTest {
         assertEquals("the side panel is only looked for once", 1, watch.searches)
     }
 
-    // The side panel is found by its outline, and that can be covered: in play2_284.0s one of the tool's own lever
-    // dots sits on the panel's left edge, and no panel is found in that frame alone. The tool remembers where the
-    // panel was (and checks its tab buttons), so the tags stay.
+    // The side panel is found by its outline and frame, even with a little of it covered: in play2_284.0s one of the
+    // tool's own lever dots sits on the panel's left edge.
+    @Test
+    fun thePanelIsFoundWithADotOnItsEdge() {
+        assumeTrue(File(dir, "frames3/play2_284.0s.png").isFile)
+        assertEquals(PanelFinder.findPanel(Shot(picture("play2_283.5s"))), PanelFinder.findPanel(Shot(picture("play2_284.0s"))))
+    }
+
+    // With a whole side covered it isn't found in that picture alone (here, a strip painted over the left edge). The
+    // tool remembers where the panel was (and checks its tab buttons), so the tags stay.
     @Test
     fun thePanelIsRememberedWhenItsOutlineIsCovered() {
         assumeTrue(File(dir, "frames3/play2_284.0s.png").isFile)
-        val dark = Shot(picture("play2_284.0s"))              // nothing, LLL, MLL; the "A" dot on the panel's edge
-        assertNull("this frame was picked because the panel isn't found in it alone", PanelFinder.findPanel(dark))
+        val picture = picture("play2_284.0s")                 // nothing, LLL, MLL
+        val panel = PanelFinder.findPanel(Shot(picture))!!
+        picture.createGraphics().apply { color = java.awt.Color(120, 140, 60); fillRect(panel.left - 6, panel.top, 12, panel.height); dispose() }
+        val covered = Shot(picture)
+        assertNull("the panel is found with its whole left edge covered", PanelFinder.findPanel(covered))
         val watch = MixologyBag.Watch()
         assertEquals(listOf("", "LLL", "MLL"), asRow(watch.look(Shot(picture("play2_283.5s")), 0, potions)))
-        assertEquals(listOf("", "LLL", "MLL"), asRow(watch.look(dark, 333, potions)))
-        assertEquals(listOf("", "LLL", "MLL"), asRow(watch.look(dark, 1_333, potions)))   // (a fresh read of it too)
+        assertEquals(listOf("", "LLL", "MLL"), asRow(watch.look(covered, 333, potions)))
+        assertEquals(listOf("", "LLL", "MLL"), asRow(watch.look(covered, 1_333, potions)))   // (a fresh read of it too)
         assertEquals(1, watch.searches)
     }
 

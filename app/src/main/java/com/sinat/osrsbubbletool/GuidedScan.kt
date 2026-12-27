@@ -136,7 +136,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
             try {
                 val pixels = LightBoxReader.Pixels(shot)
                 lap("copy")
-                val panel = PanelFinder.findPanel(pixels)
+                val panel = PanelFinder.findPanel(pixels, whole = true)   // (not with a menu over it)
                 lap("find panel${if (panel == null) " (none)" else ""}")
                 // an open rune pouch's window dims the game behind it: the rest is only saved with the window closed
                 val pouchWindow = PanelFinder.runePouchWindow(pixels)

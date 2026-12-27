@@ -18,6 +18,10 @@ class ItemData(tsv: String, notedTsv: String = "") {
         // Which copy this is ("Last Man Standing"), or null for the item itself
         val variant: String? = page.takeIf { it.length > name.length && it.startsWith(name) }
             ?.substring(name.length)?.trim()?.removePrefix("(")?.removeSuffix(")")?.takeIf { it.isNotEmpty() }
+
+        // One of the old crystal weapons and shields that counted down their charges: not in the game any more, but they
+        // look just like today's
+        val discontinued: Boolean = page in DISCONTINUED_PAGES
     }
 
     companion object {
@@ -25,6 +29,8 @@ class ItemData(tsv: String, notedTsv: String = "") {
         // ("(broken)": the Wilderness-death copies of defenders, fire capes and void, a crack apart in the picture)
         private val UNCHARGED = listOf("(uncharged)", "(empty)", "(inactive)", "(broken)")
         private val SLOTS = Loadout.SLOTS.toSet()
+        private val DISCONTINUED_PAGES = listOf("Crystal bow", "Crystal shield", "Crystal halberd")
+            .flatMap { listOf("$it (historical)", "$it (i)") }.toSet()
     }
 
     private val byId = HashMap<Int, Item>()
@@ -62,9 +68,12 @@ class ItemData(tsv: String, notedTsv: String = "") {
     // For a noted ID, the item's own ID (null if id isn't a noted item)
     fun plainOf(id: Int): Int? = plainId[id]
 
-    // Of items that look exactly alike, the one to pick: the item itself before its minigame and quest copies, a
-    // charged (or whole) item before its uncharged (or broken) look-alike, then the lowest ID
-    fun preferred(ids: Collection<Int>): Int = ids.minWith(compareBy<Int>({ shown(it)?.first?.variant != null },
+    // Of items that look exactly alike, the one to pick: one that can be worn, still in the game, the item itself before
+    // its minigame and quest copies, a charged (or whole) item before its uncharged (or broken) look-alike, then the
+    // lowest ID
+    fun preferred(ids: Collection<Int>): Int = ids.minWith(compareBy<Int>({ byId[it]?.slot == null },
+        { shown(it)?.first?.discontinued == true },
+        { shown(it)?.first?.variant != null },
         { id -> shown(id)?.first?.name?.let { n -> UNCHARGED.any { n.contains(it) } } == true }, { it }))
 
     // A reading's guesses (item IDs, best first, and how well each fits: lower is better), with an uncharged item's
@@ -81,10 +90,19 @@ class ItemData(tsv: String, notedTsv: String = "") {
     }
 
     // Items that share one icon (sharedIcon: an item's ID to the ID whose icon it uses, from canvas.tsv): for each
-    // icon's ID, the item to pick when that icon is read (preferred())
+    // icon's ID, the item to pick when that icon is read (preferred(), or its imbued version)
     fun lookAlikes(sharedIcon: Map<Int, Int>): Map<Int, Int> = HashMap<Int, MutableList<Int>>().also { groups ->
         for ((a, b) in sharedIcon) groups.getOrPut(b) { mutableListOf(b) }.add(a)
-    }.mapValues { (_, group) -> preferred(group) }
+    }.mapValues { (_, group) -> imbued(preferred(group), group) }
+
+    // The imbued version of an item, if it's one of these look-alikes: the coloured slayer helmets, the black mask and
+    // the salve amulet look just the same imbued, and that's the one people fight with (the plain one would leave its
+    // bonus for ranged and magic out of the calculator)
+    private fun imbued(id: Int, group: Collection<Int>): Int {
+        val name = byId[id]?.name ?: return id
+        return group.filter { other -> byId[other]?.let { it.variant == null && (it.name == "$name (i)" || it.name == "$name(i)") } == true }
+            .minOrNull() ?: id
+    }
 
     // The items to offer for an icon reading (each icon's ID and how well it fits, best first): each icon as its
     // preferred look-alike, the charged one first (chargedFirst), each item once

@@ -2,18 +2,23 @@
 Import my gear, which recognises your worn gear from these instead of item pictures (none are kept in the app for it).
 
 Each icon is RuneLite's picture of the item as the game draws it (a 36 x 32 canvas, static.runelite.net), shrunk to
-9 x 8 squares of 4 x 4 pixels: for each square, the average colour of the item's own pixels and how much of the square
-the item covers. That's 288 bytes an item, a few blocks of colour, not a picture (the owner's limit, November 2026:
-9 x 8 at the most). Icons are read from tools/items/icon_cache/ (on this computer only, filled by tools/items/build_icons.py) if they're
-there, otherwise downloaded (not saved). No pictures go into the app.
+9 x 8 squares of 4 x 4 pixels: for each square, the average colour of the item's own pixels, and how many of the square's
+16 pixels are the item, its black outline and its shadow. The outline and shadow are counted apart from the colour
+because the game's brightness setting changes only the item's colours: mixed into the average, they made every item
+score badly and look-alikes nearly tie (.scratch/gear-fingerprints/research.md, December 2026). That's 360 bytes an item,
+a few blocks of colour, not a picture (the owner's limit, November 2026: 9 x 8 squares at the most; the outline and
+shadow counts agreed 26 December 2026). Icons are read from tools/items/icon_cache/ (on this computer only, filled by
+tools/items/build_icons.py) if they're there, otherwise downloaded (not saved). No pictures go into the app.
 
-File layout: "GSM1", the number of icons (4 bytes), then for each: its item ID (4 bytes; items that look exactly alike
+File layout: "GSM2", the number of icons (4 bytes), then for each: its item ID (4 bytes; items that look exactly alike
 share the icon of the lowest ID among them, see items/canvas.tsv), its equipment slot (1 byte, an index into SLOTS
-below, which must match CalculatorItems.SLOT_ORDER), then 72 squares, row by row: red, green, blue, cover (1 byte each).
+below, which must match CalculatorItems.SLOT_ORDER), its kind (1 byte: 1 for a lava cape, whose texture the
+brightness setting changes only about half as much, 0 for the rest), then 72 squares, row by row: red, green, blue (1 byte
+each) and the counts packed into 2 bytes (item x 1024 + outline x 32 + shadow).
 
 Usage (from the project folder; needs Pillow): python tools/dps/build_gear_summaries.py
 """
-import io, os, struct, sys, urllib.request
+import io, os, re, struct, sys, urllib.request
 from PIL import Image   # (pip install pillow)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -51,31 +56,44 @@ def picture(i):
         return None
 
 
+OUTLINE = 1             # an item's outline is black (0, 0, 0 or 1, 1, 1)
+SHADOW = (48, 32, 32)   # and its shadow, below and to the right, always this colour
+
+
 def summary(img):
     px = img.load()
     out = bytearray()
     for cy in range(GY):
         for cx in range(GX):
-            r = g = b = n = 0
+            r = g = b = item = outline = shadow = 0
             for y in range(cy * BH, (cy + 1) * BH):
                 for x in range(cx * BW, (cx + 1) * BW):
                     pr, pg, pb, pa = px[x, y]
-                    if pa > 128:
-                        r += pr; g += pg; b += pb; n += 1
-            if n:
-                out += bytes((round(r / n), round(g / n), round(b / n), round(n * 255 / (BW * BH))))
-            else:
-                out += bytes(4)
+                    if pa <= 128:
+                        continue
+                    if (pr, pg, pb) == SHADOW:
+                        shadow += 1
+                    elif max(pr, pg, pb) <= OUTLINE:
+                        outline += 1
+                    else:
+                        r += pr; g += pg; b += pb; item += 1
+            n = item or 1
+            out += struct.pack('>BBBH', round(r / n), round(g / n), round(b / n), item * 1024 + outline * 32 + shadow)
     return out
 
+
+# Lava capes: drawn with a moving texture (measured on the owner's fire cape at two brightness settings)
+LAVA = re.compile(r'(Fire|Infernal) (max )?cape\b')
+name_of = {int(f[0]): f[1] for f in lines('items.tsv')}
 
 entries = []
 for icon in sorted(slot_of):
     img = picture(icon)
     if img is None or img.size != (W, H):
         continue
-    entries.append(struct.pack('>iB', icon, SLOTS.index(slot_of[icon])) + summary(img))
+    kind = 1 if LAVA.match(name_of.get(icon, '')) else 0
+    entries.append(struct.pack('>iBB', icon, SLOTS.index(slot_of[icon]), kind) + summary(img))
 out = os.path.join(ASSETS, 'dps', 'gear_summaries.bin')
 with open(out, 'wb') as f:
-    f.write(b'GSM1' + struct.pack('>i', len(entries)) + b''.join(entries))
+    f.write(b'GSM2' + struct.pack('>i', len(entries)) + b''.join(entries))
 print(f'{len(entries)} icons, {os.path.getsize(out) // 1024} KB: {out}')

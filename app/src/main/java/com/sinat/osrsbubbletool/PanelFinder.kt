@@ -18,9 +18,115 @@ object PanelFinder {
 
     private class Line(val at: Int, val start: Int, val length: Int)
 
-    // The side panel (inventory, equipment, spellbook...): a bit taller than wide (only a box with the column of tab
-    // buttons beside it: in a dark scene, the floor can outline a bigger box of the same shape)
-    fun findPanel(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 1.15f, 1.6f) { hasTabButtons(p, it) }
+    private const val BLACK = 80          // r + g + b below this: the black outline (or a dark scene)
+    private const val NEARLY_BLACK = 150
+
+    // The side panel (inventory, equipment, spellbook...): a bit taller than wide, with a stone frame just inside its
+    // black outline and the column of tab buttons beside it. Looking for a black line alone isn't enough: in a dark
+    // place (a cave, the Inferno) the scene is black too, so the outline seemed to go on past the panel's corners and
+    // the box came out a few pixels too big, or none was found (a player's report, December 2026: every item was then
+    // read slightly out of place). The frame is drawn the same whatever is behind it.
+    // On some screen sizes the thin outline is drawn half over the scene beside it and isn't quite black, so if nothing
+    // is found, a dark grey line is accepted too.
+    // whole: only a panel with nothing over its edges (Gear Loadouts keeps a picture of it, so it waits for a menu to
+    // go); otherwise some of each side can be covered.
+    fun findPanel(p: LightBoxReader.PixelSource, whole: Boolean = false): Box? {
+        val least = if (whole) WHOLE_SIDE else MIN_SIDE
+        return findFramed(p, BLACK, least) ?: findFramed(p, NEARLY_BLACK, least)
+    }
+
+    private fun findFramed(p: LightBoxReader.PixelSource, dark: Int, least: Float): Box? {
+        val edges = framedEdges(p, dark)
+        class Found(val box: Box, val shows: Float)
+        val found = ArrayList<Found>()
+        for (left in edges.left) for (right in edges.right) {
+            val width = right - left
+            if (width < MIN_PANEL_WIDTH) continue
+            for (top in edges.top) for (bottom in edges.bottom) {
+                val height = bottom - top
+                if (height < width * PANEL_MIN_ASPECT || height > width * PANEL_MAX_ASPECT) continue
+                val sides = floatArrayOf(sideShows(p, dark, left, top, bottom, 1, 0), sideShows(p, dark, right, top, bottom, -1, 0),
+                    sideShows(p, dark, top, left, right, 0, 1), sideShows(p, dark, bottom, left, right, 0, -1))
+                // the inside of the black outline
+                if (sides.all { it >= least }) found.add(Found(Box(left + 1, top + 1, right, bottom), sides.sum()))
+            }
+        }
+        // The outline is a pixel or two thick, and thicker still against a black scene: of the boxes whose sides show
+        // about as well, the smallest (the outline's inner edge, the same whatever is behind the panel)
+        val good = found.filter { hasTabButtons(p, it.box) }
+        val most = good.maxOfOrNull { it.shows } ?: return null
+        return good.filter { it.shows >= most - 0.15f }.minByOrNull { it.box.width * it.box.height }?.box
+    }
+
+    private const val MIN_PANEL_WIDTH = 100
+    private const val PANEL_MIN_ASPECT = 1.27f    // the side panel is 1.35 times as tall as wide
+    private const val PANEL_MAX_ASPECT = 1.43f
+    private const val MIN_SIDE = 0.55f            // how much of each side must show (a tooltip can cover some)
+    private const val WHOLE_SIDE = 0.9f           // and for a panel with nothing over it
+    private const val EDGE_GAP = 6                // pixels an edge may be broken for (specks, a compressed picture)
+    private const val SIDE_SPOTS = 60             // places looked at along each side
+
+    // How much of one side of a box shows as the panel's outline: black, with the frame's stone 3 and 5 pixels inside
+    // it. at: the side's column (a left or right side) or row; from, to: its two ends; dx, dy: which way is inside.
+    private fun sideShows(p: LightBoxReader.PixelSource, dark: Int, at: Int, from: Int, to: Int, dx: Int, dy: Int): Float {
+        var shows = 0
+        for (i in 0 until SIDE_SPOTS) {
+            val along = from + (to - from) * (i + 2) / (SIDE_SPOTS + 3)   // (not the corners, which are drawn differently)
+            if (if (dx != 0) isEdge(p, dark, at, along, dx, 0) else isEdge(p, dark, along, at, 0, dy)) shows++
+        }
+        return shows / SIDE_SPOTS.toFloat()
+    }
+
+    private fun isEdge(p: LightBoxReader.PixelSource, dark: Int, x: Int, y: Int, dx: Int, dy: Int): Boolean {
+        val farX = x + 5 * dx; val farY = y + 5 * dy
+        if (farX < 0 || farY < 0 || farX >= p.width || farY >= p.height) return false
+        return isDark(p.rgb(x, y), dark) && isFrame(p.rgb(x + 3 * dx, y + 3 * dy)) && isFrame(p.rgb(farX, farY))
+    }
+
+    private fun isDark(c: Int, limit: Int) = ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF) < limit
+
+    // The columns and rows that could be a side of the panel
+    private class Edges(val left: List<Int>, val right: List<Int>, val top: List<Int>, val bottom: List<Int>)
+
+    // The side panel's frame: a warm grey stone (about 80 to 110 red, a little less green, less blue still)
+    private fun isFrame(c: Int): Boolean {
+        val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+        return r in 62..128 && r - g in 0..18 && g - b in 1..32 && r - b in 8..44
+    }
+
+    // Every column and row with a stretch of black line that has the frame's stone beside it. (Only a stretch: the
+    // whole side is checked by sideShows, as something can cover part of it.)
+    private fun framedEdges(p: LightBoxReader.PixelSource, dark: Int): Edges {
+        val w = p.width; val h = p.height
+        val tall = maxOf(40, h / 16); val wide = maxOf(40, w / 36)
+        val left = Stretches(w, tall); val right = Stretches(w, tall); val top = Stretches(h, wide); val bottom = Stretches(h, wide)
+        for (y in 0 until h) for (x in 0 until w) {
+            if (!isDark(p.rgb(x, y), dark)) continue
+            if (isEdge(p, dark, x, y, 1, 0)) left.add(x, y)
+            if (isEdge(p, dark, x, y, -1, 0)) right.add(x, y)
+            if (isEdge(p, dark, x, y, 0, 1)) top.add(y, x)
+            if (isEdge(p, dark, x, y, 0, -1)) bottom.add(y, x)
+        }
+        return Edges(left.long(), right.long(), top.long(), bottom.long())
+    }
+
+    // For each line (a column or a row), its longest stretch of edge pixels, given one by one in order
+    private class Stretches(lines: Int, private val least: Int) {
+        private val from = IntArray(lines)
+        private val last = IntArray(lines) { Int.MIN_VALUE / 2 }
+        private val longest = IntArray(lines)
+
+        fun add(line: Int, at: Int) {
+            if (at - last[line] > EDGE_GAP + 1) from[line] = at
+            last[line] = at
+            if (at - from[line] + 1 > longest[line]) longest[line] = at - from[line] + 1
+        }
+
+        // The lines with a long enough stretch (if there are very many, the longest ones)
+        fun long(): List<Int> = longest.indices.filter { longest[it] >= least }.sortedByDescending { longest[it] }.take(MOST_LINES)
+    }
+
+    private const val MOST_LINES = 40
 
     // A tab button's box: they're in two columns right of the panel, 7 rows (the panel and the 7 rows are as tall)
     private fun tabButton(panel: Box, column: Int, row: Int): Box {
@@ -76,18 +182,38 @@ object PanelFinder {
     const val INVENTORY_TAB = 0   // its row (in column 0)
     const val EQUIPMENT_TAB = 1
 
-    // An open rune pouch's window (it's almost square), or null if none is open
-    fun runePouchWindow(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 0.85f, 1.0f)
+    // An open rune pouch's window (it's almost square), or null if none is open. Its frame is checked too: in a dark
+    // place, any part of the black scene can look like a window's outline.
+    fun runePouchWindow(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 0.85f, 1.0f) { it.height >= p.height * MIN_POUCH_HEIGHT && hasPouchFrame(p, it) }
+
+    private const val MIN_POUCH_HEIGHT = 0.3f   // of the screen's (it's 0.63 on the owner's phone)
+
+    // Whether a box has the rune pouch window's brown just inside its frame (about 71, 63, 51), all the way round. (The
+    // side panel's frame and the tab buttons are lighter: 227 in all, not 185.)
+    private fun hasPouchFrame(p: LightBoxReader.PixelSource, box: Box): Boolean {
+        val deep = maxOf(4, (box.width * 0.02f).toInt())
+        var most = 0
+        for (side in 0 until 4) {
+            var brown = 0
+            for (i in 1..20) {
+                val x = when (side) { 0 -> box.left + deep; 1 -> box.right - 1 - deep; else -> box.left + box.width * i / 21 }
+                val y = when (side) { 2 -> box.top + deep; 3 -> box.bottom - 1 - deep; else -> box.top + box.height * i / 21 }
+                if (x < 0 || y < 0 || x >= p.width || y >= p.height) continue
+                val c = p.rgb(x, y)
+                val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+                if (r + g + b in 160..212 && r - b in 8..36) brown++
+            }
+            if (brown >= 14) most++
+        }
+        return most == 4
+    }
 
     // The biggest window outlined in black whose height / width is between minAspect and maxAspect, and that `accept`
     // agrees is the window looked for
     private fun biggestOutline(p: LightBoxReader.PixelSource, minAspect: Float, maxAspect: Float, accept: (Box) -> Boolean = { true }): Box? {
         val w = p.width
         val h = p.height
-        fun black(x: Int, y: Int): Boolean {
-            val c = p.rgb(x, y)
-            return ((c shr 16) and 0xFF) + ((c shr 8) and 0xFF) + (c and 0xFF) < 80
-        }
+        fun black(x: Int, y: Int) = isDark(p.rgb(x, y), BLACK)
 
         // Every long black run in each row, and the longest in each column. Gaps of up to 2 pixels are allowed,
         // so a speck of noise in the line doesn't break it. (Every run in a row, not just the longest: in a dark
