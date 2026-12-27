@@ -258,7 +258,6 @@ class BubbleService : Service() {
         PUZZLE_BOX("Puzzle Box Solver", ToolGroup.GUIDES, "puzzle"),
         LIGHT_BOX("Light Box Solver", ToolGroup.GUIDES, "bulb"),
         TOA_PUZZLES("ToA Puzzle Helper", ToolGroup.GUIDES, "pyramid"),
-        OVERLOAD("Overload Timer", ToolGroup.GUIDES, "hourglass"),   // counts down to an overload's next refresh, on its square in the buff bar
         MIXOLOGY("Mastering Mixology", ToolGroup.GUIDES, "flask"),   // recipes beside the orders and dots on the levers
         ZULRAH("Zulrah Helper", ToolGroup.GUIDES, "island"),
         QUESTS("Quest Helper", ToolGroup.GUIDES, "book", beta = true),
@@ -275,6 +274,7 @@ class BubbleService : Service() {
         SYNC("Bubble Sync", ToolGroup.UTILITIES, "sync"),   // your quests, levels and diaries, scanned from the Bubble Tool Sync plugin
         WIKI("Wiki", ToolGroup.UTILITIES, "globe"),
         INVENTORY_SETUPS("Gear Loadouts", ToolGroup.UTILITIES, "helmet"),   // (named Inventory Setups before; the name stays, it's saved in settings)
+        OVERLOAD("Overload Timer", ToolGroup.UTILITIES, "hourglass"),   // counts down to an overload's next refresh, on its square in the buff bar
         TELEPORTS("Teleport Finder", ToolGroup.UTILITIES, "pin", beta = true),
         NOTES("Notepad", ToolGroup.UTILITIES, "note"),
         GAMES("Game Room", ToolGroup.UTILITIES, "dice"),
