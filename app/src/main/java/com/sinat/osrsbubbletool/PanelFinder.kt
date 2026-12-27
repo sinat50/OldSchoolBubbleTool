@@ -186,6 +186,12 @@ object PanelFinder {
     // place, any part of the black scene can look like a window's outline.
     fun runePouchWindow(p: LightBoxReader.PixelSource): Box? = biggestOutline(p, 0.85f, 1.0f) { it.height >= p.height * MIN_POUCH_HEIGHT && hasPouchFrame(p, it) }
 
+    // The part of an open rune pouch's window with the runes and their amounts, without its title, the pouch's pictures
+    // and the inventory under them. They're in the same place whichever pouch it is: a divine one's 4 runes reach a
+    // little further out than a regular one's 3 (measured on the owner's six screenshots, December 2026).
+    fun runePouchRunes(window: Box) = Box(window.left + (window.width * 0.215f).toInt(), window.top + (window.height * 0.178f).toInt(),
+        window.left + (window.width * 0.787f).toInt(), window.top + (window.height * 0.298f).toInt())
+
     private const val MIN_POUCH_HEIGHT = 0.3f   // of the screen's (it's 0.63 on the owner's phone)
 
     // Whether a box has the rune pouch window's brown just inside its frame (about 71, 63, 51), all the way round. (The

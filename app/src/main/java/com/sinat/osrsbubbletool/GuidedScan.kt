@@ -10,8 +10,9 @@ import android.util.Log
 // Gear Loadouts' guided scan ("Scan Current Loadout"): looks at the screen about twice a second while you open your
 // inventory, equipment and rune pouch in the game, in any order, and saves a screenshot of each part as it shows:
 // the side panel with the inventory tab open, the side panel with the equipment tab open, an open rune pouch's
-// window, and the spellbook tab button (its picture shows which spellbook you're on). Nothing on them is read: which
-// tab is open is told by its red button (PanelFinder), and the panel and the pouch's window by their black outlines.
+// runes (not the inventory under them), and the spellbook tab button (its picture shows which spellbook you're on).
+// Nothing on them is read: which tab is open is told by its red button (PanelFinder), and the panel and the pouch's
+// window by their black outlines.
 // A part is only saved when it shows on two looks in a row, so a tab caught while it's still being drawn isn't kept.
 // The rune pouch is optional: once the other three are saved, the scan waits POUCH_WAIT_MS for one, then stops by
 // itself (or after SCAN_SECONDS). Each look's timings go to a test build's log (adb logcat -s GearLoadouts).
@@ -142,7 +143,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
                 val pouchWindow = PanelFinder.runePouchWindow(pixels)
                 lap("find pouch${if (pouchWindow == null) " (none)" else ""}")
                 val showing = HashMap<Part, PanelFinder.Box?>()
-                if (pouchWindow != null) showing[Part.RUNE_POUCH] = pouchWindow
+                if (pouchWindow != null) showing[Part.RUNE_POUCH] = PanelFinder.runePouchRunes(pouchWindow)
                 else if (panel != null) {
                     showing[Part.SPELLBOOK] = PanelFinder.spellbookTab(panel)
                     if (PanelFinder.tabOpen(pixels, panel, 0, PanelFinder.INVENTORY_TAB)) showing[Part.INVENTORY] = panel

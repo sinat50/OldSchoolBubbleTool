@@ -5,7 +5,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -50,6 +53,31 @@ class PanelFinderTest {
         val covered = clear.screen()
         assertNull("saved with a menu over it", PanelFinder.findPanel(covered, whole = true))
         assertNotNull("the others can still use it", PanelFinder.findPanel(covered))
+    }
+
+    // Gear Loadouts keeps only the runes of an open rune pouch, not the inventory under them. On the owner's screenshots
+    // (loadout_shots): the runes with their amounts, measured by eye on each, and what must be left out.
+    @Test
+    fun keepsJustThePouchsRunes() {
+        val root = File(System.getenv("GEAR_SHOTS") ?: "C:/Users/Tanis/Documents/Androiddev", "loadout_shots")
+        // the left of the first rune or amount, the top of the amounts, the right and bottom of the last rune
+        val runes = mapOf("3_rune_pouch.png" to PanelFinder.Box(777, 452, 1155, 520),          // divine: 4 runes
+            "13_rune_pouch_two.png" to PanelFinder.Box(784, 456, 1150, 525),                   // divine: 2, and 2 empty
+            "15_rune_pouch_regular.png" to PanelFinder.Box(827, 456, 1116, 520))               // regular: 3
+        assumeTrue(runes.keys.all { File(root, it).isFile })
+        for ((name, want) in runes) {
+            val image = ImageIO.read(File(root, name))
+            val window = PanelFinder.runePouchWindow(object : LightBoxReader.PixelSource {
+                override val width = image.width
+                override val height = image.height
+                override fun rgb(x: Int, y: Int) = image.getRGB(x, y) and 0xFFFFFF
+            })!!
+            val kept = PanelFinder.runePouchRunes(window)
+            assertTrue("$name: a rune is cut off: $kept", kept.left <= want.left && kept.top <= want.top && kept.right >= want.right && kept.bottom >= want.bottom)
+            assertTrue("$name: the word Pouch shows: $kept", kept.top >= 440)
+            assertTrue("$name: the inventory shows: $kept", kept.bottom <= 540)
+            assertTrue("$name: the pouch pictures show: $kept", kept.left >= 740 && kept.right <= 1195)
+        }
     }
 
     @Test
