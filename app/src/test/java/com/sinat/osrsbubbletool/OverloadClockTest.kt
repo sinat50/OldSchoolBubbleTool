@@ -39,16 +39,18 @@ class OverloadClockTest {
         assertEquals(10, shown.seconds)
     }
 
-    // Yellow means "drink now": the last 2 ticks (1.2 s) before a refresh, then white again from the refresh on
+    // Yellow means "drink now": the last 3 seconds before a refresh (the owner's choice; exactly 5 ticks), then white
+    // again from the refresh on
     @Test
-    fun saysNowForTheLastTwoTicks() {
+    fun saysNowForTheLastThreeSeconds() {
         val clock = OverloadClock()
         clock.miss(99_900)
         clock.watch(sip = 100.0, from = 100.0, to = 116.0)
-        assertEquals("3 ticks" to Look.COUNTING, clock.at(113.7).let { "${it.ticks} ticks" to it.look })
-        assertEquals("2 ticks" to Look.NOW, clock.at(113.9).let { "${it.ticks} ticks" to it.look })
-        assertEquals("1 ticks" to Look.NOW, clock.at(114.6).let { "${it.ticks} ticks" to it.look })
-        assertEquals("25 ticks" to Look.COUNTING, clock.at(115.1).let { "${it.ticks} ticks" to it.look })
+        fun said(at: Double) = clock.at(at).let { "${it.seconds} s, ${it.ticks} ticks, ${it.look}" }
+        assertEquals("4 s, 6 ticks, COUNTING", said(111.7))
+        assertEquals("3 s, 5 ticks, NOW", said(112.3))
+        assertEquals("1 s, 1 ticks, NOW", said(114.6))
+        assertEquals("15 s, 25 ticks, COUNTING", said(115.3))
     }
 
     // The last 15 seconds end in the overload running out, not in a refresh (the last one is at 4:45), so they're red

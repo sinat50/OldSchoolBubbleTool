@@ -109,7 +109,7 @@ object OverloadReader {
     }
 
     // The timer's own number, drawn on the square, in game pixels. It keeps to the part above the time left, which is
-    // read from under it, and the frame of the last 2 ticks goes just outside the outline: so the next look, which
+    // read from under it, and the frame of the last 3 seconds goes just outside the outline: so the next look, which
     // sees them too when the whole screen is shared, still finds the square and reads it.
     object Mark {
         const val TEXT = 24f           // the number's text size (two digits and their edge just clear the outline)

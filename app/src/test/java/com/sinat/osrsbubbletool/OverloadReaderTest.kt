@@ -103,7 +103,7 @@ class OverloadReaderTest {
 
     private val bold by lazy { Font.createFont(Font.TRUETYPE_FONT, File("src/main/assets/fonts/PTSans-Bold.ttf")) }
 
-    // The picture with the timer's number (and for the last 2 ticks its yellow frame) over a square, as the next look
+    // The picture with the timer's number (and for the last 3 seconds its yellow frame) over a square, as the next look
     // sees it when the whole screen is shared: at the 80% Android shows such windows at
     private fun drawn(p: LightBoxReader.PixelSource, at: OverloadReader.Square, number: String, frame: Boolean): LightBoxReader.PixelSource {
         // (only the part round the square is copied and drawn on)
@@ -135,7 +135,7 @@ class OverloadReaderTest {
         }
     }
 
-    private val marks = listOf("25" to false, "17" to false, "8" to false, "2" to true, "1" to true)
+    private val marks = listOf("25" to false, "17" to false, "8" to false, "5" to true, "3" to true, "1" to true)
 
     @Test
     fun itsOwnNumberDoesntHideTheSquare() {

@@ -21,7 +21,7 @@ class OverloadClock {
         NONE,       // no overload known
         WAITING,    // one is running, but not lined up yet ("...")
         COUNTING,   // counting down to the next refresh
-        NOW,        // the last 2 ticks before it: drink now
+        NOW,        // the last 3 seconds before it: drink now
         ENDING      // the last 15 seconds, which end in the overload running out
     }
 
@@ -32,7 +32,7 @@ class OverloadClock {
         const val TICK_MS = 600L
         const val OVERLOAD_TICKS = 500       // 300 seconds
         const val REFRESH_TICKS = 25         // 15 seconds
-        const val NOW_TICKS = 2              // "drink now": the last 1.2 seconds before a refresh
+        const val NOW_TICKS = 5              // "drink now": the last 3 seconds before a refresh (the owner's choice)
         const val PAST_END_MS = 1_000L       // this long after the latest it could end, an overload is forgotten
         private const val UNEVEN_MS = 200L   // the game's numbers change this much sooner or later than its ticks (measured):
                                              // a look this far out still fits, so the count doesn't wobble

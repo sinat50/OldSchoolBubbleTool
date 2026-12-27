@@ -19,7 +19,7 @@ import androidx.core.content.edit
 
 // The Overload Timer: while an overload runs (Chambers of Xeric, or the Nightmare Zone), counts down to its next
 // refresh, every 15 seconds, right on the overload's square in the game's buff bar. White, then yellow with a yellow
-// frame for the last 2 ticks ("drink now": a brew's lowered stats come straight back), and red for the last 15 seconds,
+// frame for the last 3 seconds ("drink now": a brew's lowered stats come straight back), and red for the last 15 seconds,
 // which end in the overload running out. Started once, it finds each overload by itself: raids keep your hands full
 // (a player's idea, December 2026).
 //
@@ -57,8 +57,8 @@ class OverloadTool(
     private var resting = false
     private var retries = 0
 
-    private var inSeconds: Boolean             // counts in seconds, not game ticks
-        get() = prefs.getBoolean("seconds", false)
+    private var inSeconds: Boolean             // counts in seconds (unless you pick game ticks)
+        get() = prefs.getBoolean("seconds", true)
         set(v) = prefs.edit { putBoolean("seconds", v) }
     private var buzz: Boolean                  // a short buzz when it's time to drink
         get() = prefs.getBoolean("buzz", false)
@@ -101,7 +101,7 @@ class OverloadTool(
         } else {
             h.addView(ui.note("Counts down to each refresh, on the overload in the game's buff bar. Yellow: drink now. Red: it's running out."), full())
         }
-        h.addView(ui.choices(listOf(false to "Ticks", true to "Seconds"), inSeconds) { inSeconds = it; draw(now()) }, full())
+        h.addView(ui.choices(listOf(true to "Seconds", false to "Ticks"), inSeconds) { inSeconds = it; draw(now()) }, full())
         h.addView(ui.toggle("Vibrate", buzz) { buzz = !buzz; show() }, full())
         h.addView(if (watch != null) ui.button("Stop", Ui.ButtonStyle.DANGER) { stop(null) }
                   else ui.button("Start", Ui.ButtonStyle.GOLD) { start() }, full())
