@@ -18,10 +18,11 @@ import javax.imageio.ImageIO
 // solve and number ("matching_2 62") and run this test with --rerun: they're printed.
 class MatchingReplayTest {
 
-    // A solve: the symbols you turned over, and the tiles that are matched by the end.
+    // A solve: the symbols you turned over, and the tiles that are matched by the end, each with the first picture it can be
+    // glowing in (the one before still shows it unmatched, or 0 if it was matched from the start).
     // today: what Watch still gets wrong (27 December 2026): tiles it takes for matched or gives a symbol that aren't, and
     // symbols it never sees. A to-do list: shorten it when Watch gets better.
-    private class Solve(val name: String, val symbols: Map<String, Symbol>, val matched: Set<String>,
+    private class Solve(val name: String, val symbols: Map<String, Symbol>, val matched: Map<String, Int>,
                         val wrongToday: Set<String> = emptySet(), val missedToday: Set<String> = emptySet())
 
     private val tiles = (0 until 18).map { (if (it < 9) "L" else "R") + it % 9 }
@@ -31,11 +32,12 @@ class MatchingReplayTest {
         Solve("matching_1",
             mapOf("L0" to Symbol.DIAMOND, "R2" to Symbol.DIAMOND, "L2" to Symbol.STAR, "R5" to Symbol.STAR, "L5" to Symbol.KNIVES,
                 "R0" to Symbol.KNIVES, "L6" to Symbol.WIGGLE, "R3" to Symbol.WIGGLE, "L8" to Symbol.FOOT, "R8" to Symbol.FOOT),
-            matched = tiles.toSet()),
+            matched = listOf("L1", "L3", "L4", "L7", "R1", "R4", "R6", "R7").associateWith { 0 } + mapOf("L2" to 93, "R5" to 93,
+                "L8" to 105, "R8" to 105, "L6" to 127, "R3" to 127, "L5" to 142, "R0" to 142, "L0" to 158, "R2" to 158)),
         // only the left board turned over, no new pair matched
         Solve("matching_2",
             mapOf("L3" to Symbol.DIAMOND, "L4" to Symbol.STAR, "L5" to Symbol.FOOT, "L6" to Symbol.KNIVES, "L7" to Symbol.WIGGLE),
-            matched = setOf("L0", "L1", "L2", "L8", "R0", "R4", "R7", "R8"),
+            matched = setOf("L0", "L1", "L2", "L8", "R0", "R4", "R7", "R8").associateWith { 0 },
             wrongToday = setOf("L4 matched", "L7 matched", "R1 matched", "R2 matched", "R1 is STAR"),
             missedToday = setOf("L3 DIAMOND", "L6 KNIVES")))
 
@@ -65,10 +67,13 @@ class MatchingReplayTest {
             previous = boards
             memory.merge(ToaReader.readMatchTiles(shot, boards, skip, memory.allowed), boards, w, f.name.removePrefix("f_").removeSuffix(".png").toLong())
             for ((t, symbol) in memory.symbols) if (solve.symbols[tiles[t]] != symbol) wrong.add("${tiles[t]} is ${symbol.name}")
-            for (t in memory.done) if (tiles[t] !in solve.matched) wrong.add("${tiles[t]} matched")
+            for (t in memory.done) {
+                val from = solve.matched[tiles[t]]
+                if (from == null) wrong.add("${tiles[t]} matched") else if (n < from) wrong.add("${tiles[t]} matched too early")
+            }
         }
         val missed = solve.symbols.filter { (tile, symbol) -> memory.symbols[tiles.indexOf(tile)] != symbol }.map { (tile, symbol) -> "$tile ${symbol.name}" } +
-            solve.matched.filter { tiles.indexOf(it) !in memory.done }.map { "$it matched" }
+            solve.matched.keys.filter { tiles.indexOf(it) !in memory.done }.map { "$it matched" }
         return (wrong - solve.wrongToday).map { "${solve.name}: says $it" } + (missed - solve.missedToday).map { "${solve.name}: missed $it" }
     }
 

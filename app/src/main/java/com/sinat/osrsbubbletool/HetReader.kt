@@ -21,12 +21,12 @@ import kotlin.math.sqrt
 // (HetReaderTest, HetReplayTest).
 //
 // How: every pixel is sorted into wall stone (dark slate blue), sandy floor, or something else (statues, mirrors,
-// the orbs, which are near black, the player). Then a simple camera (which way it faces, all the way round, zoomed,
-// tilted, and where the room's middle is on screen) is searched for: for each guess, each floor square's middle is
-// looked up on screen, and each room scores how well its walls and floor match (+1 a square that matches, -1 one
-// that doesn't, divided by the squares seen). The search starts from the middle of the sandy floor. The square just
-// behind a wall counts as stone (the wall's top and front cover it); the next one is skipped. The room that fits best is the answer, if it fits well and clearly
-// better than the others (`sure`).
+// the orbs, which are near black, the player). The game's compass tells which way the camera faces. Then the game's
+// camera (Camera) is searched for: it always looks at you, so every spot you could be standing on is tried, at every
+// zoom. For each guess, each floor square's middle is looked up on screen, and each room scores how well its walls and
+// floor match (+1 a square that matches, -1 one that doesn't, divided by the squares seen). The square just behind a wall
+// counts as stone (the wall's top and front cover it); the next one is skipped. The room that fits best is the answer, if
+// it fits well and clearly better than the others (`sure`).
 object HetReader {
 
     // `cracked`: for each wall of the room (ToaPuzzles.HetRoom.blocks), 1 cracked, 0 smooth, -1 couldn't tell.
@@ -38,26 +38,54 @@ object HetReader {
     class Reading(val room: Int, val score: Float, val margin: Float, val cracked: IntArray, val fixedMirrors: List<Int>,
                   val unseen: List<Int> = emptyList(), val camera: Camera? = null,
                   val facing: Map<Int, ToaPuzzles.Facing> = emptyMap(), val focusZoom: Float = 0f,
-                  val wallsUp: Float = 1f, val brightness: Double = 1.0) {
+                  val wallsUp: Float = 1f, val brightness: Double = 1.0, val plates: Plates? = null) {
         // good enough to show without asking: the walls fit well, and much better than any other room's
         val sure get() = score >= MIN_SCORE && margin >= MIN_MARGIN
     }
 
-    // Where the game's camera is, as the reader models it: the room's middle on screen (`x`, `y`, in pixels of the
-    // full-size picture), how big the room is drawn (`zoom`: times a square's usual width, BASE_SCALE, scaled for the
-    // screen's size), how flat it's seen (`tilt`: how much shorter a square looks up the screen than across) and which
-    // way it faces (`turn`, an angle). How much smaller squares further away look is the same for every camera
-    // (PERSPECTIVE).
+    // What one look saw of every square's floor: how much of it was gold (`gold`, 0 to 1), as a mirror's base plate is, and
+    // how much of it was in sight, gold or bare (`seen`; under PLATE_SEEN counts as not seen)
+    class Plates(val gold: FloatArray, val seen: FloatArray)
+
+    // The game's camera: the room's middle on screen (`x`, `y`, in pixels of the full-size picture), how big a square is
+    // drawn at the spot the camera looks at, which is you, in the middle of the screen (`zoom`: times its usual width,
+    // BASE_SCALE, scaled for the screen's size: it only changes when you zoom), how steeply it looks down (`tilt`: the sine
+    // of the angle) and which way it faces (`turn`, an angle). It always stands CAMERA_AWAY squares from you, so how much
+    // smaller squares further away look follows from these (Lens).
+    // (Until December 2026 that was the same number for every camera, right only from the doorway: deeper in the room
+    // everything came out up to a square off. This one was fitted to the corners of walls measured by hand on 11 of the
+    // owner's pictures, facing three ways: it's right to about a pixel on all of them.)
     class Camera(val x: Float, val y: Float, val zoom: Float, val tilt: Float, val turn: Float) {
         override fun toString() = "%.1f,%.1f,%.3f,%.3f,%.4f".format(x, y, zoom, tilt, turn)
     }
 
-    // What Watch has made out so far, look by look (the page's Watch; tested on the PC). Each look votes on every
-    // open square it could see: a fixed mirror there, or clear. A square is settled as a fixed mirror after two looks
-    // see one there or beside it (a mirror is sometimes read a square off) and more looks see it than not, or as clear
-    // after two looks see it clear and none has seen a mirror (or clear looks outnumber mirror ones two to one); behind
-    // the caster, where a mirror is often half hidden and missed, three clear looks. Once settled it stays settled:
-    // fixed mirrors never move, and a square settled clear that shows a mirror later is one you've carried there.
+    // The game's compass as a look read it (MixologyLevers.findCompass, from the marks on its rim), and how big the game
+    // draws its interface (`size`: screen pixels per game pixel), which the compass is read with
+    class Dial(val compass: MixologyLevers.Compass, val size: Double) {
+        // the way the camera faces, as Camera.turn: facing west the needle's red half points right (0 degrees)
+        val turn get() = Math.toRadians(180 + compass.angle).toFloat()
+    }
+
+    // Reads the compass: where it was on the last look, or else anywhere, at a few sizes (it can be read with a size up to
+    // a fifth out). Null if it can't be read surely.
+    private fun findDial(px: LightBoxReader.PixelSource, last: Dial?): Dial? {
+        if (last != null) MixologyLevers.findCompass(px, last.size, last.compass)?.let { if (it.exact) return Dial(it, last.size) }
+        for (times in DIAL_SIZES) {
+            val size = px.height / 1080.0 * DIAL_USUAL * times
+            MixologyLevers.findCompass(px, size)?.let { if (it.exact) return Dial(it, size) }
+        }
+        return null
+    }
+    private const val DIAL_USUAL = 2.1      // the interface's size on the owner's phone (1080 pixels tall)
+    private val DIAL_SIZES = doubleArrayOf(1.0, 1.25, 0.8, 1.55, 0.65)
+
+    // What Watch has made out so far, look by look (the page's Watch; tested on the PC).
+    // The fixed mirrors: every look adds how gold each square's floor is (Plates), and the squares that are gold on average,
+    // over PLATE_LOOKS looks or more, have a mirror, four at the most, as every layout has four. One look can be wrong (its
+    // camera a square out, a statue's trim over the floor); over a few, the real ones stand out (December 2026: tried on five
+    // recordings, a wrong one showed for 15 of 1,278 seconds; taking the first two looks that agreed got a third of them a
+    // square off for good). One seen surely (PLATE_SURE, SURE_LOOKS) stays: fixed mirrors never move. And a square
+    // seen bare CLEAR_LOOKS times never gets one: gold there later is a mirror you've put down.
     // A look that makes out another room is only believed once ROOM_CHANGE_LOOKS looks in a row agree on it. Once the
     // room has settled (`locked`) a full read is only tried when the room stops fitting (a full read from deep in the
     // room, with the camera turned, can be sure of the wrong room several looks in a row: the owner's tries, October
@@ -75,6 +103,8 @@ object HetReader {
             private set
         var zoom = 0f                       // a square's width on screen at the first look of this layout
             private set
+        var dial: Dial? = null              // the game's compass, as last read
+            private set
         // the cracked walls (1 cracked, 0 smooth, -1 not known), voted on look by look like the squares: the first
         // look often comes while the walls are still rising and misreads some (the owner's recording of a round)
         val cracked: IntArray? get() = if (room < 0) null else IntArray(ToaPuzzles.HET_ROOMS[room].blocks.size) { i ->
@@ -84,9 +114,11 @@ object HetReader {
         private val crackVotes = IntArray(64)      // each wall's looks that saw it smooth, and cracked
         var looks = 0
             private set
-        private val fixedVotes = IntArray(N * N)
-        private val clearVotes = IntArray(N * N)
-        private val settled = ByteArray(N * N)    // 0 not yet, 1 a fixed mirror, 2 clear
+        private val goldSum = FloatArray(N * N)     // each square's gold and how much of it was seen, over all the looks,
+        private val seenSum = FloatArray(N * N)
+        private val seenLooks = IntArray(N * N)     // ...and how many looks saw it
+        private val clear = BooleanArray(N * N)     // seen bare often enough: never a fixed mirror
+        private val sure = LinkedHashSet<Int>()     // the fixed mirrors that stay
         private val facingVotes = IntArray(N * N * 4)   // the looks that saw each square's mirror face each way
         private val facingSettled = ByteArray(N * N) { -1 }   // each square's settled facing (-1 not yet)
         private var otherRoom = -1          // another room some looks in a row have made out, and how many
@@ -110,6 +142,7 @@ object HetReader {
         // Takes one of Watch's looks (HetReader.watchLook): a reading is added; walls seen down WALLS_DOWN_LOOKS looks in
         // a row clear what was known (the next layout is read afresh, any room); anything else is a lost look
         fun use(look: Look): Outcome {
+            look.dial?.let { dial = it }
             // Het's seal losing health: you're mining it, so the walls are down. The layout is forgotten at once, and
             // the next one is read when it rises (if the seal isn't broken)
             // (a drop has to show on two looks in a row: a beam or a hit splash over the bar can misread it once)
@@ -198,7 +231,8 @@ object HetReader {
         fun reset() {
             room = -1; camera = null; looks = 0; otherRoom = -1; otherLooks = 0; zoom = 0f; crackVotes.fill(0)
             gap = false; doubtLooks = 0
-            fixedVotes.fill(0); clearVotes.fill(0); settled.fill(0); facingVotes.fill(0); facingSettled.fill(-1)
+            goldSum.fill(0f); seenSum.fill(0f); seenLooks.fill(0); clear.fill(false); sure.clear(); fixed = emptyList()
+            facingVotes.fill(0); facingSettled.fill(-1)
         }
 
         // Another room made out (not this one): true once ROOM_CHANGE_LOOKS looks in a row have made it out
@@ -222,36 +256,25 @@ object HetReader {
             val crackedBefore = cracked
             val facingBefore = if (r.facing.isEmpty()) null else facing
             for (i in r.cracked.indices) if (r.cracked[i] >= 0 && i < crackVotes.size / 2) crackVotes[i * 2 + r.cracked[i]]++
-            val wall = walls[room]
             var changed = false
-            for (s in 0 until N * N) {
-                if (!inside[s] || wall[s] || s in r.unseen) continue
-                // (a square next to a mirror this look saw isn't counted clear: a mirror is sometimes read a square
-                // off, and that would have settled its real square clear for good: the owner's recording, 18,6)
-                if (s in r.fixedMirrors) fixedVotes[s]++
-                else if (r.fixedMirrors.none { near(it, s) }) clearVotes[s]++
-                r.facing[s]?.let { facing ->
-                    val f = facing.ordinal
-                    facingVotes[s * 4 + f]++
-                    val all = (0 until 4).sumOf { facingVotes[s * 4 + it] }
-                    if (facingSettled[s] < 0 && facingVotes[s * 4 + f] >= 2 && facingVotes[s * 4 + f] == all) {
-                        facingSettled[s] = f.toByte(); changed = true
-                    }
+            for ((s, facing) in r.facing) {
+                val f = facing.ordinal
+                facingVotes[s * 4 + f]++
+                val all = (0 until 4).sumOf { facingVotes[s * 4 + it] }
+                if (facingSettled[s] < 0 && facingVotes[s * 4 + f] >= 2 && facingVotes[s * 4 + f] == all) {
+                    facingSettled[s] = f.toByte(); changed = true
                 }
-                if (settled[s].toInt() != 0) continue
-                // the looks that saw a mirror on this square or one beside it
-                var f = 0
-                val x = s / N; val y = s % N
-                for (a in maxOf(0, x - 1)..minOf(N - 1, x + 1)) for (b in maxOf(0, y - 1)..minOf(N - 1, y + 1)) f += fixedVotes[a * N + b]
-                val c = clearVotes[s]
-                val need = if (behindCaster(s)) 3 else 2
-                val now = when {
-                    f >= 2 && f > c -> 1
-                    c >= need && (f == 0 || c > 2 * f) -> 2
-                    else -> 0
-                }
-                if (now != 0) { settled[s] = now.toByte(); changed = true }
             }
+            val unseenBefore = unseen.size
+            val plates = r.plates ?: platesOf(r)
+            // (a look that fits less well can have everything a square off)
+            if (r.score >= PLATE_SCORE) for (s in 0 until N * N) if (inside[s] && !walls[room][s] && plates.seen[s] >= PLATE_SEEN) {
+                goldSum[s] += plates.gold[s]; seenSum[s] += plates.seen[s]; seenLooks[s]++
+                if (seenLooks[s] >= CLEAR_LOOKS && gold(s) < BARE) clear[s] = true
+            }
+            val now = mirrors()
+            if (now != fixed) { fixed = now; changed = true }
+            if (unseen.size != unseenBefore) changed = true
             if (!changed && !cracked.contentEquals(crackedBefore)) changed = true
             if (!changed && facingBefore != null && facing != facingBefore) changed = true
             return changed
@@ -262,24 +285,35 @@ object HetReader {
 
         // What the next look needs to know (watchLook), copied: the look is worked on away from the screen while this
         // memory goes on changing
-        fun lookFrom() = LookFrom(room, camera, locked, lostLooks, zoom, seal)
+        fun lookFrom() = LookFrom(room, camera, locked, lostLooks, zoom, seal, dial)
 
-        // The fixed mirrors settled so far
-        // (two side by side are one mirror read a square off now and then: the one seen more often is kept. Behind the
-        // caster there's one fixed mirror in every layout, on the beam's line (the owner's recordings and the RuneLite-
-        // known raid, October 2026), read anywhere from 2,10 to 5,10: only the one seen most is kept there)
-        val fixed get() = (0 until N * N).filter { s -> settled[s].toInt() == 1 && !outvoted(s) }
+        // How gold a square's floor has been on average, of what was seen of it
+        private fun gold(s: Int) = if (seenSum[s] <= 0f) 0f else goldSum[s] / seenSum[s]
 
-        // Whether another settled fixed mirror beside this one (or behind the caster too, if this one is) was seen
-        // more often (or as often, on an earlier square): then that's the real one
-        private fun outvoted(s: Int): Boolean {
-            fun beats(o: Int) = o != s && settled[o].toInt() == 1 &&
-                (fixedVotes[o] > fixedVotes[s] || (fixedVotes[o] == fixedVotes[s] && o < s))
-            val x = s / N; val y = s % N
-            for (a in maxOf(0, x - 1)..minOf(N - 1, x + 1)) for (b in maxOf(0, y - 1)..minOf(N - 1, y + 1)) if (beats(a * N + b)) return true
-            if (behindCaster(s)) for (a in 2..5) for (b in 9..11) if (beats(a * N + b)) return true
-            return false
+        // The fixed mirrors made out so far, in order of their squares
+        var fixed: List<Int> = emptyList()
+            private set
+
+        // ...worked out again after a look: the sure ones, then the most golden squares (never two side by side, nor two
+        // behind the caster: that's one mirror seen a square off)
+        private fun mirrors(): List<Int> {
+            val out = ArrayList(sure)
+            for (s in (0 until N * N).filter { seenLooks[it] >= PLATE_LOOKS && !clear[it] && gold(it) >= PLATE_GOLD && it !in MIRROR_STARTS }
+                .sortedByDescending { gold(it) }) {
+                if (out.size >= FIXED_MIRRORS) break
+                if (out.any { near(it, s) || (behindCaster(it) && behindCaster(s)) }) continue
+                out.add(s)
+                if (gold(s) >= PLATE_SURE && seenLooks[s] >= SURE_LOOKS) sure.add(s)
+            }
+            return out.sorted()
         }
+
+        // A reading without plates (made up, for the tests): its mirrors all gold, the squares beside them not seen
+        private fun platesOf(r: Reading): Plates {
+            val seen = FloatArray(N * N) { s -> if (s in r.unseen || (s !in r.fixedMirrors && r.fixedMirrors.any { near(it, s) })) 0f else 1f }
+            return Plates(FloatArray(N * N) { if (it in r.fixedMirrors) 0.9f else 0f }, seen)
+        }
+
         // ...and which way they face: the settled facing, or else the way at least two thirds of the looks saw (else
         // not known: such a mirror is used only as a last resort, facing the way the map shows)
         val facing: Map<Int, ToaPuzzles.Facing> get() = fixed.mapNotNull { s ->
@@ -288,8 +322,11 @@ object HetReader {
             val best = votes.indices.maxByOrNull { votes[it] }!!
             if (votes[best] > 0 && votes[best] * 3 >= votes.sum() * 2) s to ToaPuzzles.Facing.entries[best] else null
         }.toMap()
-        // The open squares not settled yet (never seen, or seen only once with a mirror)
-        val unseen get() = if (room < 0) emptyList() else (0 until N * N).filter { inside[it] && !walls[room][it] && settled[it].toInt() == 0 }
+        // The open squares not known yet: seen fewer than twice (behind the caster three times), or gold, but not made out as
+        // a mirror (yet: after KNOWN_LOOKS looks it's something else, a statue's trim say)
+        val unseen: List<Int> get() = if (room < 0) emptyList() else (0 until N * N).filter { s ->
+            inside[s] && !walls[room][s] && !clear[s] && s !in fixed && (seenLooks[s] < (if (behindCaster(s)) 3 else 2) || (gold(s) >= BARE && seenLooks[s] < KNOWN_LOOKS))
+        }
     }
 
     const val SEAL_DROP = 0.02f         // a drop in the seal's health this big (out of 1) is a hit
@@ -309,11 +346,22 @@ object HetReader {
     const val ROOM_CHANGE_LOOKS = 3     // looks in a row that must agree on another room before Watch believes it...
     private const val ROOM_CHANGE_ZOOM = 0.15f  // ...each with the room's size on screen this close to the first read's
     const val MIN_WALLS_UP = 0.5f    // the share of the room's walls that must show standing (see wallsUp)
-    const val MIN_SCORE = 0.75f     // the right room scored 0.84-0.94 on the owner's screenshots; a 35° turned camera 0.60
+    const val MIN_SCORE = 0.8f      // following you, the room must fit this well (looks with the camera right: 0.9-1.0 mostly,
+                                    // deep in the room 0.8; with it wrong 0.75-0.89, on the owner's recordings)...
+    private const val HOPELESS = 0.4f       // a rough look that fits worse than this isn't looked at closer
+    private const val FRESH_SCORE = 0.86f    // ...and this well when it's found without knowing where you were,
+    private const val FAR_SCORE = 0.93f     // or further from where you were than you can have run
+    private const val MINING = 3f           // you mine Het's seal from this close to the room's middle, in squares
+    private const val RUN = 4f              // squares you can run in a second (3.3, and the spot found is a little out)
+    private const val ACROSS = 24f          // ...and the furthest you can be from where you were
+    private const val FLATTER = 0.25f       // how much a flatter camera counts against a fit (for each 1 of Camera.tilt): nearly
+                                            // everyone plays looking down as steeply as it goes, and a little flatter and
+                                            // bigger fits nearly as well
     const val MIN_MARGIN = 0.12f    // ... and beat the next best by 0.12 or more
     private const val N = ToaPuzzles.HET_SIZE
-    private const val BASE_SCALE = 28.8f    // a square's width in pixels at the room's middle (standard camera, 1080 tall)
-    private const val PERSPECTIVE = 0.018f  // how much smaller each square further away looks
+    private const val BASE_SCALE = 35.5f    // a square's width in pixels where you stand (zoomed out, 1080 tall)
+    private const val CAMERA_AWAY = 17.5f   // how far the game's camera is from you, in squares (see Camera)
+    private const val STEEPEST = 0.923f     // the steepest it looks down (67.3 degrees), as nearly everyone plays
     private const val MIN_SEEN = 80         // squares that must be seen (wall or floor) for a guess to count
 
     private const val CRACK_SHARE = 0.06f  // a wall with more very dark pixels than this is cracked: smooth walls showed
@@ -321,21 +369,28 @@ object HetReader {
     private const val FLOOR_SHADE = 88.0   // the floor's typical shade at the middle brightness setting (86-92 on the
                                            // owner's 50% screenshots; 64 at the lowest setting, 128 at the highest)
     private const val FLOOR_HIDDEN = 2f     // a floor point this many squares behind a wall is hidden by it (refine)
-    private const val SHADOW_BASE = 0.6f   // ...and behind the caster, with a mirror's disc above it (readFixedMirrors)
-    private const val MIRROR_BASE = 0.85f  // a mirror's base: its box is this much more gold than beside it (mirrors
-                                           // 0.90-1.0 on the owner's screenshots, the statues' and walls' gold 0.76 or less)
+    // The fixed mirrors (see Memory): how well a look must fit to count, how much of a square's floor it must see, how gold it must be
+    // on average, over how many looks; when it's sure; and when a square is bare
+    private const val PLATE_SCORE = 0.85f
+    private const val PLATE_SEEN = 0.35f
+    private const val PLATE_GOLD = 0.5f
+    private const val PLATE_LOOKS = 4
+    private const val PLATE_SURE = 0.6f
+    private const val SURE_LOOKS = 4
+    private const val BARE = 0.2f
+    private const val CLEAR_LOOKS = 4
+    private const val KNOWN_LOOKS = 8
+    private const val FIXED_MIRRORS = 4
     // where the three movable mirrors (A-frames) stand when the room starts (5,1, 5,19 and 19,15), and the squares
     // round them (an A-frame's base can read a square off)
     private val MIRROR_STARTS = listOf(5 to 1, 5 to 19, 19 to 15).flatMap { (x, y) ->
         (x - 1..x + 1).flatMap { a -> (y - 1..y + 1).map { b -> a * N + b } }
     }.toSet()
-    // The mirrors' discs, measured from the game's own models (.scratch/toa-helper/het-mirror-models.md): the disc's
-    // middle stands 2.09 squares above the floor. And where the game's camera is, seen from the side: about 6.6
-    // squares behind the square it looks at (the middle of the screen) and 15.8 above it (the same numbers fit the
-    // owner's phone screenshots best, and the desktop game's camera at its steepest)
+    // The mirrors' discs: how many squares up the disc's middle stands (2.09 in the game's own model,
+    // .scratch/toa-helper/het-mirror-models.md), and how high the part of it the reader finds shows: 1.6 to 1.9 for the four
+    // seen by eye behind the caster from the doorway, whose squares are known from other sides
     private const val DISC_HEIGHT = 2.09f
-    private const val CAMERA_BACK = 6.6f
-    private const val CAMERA_UP = 15.8f
+    private const val DISC_SHOWS = 1.75f
     private const val FACING_FIT = 0.5f      // a disc's shape must fit one way this well (0 = exactly; the owner's
                                              // screenshots fit 0.04-0.43)...
     private const val FACING_MARGIN = 0.4f   // ...and fit it this much better than the other way it could face
@@ -357,6 +412,18 @@ object HetReader {
     // the squares under the caster and the shielded statue (their slate plinths; Het's seal between them is pale)
     private fun isStatue(s: Int) = (s / N in 6..8 || s / N in 12..14) && s % N in 9..11
 
+    // The camera's sums, worked out once: a point of the floor `f` squares further away than the room's middle and `r` to
+    // its right is at (cx + (x - cx + size * r) / d, cy + (y - cy - size * tilt * f) / d) on screen, with d = 1 + far * f
+    // and (cx, cy) the middle of the screen
+    private class Lens(x: Float, y: Float, zoom: Float, tilt: Float, scale: Float, cx: Float, cy: Float) {
+        val flat = sqrt(maxOf(0f, 1 - tilt * tilt))                                  // the cosine of the angle it looks down
+        val size = scale * zoom - flat * (cy - y) / (tilt * CAMERA_AWAY)             // a square's width at the room's middle
+        val away = CAMERA_AWAY + flat * (cy - y) / (tilt * maxOf(size, 0.01f))       // how far the room's middle is from the camera
+        val far = flat / away
+        val ok get() = size > 1f && away > 3f       // (else the room's middle would be behind the camera)
+        val right = x - cx; val down = y - cy
+    }
+
     // A picture, sorted: each pixel's kind (stone, sand, other), wall shade and gold, at half size
     // (and the picture itself, with its brightness curve, for the mirrors' discs, which are read at full size)
     // (`power`: the brightness curve's, for the tests)
@@ -369,12 +436,11 @@ object HetReader {
     // and no new object is made for each point (the loops below look up thousands; a pair of numbers for each made
     // about 9,000 objects per unseenSquares). `at` sets x and y; `cell` then gives where that point is in the
     // half-size sorted picture (y * w + x), or -1 if it's off it.
-    private class Projection(g: Camera, scale: Float) {
-        private val cx = g.x; private val cy = g.y
+    private class Projection(g: Camera, scale: Float, width: Int, height: Int) {
+        private val cx = width / 2f; private val cy = height / 2f
+        private val lens = Lens(g.x, g.y, g.zoom, g.tilt, scale, cx, cy)
         private val fx = cos(g.turn); private val fy = sin(g.turn)
-        private val s = scale * g.zoom
         private val tilt = g.tilt
-        private val up = sqrt(maxOf(0f, 1 - g.tilt * g.tilt))
         var x = 0f
             private set
         var y = 0f
@@ -385,10 +451,9 @@ object HetReader {
             val dx = px - 10.5f; val dy = py - 10.5f
             val f = dx * fx + dy * fy
             val r = dx * fy - dy * fx
-            val d = 1 + PERSPECTIVE * f
-            x = cx + s * r / d
-            y = cy - s * tilt * f / d
-            if (z != 0f) y -= s * up * z / d
+            val d = maxOf(1 + lens.far * f - z * tilt / lens.away, 0.05f)
+            x = cx + (lens.right + lens.size * r) / d
+            y = cy + (lens.down - lens.size * (tilt * f + lens.flat * z)) / d
             return this
         }
 
@@ -429,15 +494,25 @@ object HetReader {
 
     // `room`: only this room is looked for (Watch, once it knows the room, after a quick look lost it: the camera turned
     // too fast to follow). Then the reading is null unless the room fits well.
-    fun read(px: LightBoxReader.PixelSource, room: Int = -1): Reading? {
+    // `turn`: the way the camera faces, from the compass (Dial.turn), if it could be read: then only that way is tried.
+    // (Without it a room can be taken for one facing another way: turned half round they look much the same, and a part of
+    // one fits almost anything.)
+    fun read(px: LightBoxReader.PixelSource, room: Int = -1, turn: Float? = null): Reading? {
         val pic = sortPixels(px)
-        val kind = pic.kind; val w = pic.w; val h = pic.h; val k = pic.k
-        val (mx, my) = floorMiddle(kind, w, h) ?: return null
-        // A wide look first (every other floor square, the camera facing every way round, shared out between the
-        // phone's processor cores); then a closer look around the best room's camera
-        val search = wideSearch(kind, w, h, BASE_SCALE * k, steps(mx - 120 * k, mx + 120 * k, 24 * k),
-            steps(my - 160 * k, my + 160 * k, 24 * k), steps(0f, 352f, 8f).map { Math.toRadians(it.toDouble()).toFloat() },
-            steps(0.7f, 1.3f, 0.1f), listOf(0.6f, 0.73f, 0.86f))
+        return read(pic, wideLook(pic, turn), room)
+    }
+
+    // A wide look (every other floor square, the camera facing every way round unless the compass was read, shared out
+    // between the phone's processor cores), trying every spot you could be standing on
+    private fun wideLook(pic: Picture, turn: Float?): Search {
+        val turns = if (turn != null) listOf(turn - TURN_STEP, turn, turn + TURN_STEP)
+            else steps(0f, 352f, 8f).map { Math.toRadians(it.toDouble()).toFloat() }
+        return wideSearch(pic.kind, pic.w, pic.h, pic.scale, SPOTS, turns, if (turn != null) ZOOMS else ZOOMS.filter { it in 0.75f..1.3f },
+            listOf(STEEPEST, 0.86f, 0.77f))
+    }
+
+    // ...then a closer look around the best room's camera (or `room`'s)
+    private fun read(pic: Picture, search: Search, room: Int): Reading? {
         if (room >= 0) return readAs(pic, search, room, true)
         // the best room of the wide look first; if its camera doesn't hold up (its walls not standing, or no room clearly
         // best), the runner-up's camera (on the owner's recording of 26 October 2026, a new layout of room 2 seen whole
@@ -448,19 +523,30 @@ object HetReader {
         return readAs(pic, search, order[1], false)?.takeIf { it.sure } ?: best
     }
 
+    // A tilt, and one step flatter and steeper (never steeper than the game allows)
+    private fun tilts(tilt: Float, step: Float) = listOf(tilt - step, tilt, tilt + step).map { minOf(it, STEEPEST) }.distinct()
+
+    // How far you can zoom in and out (0.7 to 2.3 times the usual, in steps of a twelfth), and the spots you can stand on: the
+    // room's floor, and the way in from the east, where Watch is started
+    private val ZOOMS = generateSequence(0.7f) { it * 1.085f }.takeWhile { it < 2.35f }.toList()
+    private val SPOTS = (0..23).flatMap { x -> (0 until N).filter { y -> if (x < N) ToaPuzzles.isHetFloor(x, y) else y in 9..11 }.map { y -> x + 0.5f to y + 0.5f } }
+
+    private const val TURN_STEP = 0.05f     // 3 degrees: the compass is read to a degree or two
+
     // The rest of read, from the wide look's camera for `first`: closer looks round it, then (unless `only`) every room
     // scored with that one camera
     private fun readAs(pic: Picture, search: Search, first: Int, only: Boolean): Reading? {
         val kind = pic.kind; val w = pic.w; val h = pic.h; val k = pic.k
         val g = search.bestGuess[first] ?: return null
-        search.run(steps(g.x - 20 * k, g.x + 20 * k, 5 * k), steps(g.y - 20 * k, g.y + 20 * k, 5 * k),
-            steps(g.turn - 0.0524f, g.turn + 0.0524f, 0.0262f), steps(g.zoom - 0.06f, g.zoom + 0.06f, 0.03f),
-            listOf(g.tilt - 0.05f, g.tilt, g.tilt + 0.05f), only = first)
+        if (search.best[first] < HOPELESS) return null
+        // (a search of its own: the wide look is used again for another room)
+        @Suppress("NAME_SHADOWING") val search = Search(kind, w, h, pic.scale)
+        closeSearch(search, g, k, first)
         // and a finer one still (the crack check needs the camera close: its points are through each wall)
-        fineSearch(search, search.bestGuess[first]!!, k, first)
+        fineSearch(search, search.bestGuess[first] ?: return null, k, first)
         if (only) {
             val g1 = search.bestGuess[first]!!
-            return if (search.best[first] < MIN_SCORE) null else finish(pic, first, g1, search.best[first], 1f).takeIf { it.sure }
+            return if (search.best[first] < FAR_SCORE) null else finish(pic, first, g1, search.best[first], 1f).takeIf { it.sure }
         }
         // It's one picture, so one camera: every room is scored with that camera (allowing only a nudge). Letting each
         // room find its own camera let a wrong room shift it until a few of its thin walls lined up with real ones.
@@ -476,13 +562,15 @@ object HetReader {
     // One of Watch's looks: what it read (null if nothing), and if not, whether the walls are down (and where the
     // camera was found then, to keep following it); and how much health Het's seal has left (0-1, null: not on screen).
     // `bareFit`, `walledFit`: how well the room with no walls and with its walls fitted, when followLook lost the room
-    // (for the tests)
+    // (for the tests). `dial`: the compass, if it could be read.
     class Look(val reading: Reading?, val wallsDown: Boolean, val camera: Camera? = null, val seal: Float? = null,
-               val bareFit: Float = 0f, val walledFit: Float = 0f)
+               val bareFit: Float = 0f, val walledFit: Float = 0f, val dial: Dial? = null)
 
     // What Watch knew when it took a picture (Memory.lookFrom): the room, the last camera, whether the room is settled,
-    // the looks in a row that lost it, a square's width at the first look (`zoom`) and Het's seal's health (`seal`)
-    class LookFrom(val room: Int, val camera: Camera?, val locked: Boolean, val lost: Int, val zoom: Float, val seal: Float)
+    // the looks in a row that lost it, a square's width at the first look (`zoom`), Het's seal's health (`seal`) and the
+    // compass (`dial`)
+    class LookFrom(val room: Int, val camera: Camera?, val locked: Boolean, val lost: Int, val zoom: Float, val seal: Float,
+                   val dial: Dial? = null)
 
     // Watch's look at one picture (on any thread), from what Watch knew when it took it (LookFrom): the quick look
     // round the last camera (which also tells when the walls are down). If that lost it:
@@ -499,16 +587,21 @@ object HetReader {
         val zoom = from.zoom; val sealBefore = from.seal
         val seal = sealHealth(px)
         if (seal != null && sealBefore >= 0f && seal < sealBefore - SEAL_DROP) return Look(null, false, seal = seal)
+        val dial = findDial(px, from.dial)
+        val turn = dial?.turn
         var bare = 0f; var walled = 0f
+        val pic = sortPixels(px)
         if (room >= 0 && camera != null) {
-            val f = followLook(px, room, camera, zoom)
-            if (f.reading != null || f.wallsDown) return Look(f.reading, f.wallsDown, f.camera, seal)
+            val f = followLook(pic, room, camera, zoom, turn, lost)
+            // (with Het's seal's bar on screen, that tells when you're mining, for sure: a bare floor is only believed without)
+            if (f.reading != null || (f.wallsDown && seal == null)) return Look(f.reading, f.wallsDown, f.camera, seal, dial = dial)
             bare = f.bareFit; walled = f.walledFit
         }
-        fun look(r: Reading?) = Look(r, false, seal = seal, bareFit = bare, walledFit = walled)
-        if (!locked) return look(read(px)?.takeIf { it.sure })
-        read(px, room)?.let { return look(it) }
-        return look(if (lost >= 2) read(px)?.takeIf { it.sure } else null)
+        fun look(r: Reading?) = Look(r, false, seal = seal, bareFit = bare, walledFit = walled, dial = dial)
+        val wide = wideLook(pic, turn)
+        if (!locked) return look(read(pic, wide, -1)?.takeIf { it.sure && it.score >= FRESH_SCORE })
+        read(pic, wide, room)?.let { return look(it) }
+        return look(if (lost >= 2) read(pic, wide, -1)?.takeIf { it.sure && it.score >= FAR_SCORE } else null)
     }
 
     // How much health Het's seal has left (0-1), from its bar at the top left of the game's screen ("Het's Seal",
@@ -555,7 +648,7 @@ object HetReader {
 
     // While watching (the page's Watch): the room is known and the camera was found a moment ago, so only a small
     // search round it is needed (the camera follows you smoothly as you walk), several times quicker than read.
-    // `camera` is the last Reading's. No reading if the room doesn't fit well any more (lost: read it afresh next time).
+    // `last` is the last Reading's camera. No reading if the room doesn't fit well any more (lost: read it afresh next time).
     // It also tells when the room's walls are down: after the beam reaches the statue the walls and mirrors
     // sink away while you mine the obelisk, and if it isn't destroyed a new layout rises. Round the last camera the
     // room is tried as it is and with no walls at all: the walls are down when the bare one fits well and clearly
@@ -563,56 +656,93 @@ object HetReader {
     // room fits almost any view, some camera putting only floor on screen (the owner's recording of a whole round,
     // October 2026). While they're down the camera is followed on the bare floor. `firstZoom`: a square's width on screen
     // when the room was first read (0: not known); the bare room must be seen at about that size (squeezed smaller, it
-    // fits the bare patches of floor between the walls)
-    fun followLook(px: LightBoxReader.PixelSource, room: Int, camera: Camera, firstZoom: Float): Look {
-        val pic = sortPixels(px)
+    // fits the bare patches of floor between the walls). `turn`: the way the camera faces now, from the compass, if it
+    // could be read: the room is then looked for facing that way, from every spot you can have run to since the
+    // last look that read it (`lost` looks before this one didn't).
+    fun followLook(px: LightBoxReader.PixelSource, room: Int, last: Camera, firstZoom: Float, turn: Float? = null, lost: Int = 0) =
+        followLook(sortPixels(px), room, last, firstZoom, turn, lost)
+    private fun followLook(pic: Picture, room: Int, last: Camera, firstZoom: Float, turn: Float?, lost: Int): Look {
+        val px = pic.px
         val k = pic.k
         // a rough look first (every other square), then a close one
-        val rough = Search(pic.kind, pic.w, pic.h, BASE_SCALE * k, everyOther = true, rooms = listOf(walls[room], NO_WALLS), statues = true)
-        val zoom = camera.zoom
-        rough.run(steps(camera.x - 40 * k, camera.x + 40 * k, 10 * k), steps(camera.y - 40 * k, camera.y + 40 * k, 10 * k),
-            steps(camera.turn - 0.07f, camera.turn + 0.07f, 0.035f), listOf(zoom - 0.05f, zoom, zoom + 0.05f),
-            listOf(camera.tilt - 0.04f, camera.tilt, camera.tilt + 0.04f))
-        rough.bestGuess[0]?.let { g0 -> followRoom(pic, room, g0)?.let { return Look(it, false) } }
+        fun search() = Search(pic.kind, pic.w, pic.h, BASE_SCALE * k, everyOther = true, rooms = listOf(walls[room], NO_WALLS), statues = true)
+        var rough = search()
+        val here = floorPoint(last, BASE_SCALE * k, px.width / 2f, px.height / 2f, px)
+        if (turn != null && here != null) {
+            // everywhere you can have run to in a second, zoomed in or out (further away some spot fits a little by chance:
+            // the wide look sees to that, asking for a better fit)
+            val tilts = listOf(STEEPEST, last.tilt).distinct()
+            fun spots(reach: Float) = steps(-reach, reach, 0.8f).flatMap { a -> steps(-reach, reach, 0.8f).map { b -> here.first + a to here.second + b } }
+                .filter { (x, y) -> SPOTS.any { (a, b) -> abs(a - x) <= 0.5f && abs(b - y) <= 0.5f } }
+            rough.stand(spots(RUN), turn, ZOOMS, tilts)
+            if (rough.best[0] >= HOPELESS) rough.bestGuess[0]?.let { g0 -> followRoom(pic, room, g0)?.let { return Look(it, false) } }
+            // not the room: are its walls down? Then you're mining the seal, right beside it in the middle of the room.
+            // (Tried only from there, and at about the zoom the room was first read at: close up, or from the sides, a
+            // bare room fits any patch of floor.)
+            rough = search()
+            if (firstZoom > 0f) rough.stand(spots(minOf(RUN * (lost + 1), ACROSS)).filter { (x, y) -> abs(x - 10.5f) <= MINING && abs(y - 10.5f) <= MINING }, turn,
+                listOf(0.9f, 1f, 1.1f).map { it * firstZoom / (BASE_SCALE * k) }, tilts)
+        } else {
+            rough.run(steps(last.x - 40 * k, last.x + 40 * k, 10 * k), steps(last.y - 40 * k, last.y + 40 * k, 10 * k),
+                steps(last.turn - 0.07f, last.turn + 0.07f, 0.035f), listOf(last.zoom - 0.05f, last.zoom, last.zoom + 0.05f),
+                tilts(last.tilt, 0.04f))
+            if (rough.best[0] >= HOPELESS) rough.bestGuess[0]?.let { g0 -> followRoom(pic, room, g0)?.let { return Look(it, false) } }
+        }
         val bare = rough.best[1]; val walled = rough.best[0]
         val g = rough.bestGuess[1]
-        val sameZoom = firstZoom <= 0f || g == null || abs(focusZoom(g, BASE_SCALE * k, pic.px.height) / firstZoom - 1) <= DOWN_ZOOM
+        val sameZoom = firstZoom <= 0f || g == null || abs(g.zoom * BASE_SCALE * k / firstZoom - 1) <= DOWN_ZOOM
         if (g != null && sameZoom && wallsDown(pic, room, g, bare, walled))
             return Look(null, true, g, bareFit = bare, walledFit = walled)
         return Look(null, false, bareFit = bare, walledFit = walled)
+    }
+
+    // The camera that looks at a spot of the room (in squares)
+    private fun lookingAt(x: Float, y: Float, zoom: Float, tilt: Float, turn: Float, scale: Float, cx: Float, cy: Float): Camera {
+        val dx = 10.5f - x; val dy = 10.5f - y       // the room's middle, from there
+        val f = dx * cos(turn) + dy * sin(turn); val r = dx * sin(turn) - dy * cos(turn)
+        val size = scale * zoom / (1 + sqrt(maxOf(0f, 1 - tilt * tilt)) * f / CAMERA_AWAY)
+        return Camera(cx + size * r, cy - size * tilt * f, zoom, tilt, turn)
     }
 
     // The close look of follow, from the rough one's camera
     private fun followRoom(pic: Picture, room: Int, g0: Camera): Reading? {
         val k = pic.k
         val search = Search(pic.kind, pic.w, pic.h, BASE_SCALE * k)
-        search.run(steps(g0.x - 10 * k, g0.x + 10 * k, 5 * k), steps(g0.y - 10 * k, g0.y + 10 * k, 5 * k),
-            listOf(g0.turn - 0.0175f, g0.turn, g0.turn + 0.0175f), listOf(g0.zoom - 0.025f, g0.zoom, g0.zoom + 0.025f),
-            listOf(g0.tilt - 0.02f, g0.tilt, g0.tilt + 0.02f), only = room)
+        closeSearch(search, g0, k, room)
+        if (search.best[room] < MIN_SCORE - 0.1f) return null
         fineSearch(search, search.bestGuess[room] ?: return null, k, room)
         val g2 = search.bestGuess[room] ?: return null
         if (search.best[room] < MIN_SCORE) return null
         return finish(pic, room, g2, search.best[room], 1f).takeIf { it.sure }
     }
 
+    // A closer look round a wide look's camera, which is at most half a square, a few degrees and a step of zoom out
+    private fun closeSearch(search: Search, g: Camera, k: Float, room: Int) {
+        val near = 0.6f * BASE_SCALE * k * g.zoom
+        search.run(steps(g.x - near, g.x + near, near / 4), steps(g.y - near, g.y + near, near / 4),
+            steps(g.turn - 0.035f, g.turn + 0.035f, 0.0175f), listOf(0.95f, 0.975f, 1f, 1.025f, 1.05f).map { it * g.zoom },
+            tilts(g.tilt, 0.03f), only = room)
+    }
+
     // The last, finest step of the camera search round `g`, for one room
     private fun fineSearch(search: Search, g: Camera, k: Float, room: Int) =
         search.run(steps(g.x - 6 * k, g.x + 6 * k, 2 * k), steps(g.y - 6 * k, g.y + 6 * k, 2 * k),
             steps(g.turn - 0.0175f, g.turn + 0.0175f, 0.00873f), steps(g.zoom - 0.02f, g.zoom + 0.02f, 0.01f),
-            listOf(g.tilt - 0.02f, g.tilt, g.tilt + 0.02f), only = room)
+            tilts(g.tilt, 0.02f), only = room)
 
     // The rest of a reading, once the room and its camera are found: cracked walls, the finer camera, the fixed
     // mirrors and the squares that can't be seen
     private fun finish(pic: Picture, room: Int, g2: Camera, score: Float, margin: Float): Reading {
         val cracked = readCracks(ToaPuzzles.HET_ROOMS[room], g2, pic)
         val g3 = refine(pic, room, g2)
-        val fixed = readFixedMirrors(room, g3, pic)
+        val plates = readPlates(room, g3, pic)
+        val fixed = (0 until N * N).filter { s -> plates.seen[s] >= PLATE_SEEN && plates.gold[s] >= PLATE_GOLD * plates.seen[s] && s !in MIRROR_STARTS }
         val unseen = unseenSquares(room, g3, pic).filter { it !in fixed }
         // the room's walls must be standing: with them down (before they rise, or after the beam reached the statue),
         // the bare floor fits the room with the fewest walls well
         val up = wallsUp(room, g3, pic)
         return Reading(room, if (up < MIN_WALLS_UP) 0f else score, margin, cracked, fixed, unseen, g3,
-            readFacings(g3, fixed, pic), focusZoom(g3, pic.scale, pic.px.height), up, pic.power)
+            readFacings(g3, fixed, pic), g3.zoom * pic.scale, up, pic.power, plates)
     }
 
     // A finer fit of the floor, once the room is known. The search above looks only at each square's middle and
@@ -646,20 +776,24 @@ object HetReader {
         // (Projection's sums, written out here: this runs for thousands of points on hundreds of cameras)
         fun score(c: Camera): Float {
             val cf = cos(c.turn); val sf = sin(c.turn)
-            val s = scale * c.zoom
+            val mx = w.toFloat(); val my = h.toFloat()      // (the middle of the full-size picture)
+            val lens = Lens(c.x, c.y, c.zoom, c.tilt, scale, mx, my)
+            if (!lens.ok) return -9f
+            val s = lens.size
             var sum = 0; var seen = 0
             for (i in px.indices) {
                 val dx = px[i] - 10.5f; val dy = py[i] - 10.5f
                 val f = dx * cf + dy * sf; val r = dx * sf - dy * cf
-                val d = 1 + PERSPECTIVE * f
-                val ix = floor((c.x + s * r / d) / 2).toInt(); val iy = floor((c.y - s * c.tilt * f / d) / 2).toInt()
+                val d = 1 + lens.far * f
+                if (d < 0.05f) continue
+                val ix = floor((mx + (lens.right + s * r) / d) / 2).toInt(); val iy = floor((my + (lens.down - s * c.tilt * f) / d) / 2).toInt()
                 if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue
                 val kd = kind[iy * w + ix]
                 if (kd == OTHER) continue
                 seen++
                 sum += if ((kd == STONE) == want[i]) 1 else -1
             }
-            return if (seen < MIN_SEEN * 8) -9f else sum.toFloat() / seen
+            return if (seen < MIN_SEEN * 8) -9f else sum.toFloat() / seen - FLATTER * (STEEPEST - c.tilt)
         }
         val k = h * 2 / 1080f
         var best = g; var bestScore = score(best)
@@ -674,90 +808,44 @@ object HetReader {
         val none = listOf(0f)
         // up and down, tilt and zoom together (they trade off against each other), then sideways and the turn, then
         // all of them a little
-        tryAll(none, steps(-12 * k, 24 * k, 2 * k), listOf(0.96f, 0.98f, 1f, 1.02f), steps(g.tilt - 0.09f, g.tilt + 0.09f, 0.03f), none)
+        tryAll(none, steps(-12 * k, 24 * k, 2 * k), listOf(0.96f, 0.98f, 1f, 1.02f),
+            steps(g.tilt - 0.09f, g.tilt + 0.09f, 0.03f).map { minOf(it, STEEPEST) }.distinct(), none)
         tryAll(steps(-9 * k, 9 * k, 3 * k), none, none.map { 1f }, listOf(best.tilt), listOf(-0.01f, 0f, 0.01f))
-        tryAll(steps(-2 * k, 2 * k, 1 * k), steps(-3 * k, 3 * k, 1 * k), listOf(0.99f, 1f, 1.01f), listOf(best.tilt - 0.01f, best.tilt, best.tilt + 0.01f), none)
+        tryAll(steps(-2 * k, 2 * k, 1 * k), steps(-3 * k, 3 * k, 1 * k), listOf(0.99f, 1f, 1.01f), tilts(best.tilt, 0.01f), none)
         return best
     }
 
-    // The fixed mirrors. Every mirror stands on a square gold plate with something solid on it: a fixed mirror's cone,
-    // or the foot of a movable mirror's A-frame. So at each open floor square (the finer camera puts the floor within
-    // about a third of a square) a small box just above where its plate would be is looked for that is mostly gold
-    // while the same height a little to each side isn't (that leaves out the long gold trim along the walls); the
-    // box is nudged about by up to half a square to find the best spot. The three movable mirrors always start on
-    // the same three squares, in every room (the owner's screenshots and RuneLite, October 2026), so those are left
-    // out (so the reading is for a room as you walk in, before anyone moves them).
-    // The spot found is the plate's near half, so its square is found from a point 0.4 of a square further on.
-    // Behind the caster (seen from the doorway, the squares just west of it, where every way starts) a mirror's base is
-    // half hidden by the statue: there a weaker base counts too (SHADOW_BASE), if a mirror's disc shows above it (the
-    // caster's own gold has none). The owner's recording of 26 October 2026: a fixed mirror there scored 0.68-0.86.
-    private fun readFixedMirrors(room: Int, g: Camera, pic: Picture): List<Int> {
-        val gold = pic.gold; val w = pic.w; val h = pic.h; val scale = pic.scale
-        val screen = Projection(g, scale)
-        val wall = walls[room]
-        // running totals, so any box's gold count is four lookups
-        val sum = IntArray((w + 1) * (h + 1))
-        for (y in 0 until h) {
-            var row = 0
-            for (x in 0 until w) {
-                if (gold[y * w + x]) row++
-                sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row
-            }
-        }
-        // the share of gold in a box of the full-size picture
-        fun box(x0: Float, y0: Float, x1: Float, y1: Float): Float {
-            val a = (x0 / 2).toInt().coerceIn(0, w); val b = (x1 / 2).toInt().coerceIn(0, w)
-            val c = (y0 / 2).toInt().coerceIn(0, h); val d = (y1 / 2).toInt().coerceIn(0, h)
-            if (b <= a || d <= c) return 0f
-            val n = sum[d * (w + 1) + b] - sum[c * (w + 1) + b] - sum[d * (w + 1) + a] + sum[c * (w + 1) + a]
-            return n.toFloat() / ((b - a) * (d - c))
-        }
-        val fx = cos(g.turn); val fy = sin(g.turn)
-        val found = HashMap<Int, Float>()   // each square found, and how clearly
+    // How gold each square's floor is. Every mirror stands on a square gold plate as big as its square: the fixed ones, with a
+    // cone on it, and the ones you carry, on two thin legs (those start on the same three squares in every room, MIRROR_STARTS).
+    // 36 points of each square are looked up.
+    // From the doorway the caster hides the squares behind it, where the beam starts, and the gold there is its own or a
+    // mirror's further up. So these don't count as seen from there, but a mirror's disc shows above the caster: it shows
+    // DISC_SHOWS up, so where it's seen tells which square it's on.
+    private fun readPlates(room: Int, g: Camera, pic: Picture): Plates {
+        val screen = Projection(g, pic.scale, pic.px.width, pic.px.height)
+        val out = Plates(FloatArray(N * N), FloatArray(N * N))
+        val you = floorPoint(g, pic.scale, pic.px.width / 2f, pic.px.height / 2f, pic.px)
+        val casterHides = you != null && you.first > 8 && cos(g.turn) < -0.75f && abs(you.second - 10.5f) < 4
         for (s in 0 until N * N) {
-            if (!inside[s] || wall[s]) continue
-            screen.at(s / N + 0.5f, s % N + 0.5f, 0f)
-            val mx = screen.x; val my = screen.y
-            val sq = abs(screen.at(s / N + 0.5f + fy, s % N + 0.5f - fx, 0f).x - mx)     // a square's width on screen here
-            var best = 0f; var bx = 0f; var by = 0f
-            for (oy in -6..6) for (ox in -4..4) {
-                val x = mx + ox * 0.1f * sq; val y = my + oy * 0.075f * sq
-                val top = y - 0.55f * sq; val bottom = y - 0.1f * sq
-                val middle = box(x - 0.3f * sq, top, x + 0.3f * sq, bottom)
-                val side = maxOf(box(x - 0.9f * sq, top, x - 0.55f * sq, bottom), box(x + 0.55f * sq, top, x + 0.9f * sq, bottom))
-                if (middle - side > best) { best = middle - side; bx = x; by = y }
+            if (!inside[s] || walls[room][s] || (casterHides && s / N <= 5 && s % N in 9..11)) continue
+            var gold = 0; var sand = 0
+            for (i in 0..5) for (j in 0..5) {
+                val c = screen.at(s / N + 0.1f + 0.16f * i, s % N + 0.1f + 0.16f * j, 0f).cell(pic.w, pic.h)
+                if (c < 0) continue
+                if (pic.gold[c]) gold++ else if (pic.kind[c] == SAND) sand++
             }
-            if (best < MIRROR_BASE) {
-                if (best < SHADOW_BASE || !behindCaster(s)) continue
-                val top = screen.at(s / N + 0.5f, s % N + 0.5f, 4.5f).y
-                val bottom = screen.at(s / N + 0.5f, s % N + 0.5f, 0.9f).y
-                val disc = findDisc(pic, (bx - 0.8f * sq).toInt(), top.toInt(), (bx + 0.8f * sq).toInt(), bottom.toInt(),
-                    (0.04f * sq * sq).toInt()) ?: continue
-                // ...and the disc is the one above this square, not a mirror's further back (it shows above the nearer
-                // squares too): of the squares behind the caster, this is the one whose disc would be nearest it
-                val nearest = (2..5).flatMap { x -> (9..11).map { y -> x * N + y } }.minByOrNull { q ->
-                    screen.at(q / N + 0.5f, q % N + 0.5f, DISC_HEIGHT)
-                    (screen.x - disc.x) * (screen.x - disc.x) + (screen.y - disc.y) * (screen.y - disc.y)
-                }
-                if (nearest != s) continue
-            }
-            val spot = floorPoint(g, scale, bx, by) ?: continue
-            val x = floor(spot.first + 0.4f * fx).toInt(); val y = floor(spot.second + 0.4f * fy).toInt()
-            if (x !in 0 until N || y !in 0 until N) continue
-            val sq2 = x * N + y
-            if (!inside[sq2] || wall[sq2] || sq2 in MIRROR_STARTS) continue
-            if (best > (found[sq2] ?: 0f)) found[sq2] = best
+            out.gold[s] = gold / 36f; out.seen[s] = (gold + sand) / 36f
         }
-        // One mirror is sometimes found on two squares side by side (its base spans the line between them): only the
-        // clearer one is kept (the owner's recording, October 2026: 7,18 and 7,19; fixed mirrors next to each other
-        // weren't seen in any raid)
-        return found.keys.filter { s ->
-            val x = s / N; val y = s % N
-            listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1).none { (a, b) ->
-                val o = (x + a) * N + (y + b)
-                x + a in 0 until N && y + b in 0 until N && (found[o] ?: -1f).let { it > found[s]!! || (it == found[s]!! && o < s) }
+        if (casterHides) {
+            val near = screen.at(6f, 10.5f, DISC_SHOWS); val x = near.x; val bottom = near.y
+            val sq = abs(screen.at(6f, 11.5f, DISC_SHOWS).x - x)
+            val top = screen.at(2f, 10.5f, DISC_SHOWS + 0.5f).y
+            findDisc(pic, (x - 0.8f * sq).toInt(), top.toInt(), (x + 0.8f * sq).toInt(), bottom.toInt(), (0.04f * sq * sq).toInt())?.let { disc ->
+                val s = (2..5).minByOrNull { abs(screen.at(it + 0.5f, 10.5f, DISC_SHOWS).y - disc.y) }!! * N + 10
+                out.gold[s] = 0.9f; out.seen[s] = 1f
             }
-        }.sorted()
+        }
+        return out
     }
 
     // Which way each fixed mirror faces, from its disc: a flat round mirror standing on edge, high above the cone. Its
@@ -772,11 +860,12 @@ object HetReader {
     // other places and from the north side.
     private fun readFacings(g: Camera, fixed: List<Int>, pic: Picture): Map<Int, ToaPuzzles.Facing> {
         val px = pic.px; val scale = pic.scale
-        val screen = Projection(g, scale)
+        val screen = Projection(g, scale, pic.px.width, pic.px.height)
         val out = HashMap<Int, ToaPuzzles.Facing>()
         val fx = cos(g.turn); val fy = sin(g.turn)
-        val focus = floorPoint(g, scale, px.width / 2f, px.height / 2f) ?: return out
-        val camX = focus.first - fx * CAMERA_BACK; val camY = focus.second - fy * CAMERA_BACK
+        val focus = floorPoint(g, scale, px.width / 2f, px.height / 2f, px) ?: return out
+        val back = CAMERA_AWAY * sqrt(maxOf(0f, 1 - g.tilt * g.tilt))
+        val camX = focus.first - fx * back; val camY = focus.second - fy * back
         for (s in fixed) {
             val x = s / N + 0.5f; val y = s % N + 0.5f
             val mx = screen.at(x, y, 0f).x
@@ -791,7 +880,7 @@ object HetReader {
             val dist = sqrt(vx * vx + vy * vy)
             if (dist < 0.5f) continue
             vx /= dist; vy /= dist
-            val down = atan2(CAMERA_UP - DISC_HEIGHT, dist)
+            val down = atan2(CAMERA_AWAY * g.tilt - DISC_HEIGHT, dist)
             var best = -1; var bestFit = 9f; var nextFit = 9f
             for (f in 0 until 4) {
                 // the way it faces: north-east, south-east, south-west, north-west
@@ -884,7 +973,7 @@ object HetReader {
 
     // ...as counts: the wall squares that show stone, and those that show sandy floor
     private fun wallPoints(room: Int, g: Camera, pic: Picture): Pair<Int, Int> {
-        val screen = Projection(g, pic.scale)
+        val screen = Projection(g, pic.scale, pic.px.width, pic.px.height)
         var stone = 0; var sand = 0
         for (s in 0 until N * N) {
             if (!walls[room][s] || !inside[s]) continue
@@ -901,7 +990,7 @@ object HetReader {
     // instead of every 2 (they're no longer drawn on the map).
     private fun unseenSquares(room: Int, g: Camera, pic: Picture): List<Int> {
         val kind = pic.kind; val gold = pic.gold
-        val screen = Projection(g, pic.scale)
+        val screen = Projection(g, pic.scale, pic.px.width, pic.px.height)
         val wall = walls[room]
         val out = ArrayList<Int>()
         for (s in 0 until N * N) {
@@ -917,22 +1006,14 @@ object HetReader {
         return out
     }
 
-    // A square's width on screen at the middle of the screen, where the camera looks (at you): the game's camera
-    // always stands the same way back from you, so this stays the same until you zoom, whichever way it faces
-    private fun focusZoom(g: Camera, scale: Float, height: Int): Float {
-        val t = (g.y - height / 2f) / (scale * g.zoom * g.tilt)
-        if (1 - PERSPECTIVE * t <= 0) return 0f
-        val f = t / (1 - PERSPECTIVE * t)
-        return scale * g.zoom / (1 + PERSPECTIVE * f)
-    }
-
     // The point of the floor under a point of the full-size picture (the camera's sums run backwards)
-    private fun floorPoint(g: Camera, scale: Float, sx: Float, sy: Float): Pair<Float, Float>? {
-        val s = scale * g.zoom
-        val t = (g.y - sy) / (s * g.tilt)                 // f / (1 + PERSPECTIVE f)
-        if (1 - PERSPECTIVE * t <= 0) return null
-        val f = t / (1 - PERSPECTIVE * t)
-        val r = (sx - g.x) * (1 + PERSPECTIVE * f) / s
+    private fun floorPoint(g: Camera, scale: Float, sx: Float, sy: Float, px: LightBoxReader.PixelSource): Pair<Float, Float>? {
+        val cx = px.width / 2f; val cy = px.height / 2f
+        val lens = Lens(g.x, g.y, g.zoom, g.tilt, scale, cx, cy)
+        val below = (sy - cy) * lens.far + lens.size * g.tilt
+        if (!lens.ok || below <= 0) return null
+        val f = (lens.down - (sy - cy)) / below
+        val r = ((sx - cx) * (1 + lens.far * f) - lens.right) / lens.size
         val fx = cos(g.turn); val fy = sin(g.turn)
         return (10.5f + f * fx + r * fy) to (10.5f + f * fy - r * fx)
     }
@@ -941,7 +1022,7 @@ object HetReader {
     // near the floor to near its top) are looked up in the picture, and a wall whose stone is more than CRACK_SHARE
     // very dark is cracked (the cracks are near black; smooth walls have none that dark)
     private fun readCracks(room: ToaPuzzles.HetRoom, g: Camera, pic: Picture): IntArray {
-        val screen = Projection(g, pic.scale)
+        val screen = Projection(g, pic.scale, pic.px.width, pic.px.height)
         return IntArray(room.blocks.size) { i ->
             val r = room.blocks[i]
             var stone = 0; var dark = 0
@@ -996,7 +1077,7 @@ object HetReader {
 
     // ...and the table for it
     // (at the middle setting the picture is left exactly as it is; the setting doesn't change the game's side
-    // panels and buttons, which get bent too, so they're kept out of the floor search, floorMiddle)
+    // panels and buttons, which get bent too)
     private fun brightnessCurve(power: Double?): IntArray {
         if (power == null || abs(power - 1) < 0.05) return IntArray(256) { it }
         return IntArray(256) { v -> (255 * (v / 255.0).pow(power)).roundToInt().coerceIn(0, 255) }
@@ -1015,27 +1096,7 @@ object HetReader {
         return out
     }
 
-    // The middle of the sandy floor (the biggest patches of sand, joined up, at an eighth of full size), in full-size pixels
-    private fun floorMiddle(kind: ByteArray, w: Int, h: Int): Pair<Float, Float>? {
-        val fw = w / 4; val fh = h / 4
-        // only the middle of the screen: the game's side panels and buttons are brown too, and at a brightened
-        // setting (see brightnessCurve) they look like sand
-        val sand = BooleanArray(fw * fh) {
-            val x = it % fw
-            x in fw * 18 / 100 until fw * 74 / 100 && kind[(it / fw) * 4 * w + x * 4] == SAND
-        }
-        val patch = IntArray(fw * fh)   // which patch each spot belongs to (0 = none)
-        val sizes = ArrayList<Int>().apply { add(0) }
-        val label = PatchLabels(patch)
-        forEachPatch(sand, fw, fh, onSquare = label) { p -> sizes.add(p.count); label.id++; true }
-        val biggest = sizes.maxOrNull() ?: 0
-        if (biggest < 50) return null
-        var sx = 0.0; var sy = 0.0; var n = 0
-        for (p in patch.indices) if (patch[p] != 0 && sizes[patch[p]] > biggest * 0.15f) { sx += p % fw; sy += p / fw; n++ }
-        return (sx / n * 8).toFloat() to (sy / n * 8).toFloat()
-    }
-
-    // The wide look, split by camera direction between the processor cores (each part has its own Search), then the
+    // The wide look, split by camera direction and zoom between the processor cores (each part has its own Search), then the
     // best of each room from all of them. The phone is only busy for the moment it takes. The threads are kept for
     // the next look (Watch looks every second or two) and end by themselves after WIDE_THREADS_IDLE_S without one.
     private val wideThreads by lazy {
@@ -1046,12 +1107,17 @@ object HetReader {
     private val WIDE_PARTS = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
     private const val WIDE_THREADS_IDLE_S = 30L
 
-    private fun wideSearch(kind: ByteArray, w: Int, h: Int, scale: Float, cxs: List<Float>, cys: List<Float>,
-                           phis: List<Float>, zooms: List<Float>, tilts: List<Float>): Search {
-        val parts = WIDE_PARTS.coerceAtMost(phis.size)
+    private fun wideSearch(kind: ByteArray, w: Int, h: Int, scale: Float, spots: List<Pair<Float, Float>>, turns: List<Float>, zooms: List<Float>, tilts: List<Float>): Search {
+        // each part takes some of the turns and zooms
+        val jobs = turns.flatMap { t -> zooms.map { z -> t to z } }
+        val parts = WIDE_PARTS.coerceAtMost(jobs.size)
         val searches = List(parts) { Search(kind, w, h, scale, everyOther = true) }
         wideThreads.invokeAll(List(parts) { i ->
-            Callable { searches[i].run(cxs, cys, phis.filterIndexed { j, _ -> j % parts == i }, zooms, tilts) }
+            Callable {
+                for ((turn, some) in jobs.filterIndexed { j, _ -> j % parts == i }.groupBy({ it.first }, { it.second })) {
+                    searches[i].stand(spots, turn, some, tilts)
+                }
+            }
         }).forEach { it.get() }
         val all = Search(kind, w, h, scale)
         for (s in searches) for (room in walls.indices) {
@@ -1077,72 +1143,108 @@ object HetReader {
         val best = FloatArray(rooms.size) { -9f }
         val bestGuess = arrayOfNulls<Camera>(rooms.size)
         private val rx = FloatArray(N * N)
-        private val ry = FloatArray(N * N)
+        private val near = FloatArray(N * N)
+        private val row = IntArray(N * N)
         private val use = Array(rooms.size) { BooleanArray(N * N) }
         private val looksStone = Array(rooms.size) { BooleanArray(N * N) }
         private val sum = IntArray(rooms.size)
         private val seen = IntArray(rooms.size)
+        private var fx = 0f; private var fy = 0f
+        private var turn = 0f; private var zoom = 0f; private var tilt = 0f; private var cy = 0f; private var ok = false
 
         fun run(cxs: List<Float>, cys: List<Float>, phis: List<Float>, zooms: List<Float>, tilts: List<Float>, only: Int = -1) {
             for (phi in phis) {
-                val fx = cos(phi); val fy = sin(phi)
-                // Walls are one square thick and about two tall, so from the camera a wall also covers the square
-                // just behind it (its top and front face): that square looks like stone too. The one behind that may
-                // or may not be hidden, so it's skipped.
-                val nx = -fx.roundToInt(); val ny = -fy.roundToInt()
-                for (room in rooms.indices) {
-                    val wall = rooms[room]
-                    for (s in 0 until N * N) {
-                        fun wallAt(step: Int): Boolean {
-                            val x = s / N + nx * step; val y = s % N + ny * step
-                            return x in 0 until N && y in 0 until N && wall[x * N + y]
-                        }
-                        val looks = wall[s] || wallAt(1)
-                        looksStone[room][s] = looks
-                        use[room][s] = inside[s] && (looks || !wallAt(2))
-                    }
+                face(phi)
+                for (zoom in zooms) for (tilt in tilts) for (cy in cys) {
+                    aim(phi, zoom, tilt, cy)
+                    for (cx in cxs) tryAt(cx, only)
                 }
-                for (zoom in zooms) for (tilt in tilts) {
-                    // where each square's middle is on screen, from the room's middle
-                    for (s in squares) {
-                        val dx = s / N + 0.5f - 10.5f; val dy = s % N + 0.5f - 10.5f
-                        val f = dx * fx + dy * fy           // further away
-                        val r = dx * fy - dy * fx           // to the right
-                        val d = 1 + PERSPECTIVE * f
-                        rx[s] = scale * zoom * r / d
-                        ry[s] = -scale * zoom * tilt * f / d
+            }
+        }
+
+        // Tries every camera that looks at these spots
+        fun stand(spots: List<Pair<Float, Float>>, turn: Float, zooms: List<Float>, tilts: List<Float>) {
+            face(turn)
+            for (zoom in zooms) for (tilt in tilts) for ((x, y) in spots) {
+                val g = lookingAt(x, y, zoom, tilt, turn, scale, w.toFloat(), h.toFloat())
+                aim(turn, zoom, tilt, g.y)
+                tryAt(g.x, -1)
+            }
+        }
+
+        // The cameras tried next face this way: which squares look like stone from there
+        fun face(turn: Float) {
+            fx = cos(turn); fy = sin(turn)
+            // Walls are one square thick and about two tall, so from the camera a wall also covers the square
+            // just behind it (its top and front face): that square looks like stone too. The one behind that may
+            // or may not be hidden, so it's skipped.
+            val nx = -fx.roundToInt(); val ny = -fy.roundToInt()
+            for (room in rooms.indices) {
+                val wall = rooms[room]
+                for (s in 0 until N * N) {
+                    fun wallAt(step: Int): Boolean {
+                        val x = s / N + nx * step; val y = s % N + ny * step
+                        return x in 0 until N && y in 0 until N && wall[x * N + y]
                     }
-                    for (cx in cxs) for (cy in cys) {
-                        sum.fill(0); seen.fill(0)
-                        for (s in squares) {
-                            val ix = floor((cx + rx[s]) / 2).toInt(); val iy = floor((cy + ry[s]) / 2).toInt()
-                            if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue
-                            val kd = kind[iy * w + ix]
-                            if (statues && isStatue(s)) {
-                                // the caster's and the shielded statue's slate plinths (stone), not floor; anything
-                                // else (the statues themselves, the app's blanked-out windows) doesn't count
-                                if (kd == OTHER) continue
-                                for (room in rooms.indices) { seen[room]++; sum[room] += if (kd == STONE) 1 else -1 }
-                                continue
-                            }
-                            if (kd == OTHER) continue
-                            val stone = kd == STONE
-                            for (room in rooms.indices) {
-                                if (!use[room][s]) continue
-                                seen[room]++
-                                sum[room] += if (stone == looksStone[room][s]) 1 else -1
-                            }
-                        }
-                        for (room in rooms.indices) {
-                            if (only >= 0 && room != only) continue
-                            if (seen[room] < minSeen) continue
-                            val score = sum[room].toFloat() / seen[room]
-                            if (score > best[room]) {
-                                best[room] = score
-                                bestGuess[room] = Camera(cx, cy, zoom, tilt, phi)
-                            }
-                        }
-                    }
+                    val looks = wall[s] || wallAt(1)
+                    looksStone[room][s] = looks
+                    use[room][s] = inside[s] && (looks || !wallAt(2))
+                }
+            }
+        }
+
+        // ...with this zoom and tilt, and the room's middle this far down the screen: where each square's middle is on
+        // screen when the room's middle is straight above or below the screen's (rx), how much of a move sideways it takes
+        // (near), and its row of the sorted picture (-1: off it)
+        fun aim(turn: Float, zoom: Float, tilt: Float, cy: Float) {
+            this.turn = turn; this.zoom = zoom; this.tilt = tilt; this.cy = cy
+            val lens = Lens(0f, cy, zoom, tilt, scale, 0f, h.toFloat())   // (h: the middle of the full-size picture)
+            ok = lens.ok
+            if (!ok) return
+            for (s in squares) {
+                val dx = s / N + 0.5f - 10.5f; val dy = s % N + 0.5f - 10.5f
+                val f = dx * fx + dy * fy           // further away
+                val r = dx * fy - dy * fx           // to the right
+                val d = 1 + lens.far * f
+                if (d < 0.05f) { row[s] = -1; continue }
+                near[s] = 1 / d
+                rx[s] = w + lens.size * r / d
+                val iy = floor((h + (lens.down - lens.size * tilt * f) / d) / 2).toInt()
+                row[s] = if (iy < 0 || iy >= h) -1 else iy * w
+            }
+        }
+
+        // ...and this far across it: scores the rooms (or `only` one)
+        fun tryAt(cx: Float, only: Int) {
+            if (!ok) return
+            sum.fill(0); seen.fill(0)
+            for (s in squares) {
+                if (row[s] < 0) continue
+                val ix = floor((rx[s] + (cx - w) * near[s]) / 2).toInt()
+                if (ix < 0 || ix >= w) continue
+                val kd = kind[row[s] + ix]
+                if (statues && isStatue(s)) {
+                    // the caster's and the shielded statue's slate plinths (stone), not floor; anything else (the
+                    // statues themselves, the app's blanked-out windows) doesn't count
+                    if (kd == OTHER) continue
+                    for (room in rooms.indices) { seen[room]++; sum[room] += if (kd == STONE) 1 else -1 }
+                    continue
+                }
+                if (kd == OTHER) continue
+                val stone = kd == STONE
+                for (room in rooms.indices) {
+                    if (!use[room][s]) continue
+                    seen[room]++
+                    sum[room] += if (stone == looksStone[room][s]) 1 else -1
+                }
+            }
+            for (room in rooms.indices) {
+                if (only >= 0 && room != only) continue
+                if (seen[room] < minSeen) continue
+                val score = sum[room].toFloat() / seen[room] - FLATTER * (STEEPEST - tilt)
+                if (score > best[room]) {
+                    best[room] = score
+                    bestGuess[room] = Camera(cx, cy, zoom, tilt, turn)
                 }
             }
         }

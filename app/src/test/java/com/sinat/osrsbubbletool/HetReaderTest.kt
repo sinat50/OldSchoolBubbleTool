@@ -33,6 +33,9 @@ class HetReaderTest {
         "adb_20261023_234410_east.png" to listOf(0)   // room 3, 8,4..8
     )
 
+    // What Watch reads on its first look at a picture (null if it isn't sure of the room)
+    private fun firstLook(shot: Shot) = HetReader.watchLook(shot, HetReader.Memory().lookFrom()).reading
+
     @Test
     fun readsEachRoom() {
         val dir = (System.getenv("HET_SHOTS") ?: "C:\\Users\\Tanis\\Documents\\Androiddev\\OSRSBubbleTool\\pathofhet").let(::File)
@@ -41,7 +44,7 @@ class HetReaderTest {
         dir.listFiles()!!.sortedBy { it.name }.forEach { f ->
             val want = rooms.entries.firstOrNull { f.name.contains(it.key) }?.value ?: return@forEach
             val start = System.nanoTime()
-            val r = HetReader.read(Shot(f))
+            val r = firstLook(Shot(f))
             val ms = (System.nanoTime() - start) / 1_000_000
             println("${f.name}: room ${want + 1}, read ${r?.let { it.room + 1 }} score ${r?.score} margin ${r?.margin} " +
                 "sure ${r?.sure} walls up ${r?.wallsUp?.let { "%.2f".format(it) }} cracked ${r?.cracked?.joinToString("")} brightness power ${r?.brightness?.let { "%.3f".format(it) }} fixed mirrors ${r?.fixedMirrors?.map { "${it / ToaPuzzles.HET_SIZE},${it % ToaPuzzles.HET_SIZE}" + (r.facing[it]?.let { f -> " " + listOf("NE", "SE", "SW", "NW")[f.ordinal] } ?: "") }} way ${r?.let { x -> ToaPuzzles.hetBestWay(ToaPuzzles.HET_ROOMS[x.room].wallsWith(BooleanArray(x.cracked.size) { x.cracked[it] == 1 }), seen = x.fixedMirrors) + 1 }} unseen on it ${r?.let { x -> val way = ToaPuzzles.hetBestWay(ToaPuzzles.HET_ROOMS[x.room].wallsWith(BooleanArray(x.cracked.size) { x.cracked[it] == 1 }), seen = x.fixedMirrors); if (way < 0) "-" else ToaPuzzles.hetBeam(ToaPuzzles.HET_ANSWERS[way]).filter { it in x.unseen }.map { "${it / ToaPuzzles.HET_SIZE},${it % ToaPuzzles.HET_SIZE}" } }} camera ${r?.camera} ($ms ms)")
@@ -65,12 +68,14 @@ class HetReaderTest {
         val dir = (System.getenv("HET_SHOTS") ?: "C:\\Users\\Tanis\\Documents\\Androiddev\\OSRSBubbleTool\\pathofhet").let(::File)
         val f =File(dir, "adb_20261024_133635_known.png")
         assumeTrue(f.isFile)
-        val r = HetReader.read(Shot(f))!!
+        val shot = Shot(f)
+        val m = HetReader.Memory()
+        repeat(4) { m.use(HetReader.watchLook(shot, m.lookFrom())) }    // (a few looks, standing still in the doorway)
         val nw = ToaPuzzles.Facing.NORTH_WEST; val se = ToaPuzzles.Facing.SOUTH_EAST
-        assertEquals(mapOf(5 * 21 + 6 to nw, 5 * 21 + 13 to se, 19 * 21 + 7 to nw), r.facing.filterKeys { it != 2 * 21 + 10 })
-        assertEquals(listOf(2 * 21 + 10, 5 * 21 + 6, 5 * 21 + 13, 19 * 21 + 7), r.fixedMirrors)
-        val room = ToaPuzzles.HET_ROOMS[r.room]
-        assertEquals(6, ToaPuzzles.hetBestWay(room.walls, r.fixedMirrors, r.facing))
+        assertEquals(listOf(2 * 21 + 10, 5 * 21 + 6, 5 * 21 + 13, 19 * 21 + 7), m.fixed)
+        assertEquals(mapOf(5 * 21 + 6 to nw, 5 * 21 + 13 to se, 19 * 21 + 7 to nw), m.facing.filterKeys { it != 2 * 21 + 10 })
+        val room = ToaPuzzles.HET_ROOMS[m.room]
+        assertEquals(6, ToaPuzzles.hetBestWay(room.walls, m.fixed, m.facing))
     }
 
     // Watch's quick look (HetReader.followLook) starting from a camera a little off, as after a second of walking: it
@@ -82,23 +87,23 @@ class HetReaderTest {
         dir.listFiles()!!.sortedBy { it.name }.forEach { f ->
             if (rooms.keys.none { f.name.contains(it) }) return@forEach
             val shot = Shot(f)
-            val r = HetReader.read(shot)?.takeIf { it.sure } ?: return@forEach
+            val r = firstLook(shot) ?: return@forEach
             val k = shot.height / 1080f
             val c = r.camera!!
             val moved = HetReader.Camera(c.x + 24 * k, c.y - 16 * k, c.zoom * 1.04f, c.tilt, c.turn + 0.06f)
             val start = System.nanoTime()
-            val look = HetReader.followLook(shot, r.room, moved, 0f).reading
+            val look = HetReader.followLook(shot, r.room, moved, 0f, c.turn + 0.02f).reading   // (the compass, a degree out)
             val ms = (System.nanoTime() - start) / 1_000_000
             println("${f.name}: read ${r.fixedMirrors}, followed ${look?.fixedMirrors} ($ms ms)")
             assertTrue(f.name, look != null && look.room == r.room)
-            // (the one behind the caster may come out a square off, 2,10 or 3,10: Watch counts those as one)
-            if (f.name.contains("133635_known")) assertEquals(listOf(5 * 21 + 6, 5 * 21 + 13, 19 * 21 + 7),
-                look!!.fixedMirrors.filter { it !in listOf(2 * 21 + 10, 3 * 21 + 10) })
+            // (one look can see a square beside a mirror as gold too: Watch weighs several, readsWhichWayFixedMirrorsFace)
+            if (f.name.contains("133635_known")) assertTrue("${look!!.fixedMirrors}",
+                look.fixedMirrors.containsAll(listOf(5 * 21 + 6, 5 * 21 + 13, 19 * 21 + 7)))
         }
     }
 
-    // How Watch settles squares (worked out by hand): a mirror needs two looks, a clear square two (three behind the
-    // caster); settled stays settled
+    // How Watch settles squares (worked out by hand): a mirror needs four looks, a clear square two (three behind the
+    // caster); one seen surely stays, and one put down on a square seen bare four times isn't a fixed one
     @Test
     fun watchSettlesSquares() {
         val m = HetReader.Memory()
@@ -108,15 +113,31 @@ class HetReaderTest {
         assertTrue(mirror !in m.fixed && mirror in m.unseen)     // seen once: not sure yet
         assertTrue(placed in m.unseen && hidden in m.unseen)     // clear once: not sure yet either
         m.add(look(listOf(mirror), emptyList()))
-        assertEquals(listOf(mirror), m.fixed)                    // a second look agrees: a fixed mirror
         assertTrue(placed !in m.unseen)                          // clear twice: clear
         assertTrue(hidden in m.unseen)                           // behind the caster, seen clear once: not yet
-        m.add(look(listOf(mirror, placed), emptyList()))
-        assertTrue(placed !in m.fixed)                           // a mirror carried onto a square seen clear before
         m.add(look(listOf(mirror), emptyList()))
+        assertTrue(mirror !in m.fixed)                           // three looks: still not
+        m.add(look(listOf(mirror), emptyList()))
+        assertEquals(listOf(mirror), m.fixed)                    // the fourth: a fixed mirror
         assertTrue(hidden !in m.unseen)                          // behind the caster, three clear looks: clear
-        repeat(3) { m.add(look(emptyList(), emptyList())) }
-        assertEquals(listOf(mirror), m.fixed)                    // settled stays settled
+        repeat(20) { m.add(look(listOf(mirror, placed), emptyList())) }
+        assertEquals(listOf(mirror), m.fixed)                    // a mirror put down on a square seen bare: not a fixed one
+        repeat(20) { m.add(look(emptyList(), emptyList())) }
+        assertEquals(listOf(mirror), m.fixed)                    // seen surely: it stays
+    }
+
+    // One look with its camera a square out, among good ones, changes nothing; and there are never more than four
+    // (worked out by hand)
+    @Test
+    fun watchWeighsItsLooksTogether() {
+        val m = HetReader.Memory()
+        val mirrors = listOf(5 * 21 + 13, 7 * 21 + 19, 14 * 21 + 19, 19 * 21 + 7)
+        fun look(fixed: List<Int>) = HetReader.Reading(0, 1f, 1f, IntArray(9), fixed)
+        m.add(look(mirrors.map { it - 1 }))                      // every mirror a square to the side
+        repeat(4) { m.add(look(mirrors)) }
+        assertEquals(mirrors, m.fixed)
+        repeat(6) { m.add(look(mirrors + (10 * 21 + 17))) }      // gold somewhere else too
+        assertEquals(mirrors, m.fixed)
     }
 
     // Watch forgets the layout once the walls have been seen down 4 times with no look at the room between (a lost look,
@@ -128,7 +149,7 @@ class HetReaderTest {
         val look = HetReader.Look(HetReader.Reading(0, 1f, 1f, IntArray(9), listOf(mirror)), false)
         val down = HetReader.Look(null, true)
         val lost = HetReader.Look(null, false)
-        repeat(3) { m.use(look) }
+        repeat(4) { m.use(look) }
         assertEquals(listOf(mirror), m.fixed)
         repeat(3) { assertEquals(HetReader.Memory.Outcome.WALLS_DOWN, m.use(down)) }
         m.use(look)                                              // the room seen: the walls weren't down after all
@@ -154,7 +175,7 @@ class HetReaderTest {
             HetReader.Look(HetReader.Reading(0, 1f, 1f, cracked, fixed), false)
         val lost = HetReader.Look(null, false)
         val m = HetReader.Memory()
-        repeat(3) { m.use(look(old, oldCracks)) }
+        repeat(4) { m.use(look(old, oldCracks)) }
         assertEquals(old, m.fixed)
         // zoomed in a while, then the same layout again: kept
         repeat(4) { m.use(lost) }
@@ -172,7 +193,7 @@ class HetReaderTest {
         assertEquals(old, m.fixed)
         // ...the third starts afresh with it
         assertEquals(HetReader.Memory.Outcome.CHANGED, m.use(look(new, newCracks)))
-        m.use(look(new, newCracks))
+        repeat(3) { m.use(look(new, newCracks)) }
         assertEquals(new, m.fixed)
         assertEquals(newCracks.toList(), m.cracked!!.toList())
     }
@@ -185,7 +206,7 @@ class HetReaderTest {
         val mirror = 5 * 21 + 10
         val se = ToaPuzzles.Facing.SOUTH_EAST; val ne = ToaPuzzles.Facing.NORTH_EAST
         fun look(room: Int, facing: ToaPuzzles.Facing) = HetReader.Reading(room, 1f, 1f, IntArray(9), listOf(mirror), facing = mapOf(mirror to facing))
-        m.add(look(0, se)); m.add(look(0, se))
+        repeat(4) { m.add(look(0, se)) }
         assertEquals(mapOf(mirror to se), m.facing)
         repeat(4) { m.add(look(0, ne)) }
         assertEquals(mapOf(mirror to se), m.facing)              // two agreeing looks settled it
@@ -260,5 +281,30 @@ class HetReaderTest {
         assertEquals(1, m.room)
         assertEquals(HetReader.Memory.Outcome.CHANGED, m.use(look(0, 37f)))
         assertEquals(0, m.room)
+    }
+
+    // Not seeing the room for minutes (zoomed in close, or turned away) mustn't make a look any slower
+    @Test(timeout = 20_000)
+    fun aLongTimeLostDoesNotSlowWatchDown() {
+        val folder = File(System.getenv("TOA_RECORDINGS") ?: "C:/Users/Tanis/Documents/Androiddev/toa_recordings", "het/room3_then_2")
+        assumeTrue(folder.isDirectory)
+        val shot = Shot(File(folder, "f023.png"))
+        val seen = HetReader.watchLook(shot, HetReader.Memory().lookFrom())
+        val look = HetReader.followLook(shot, seen.reading!!.room, seen.reading!!.camera!!, seen.reading!!.focusZoom, seen.dial!!.turn, lost = 600)
+        assertEquals(2, look.reading?.room)
+    }
+
+    // A square with some gold over it (a statue's trim) isn't a mirror, and isn't in doubt for ever either: Watch looks more
+    // often while a square on the way is (worked out by hand)
+    @Test
+    fun aPartlyGoldenSquareIsSettledInTheEnd() {
+        val m = HetReader.Memory()
+        val trim = 18 * 21 + 10     // open floor in room 1
+        val plates = HetReader.Plates(FloatArray(21 * 21) { if (it == trim) 0.3f else 0f }, FloatArray(21 * 21) { 1f })
+        repeat(4) { m.add(HetReader.Reading(0, 1f, 1f, IntArray(9), emptyList(), plates = plates)) }
+        assertTrue(trim in m.unseen)
+        repeat(6) { m.add(HetReader.Reading(0, 1f, 1f, IntArray(9), emptyList(), plates = plates)) }
+        assertTrue(trim !in m.unseen)
+        assertTrue(m.fixed.isEmpty())
     }
 }
