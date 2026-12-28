@@ -146,7 +146,9 @@ object GearSummaryReader {
     // One way of laying the squares on a slot (a half-pixel grid and a nudge): each square's colour on screen (red, green,
     // blue), and how much it counts: 1, or less with some of it behind an amount's digits, as what still shows of it can
     // be lighter or darker than the whole square (0 with most of it hidden)
-    private class Squares(val colour: FloatArray, val weight: FloatArray)
+    private class Squares(val colour: FloatArray, val weight: FloatArray) {
+        val all = weight.sum()      // what they count for together
+    }
 
     // By how many of a square's 16 pixels show: a quarter hidden counts for a quarter, half hidden hardly at all. (Tried on
     // every ammo item, December 2026: leaving those squares out was better with short amounts and far worse with long ones.)
@@ -179,30 +181,54 @@ object GearSummaryReader {
     }
 
     // How far an item's summary is from the slot: the average colour difference per square, for the best of the ways of
-    // laying the squares. scratch: room for SQUARES * 3 numbers.
-    private fun summaryFit(ways: List<Squares>, g: GearSummaries, i: Int, shade: Shade, scratch: FloatArray): Float {
+    // laying the squares. `limit`: only a fit better than this is wanted, so it stops as soon as there can't be one (and gives back `limit`
+    // or more then): the difference only grows from row to row. Most items are dropped after a row or two.
+    // scratch: room for SQUARES * 3 numbers.
+    private fun summaryFit(ways: List<Squares>, g: GearSummaries, i: Int, shade: Shade, scratch: FloatArray, limit: Float = Float.MAX_VALUE): Float {
         val lut = if (g.lava[i]) shade.lava else shade.item
-        val base = i * SQUARES * 3
-        for (sq in 0 until SQUARES) {
-            val k = base + sq * 3
-            val item = g.shares[k] / 16f; val shadow = g.shares[k + 2] / 16f
-            val bare = 1f - item - shadow - g.shares[k + 1] / 16f   // (the outline is black: it adds nothing)
-            for (c in 0 until 3) scratch[sq * 3 + c] =
-                item * lut[g.colours[k + c].toInt() and 0xFF] + shadow * SHADOW + bare * STONE[sq * 3 + c]
-        }
-        var best = Float.MAX_VALUE
+        var ready = 0       // the rows (of ROWS) whose look is worked out so far, in `scratch`
+        var best = limit
         for (w in ways) {
-            var sum = 0f; var n = 0f
-            for (sq in 0 until SQUARES) {
-                val weight = w.weight[sq]
-                if (weight == 0f) continue
-                val k = sq * 3
-                sum += weight * (abs(scratch[k] - w.colour[k]) + abs(scratch[k + 1] - w.colour[k + 1]) + abs(scratch[k + 2] - w.colour[k + 2]))
-                n += weight
+            if (w.all <= 0f) continue
+            // (a hair above it, so that a difference in rounding can't drop one that fits just as well)
+            val most = best * 3f * w.all * 1.0001f
+            var sum = 0f
+            var row = 0
+            while (row < SQUARES_Y && sum <= most) {
+                if (row == ready) { look(g, i, lut, ROWS[row], scratch); ready++ }
+                sum += rowDifference(w, ROWS[row], scratch)
+                row++
             }
-            if (n > 0 && sum / (3f * n) < best) best = sum / (3f * n)
+            if (sum > most) continue
+            // (added up from the top, so the number doesn't depend on which rows came first)
+            sum = 0f
+            for (y in 0 until SQUARES_Y) sum = rowDifference(w, y, scratch, sum)
+            if (sum / (3f * w.all) < best) best = sum / (3f * w.all)
         }
         return best
+    }
+    private val ROWS = intArrayOf(3, 4, 2, 5, 1, 6, 0, 7)      // the middle first: that's where items differ most
+
+    // What one row of an item's squares should look like on screen
+    private fun look(g: GearSummaries, i: Int, lut: FloatArray, row: Int, into: FloatArray) {
+        for (sq in row * SQUARES_X until (row + 1) * SQUARES_X) {
+            val k = (i * SQUARES + sq) * 3
+            val item = g.shares[k] / 16f; val shadow = g.shares[k + 2] / 16f
+            val bare = 1f - item - shadow - g.shares[k + 1] / 16f   // (the outline is black: it adds nothing)
+            for (c in 0 until 3) into[sq * 3 + c] = item * lut[g.colours[k + c].toInt() and 0xFF] + shadow * SHADOW + bare * STONE[sq * 3 + c]
+        }
+    }
+
+    // How different one row of squares is from the slot's, added to `from`
+    private fun rowDifference(w: Squares, row: Int, looks: FloatArray, from: Float = 0f): Float {
+        val colour = w.colour; val weight = w.weight
+        var sum = from
+        var k = row * SQUARES_X * 3
+        for (sq in row * SQUARES_X until (row + 1) * SQUARES_X) {
+            sum += weight[sq] * (abs(looks[k] - colour[k]) + abs(looks[k + 1] - colour[k + 1]) + abs(looks[k + 2] - colour[k + 2]))
+            k += 3
+        }
+        return sum
     }
 
     // An empty equipment slot: no black outline in it, as every item has one (the owner's screenshots: empty slots
@@ -222,23 +248,39 @@ object GearSummaryReader {
             ways[slot] = grids.flatMap { grid -> (0..2 * NUDGE).flatMap { dy -> (0..2 * NUDGE).map { dx -> squaresOf(grid, dx, dy) } } }
         }
         val scratch = FloatArray(SQUARES * 3)
-        fun rank(slot: String, shade: Shade, among: List<Int>) =
-            among.map { it to summaryFit(ways.getValue(slot), g, it, shade, scratch) }.sortedBy { it.second }
+        // the `most` that fit best, best first (of two that fit the same, the first in the file)
+        fun rank(slot: String, shade: Shade, among: List<Int>, most: Int): List<Pair<Int, Float>> {
+            val best = ArrayList<Pair<Int, Float>>(most + 1)
+            for (i in among) {
+                val limit = if (best.size < most) Float.MAX_VALUE else best.last().second
+                val fit = summaryFit(ways.getValue(slot), g, i, shade, scratch, limit)
+                if (best.size == most && fit >= limit) continue
+                var at = best.size
+                while (at > 0 && best[at - 1].second > fit) at--
+                best.add(at, i to fit)
+                if (best.size > most) best.removeAt(most)
+            }
+            return best
+        }
         val bySlot = ways.keys.associateWith { slot -> (0 until g.count).filter { slotOrder.getOrNull(g.slots[it]) == slot } }
 
         // the brightness setting: the one the likeliest items fit best, over all slots
         // (the likeliest at a bright, middle and dark setting), first in steps of 0.1 and then in between
         val likely = LinkedHashMap<String, List<Int>>()
         val guides = floatArrayOf(0.8f, 1.2f, 1.6f).map { Shade(it) }
-        for ((slot, all) in bySlot) likely[slot] = guides.flatMap { shade -> rank(slot, shade, all).take(SUMMARY_SHORTLIST).map { it.first } }.distinct()
+        for ((slot, all) in bySlot) likely[slot] = guides.flatMap { shade -> rank(slot, shade, all, SUMMARY_SHORTLIST).map { it.first } }.distinct()
         fun misfit(brightness: Float): Float {
             val shade = Shade(brightness)
-            return likely.entries.sumOf { (slot, few) -> few.minOf { summaryFit(ways.getValue(slot), g, it, shade, scratch) }.toDouble() }.toFloat()
+            return likely.entries.sumOf { (slot, few) ->
+                var best = Float.MAX_VALUE
+                for (i in few) best = minOf(best, summaryFit(ways.getValue(slot), g, i, shade, scratch, best))
+                best.toDouble()
+            }.toFloat()
         }
         val step = (6..19).map { it / 10f }.minByOrNull { misfit(it) } ?: 1.2f
         val shade = Shade(listOf(step, step - 0.05f, step + 0.05f).minByOrNull { misfit(it) } ?: step)
         val slots = EQUIPMENT_PLACES.keys.associateWith { slot ->
-            bySlot[slot]?.let { all -> rank(slot, shade, all).take(SUMMARY_GUESSES).map { (i, fit) -> g.ids[i] to fit } } ?: emptyList()
+            bySlot[slot]?.let { all -> rank(slot, shade, all, SUMMARY_GUESSES).map { (i, fit) -> g.ids[i] to fit } } ?: emptyList()
         }
         return Equipment(slots)
     }

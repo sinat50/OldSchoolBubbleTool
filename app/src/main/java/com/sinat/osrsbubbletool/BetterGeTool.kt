@@ -218,7 +218,7 @@ class BetterGeTool(
         worker = null
         handler.removeCallbacks(lookRunnable)
         handler.removeCallbacks(wakeRunnable)
-        if (resting) { capture.wake(); resting = false }   // (leave it as other tools expect it)
+        if (resting) { capture.wake(this); resting = false }   // (leave it as other tools expect it)
         overlay.hideAll()
         forget()
         note = message
@@ -418,18 +418,18 @@ class BetterGeTool(
         }
         retries = 0
         if (away) {
-            capture.rest()
+            capture.rest(this)
             resting = true
             handler.postDelayed(wakeRunnable, AWAY_MS - WAKE_AHEAD_MS)
             handler.postDelayed(lookRunnable, AWAY_MS)
         } else {
-            if (resting) { capture.wake(); resting = false }
+            if (resting) { capture.wake(this); resting = false }
             handler.postDelayed(lookRunnable, if (window != null) LOOK_MS else SEARCH_MS)
         }
     }
 
     private val wakeRunnable = Runnable {
-        if (running && !destroyed && !capture.gameHidden && screenOn()) capture.wake()
+        if (running && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this)
     }
 
     private fun screenOn() = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true

@@ -11,6 +11,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 
@@ -83,7 +84,9 @@ class ScreenCapturer(
     // Starts capture with the answer from the permission question
     fun start(resultCode: Int, data: Intent) {
         stop()
-        val manager = context.getSystemService(MediaProjectionManager::class.java)
+        // (asked for by the app, not the bubble: Android holds on to whoever asked long after the sharing has ended, and a closed bubble would
+        // stay in the memory with every tool that was opened)
+        val manager = context.applicationContext.getSystemService(MediaProjectionManager::class.java)
         val p = manager.getMediaProjection(resultCode, data)
             ?: throw IllegalStateException("Android didn't allow screen capture")
         p.registerCallback(callback, handler)   // Android 14+ requires this before capturing
@@ -111,7 +114,6 @@ class ScreenCapturer(
     // Called whenever a tool uses the capture: makes sure it's running, and pauses it again
     // once nothing has used it for a few seconds
     private fun touch() {
-        uses++
         resume()
         handler.removeCallbacks(pauseWhenIdle)
         handler.postDelayed(pauseWhenIdle, IDLE_PAUSE_MS)
@@ -125,25 +127,23 @@ class ScreenCapturer(
         paused = false
     }
 
-    // Times the capture was used since the last rest()
-    private var uses = 0
+    private val rests = CaptureRest()     // which tools need it, and when
 
     // For a tool that looks only now and then (the Idle Notifier, once a second): pauses the capture straight after
-    // its look instead of 3 seconds later, so Android isn't copying every screen frame in between. Left running if
-    // another tool used it since this one's last rest (a puzzle guide or ToA Watch looking many times a second).
-    fun rest() {
-        val alone = uses <= 1
-        uses = 0
-        if (alone && !paused && display != null) {
+    // its look instead of 3 seconds later, so Android isn't copying every screen frame in between. Left running for a
+    // tool that never rests (a puzzle guide looks many times a second), and for another one that's about to look.
+    fun rest(tool: Any) {
+        if (rests.rested(tool.javaClass, SystemClock.uptimeMillis()) && !paused && display != null) {
             handler.removeCallbacks(pauseWhenIdle)
             pause()
         }
     }
 
-    // Starts the capture again a moment before that tool's next look, so a fresh picture is ready by then. (Not
-    // counted as a use; it still pauses by itself after a few seconds if no look follows.)
-    fun wake() {
+    // Starts the capture again a moment before that tool's next look, so a fresh picture is ready by then. (It still pauses
+    // by itself after a few seconds if no look follows.)
+    fun wake(tool: Any) {
         if (display == null) return
+        rests.woken(tool.javaClass, SystemClock.uptimeMillis())
         resume()
         handler.removeCallbacks(pauseWhenIdle)
         handler.postDelayed(pauseWhenIdle, IDLE_PAUSE_MS)
@@ -230,11 +230,13 @@ class ScreenCapturer(
         touch()
         if (!visible) { drain(); return null }   // the shared game is hidden
         val r = reader ?: return null
-        return try {
+        val image = try {
             r.acquireLatestImage()
         } catch (e: Exception) {
             null
         }
+        rests.used(image != null, SystemClock.uptimeMillis())
+        return image
     }
 
     // Where an image from the capture goes on the screen: usually it's the whole screen; with only the game shared, in a
@@ -335,7 +337,6 @@ class ScreenCapturer(
     private fun cleanUp() {
         handler.removeCallbacks(pauseWhenIdle)
         paused = false
-        uses = 0
         display?.release()
         display = null
         reader?.close()

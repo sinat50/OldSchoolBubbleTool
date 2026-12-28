@@ -169,7 +169,7 @@ class OverloadTool(
     private fun stop(message: String?) {
         watch = null
         handler.removeCallbacksAndMessages(null)
-        if (resting) { capture.wake(); resting = false }   // (leave it as other tools expect it)
+        if (resting) { capture.wake(this); resting = false }   // (leave it as other tools expect it)
         overlay.hide()
         note = message
         show()
@@ -200,15 +200,15 @@ class OverloadTool(
         if (w.buzzDue(now) && buzz) vibrate()
         val wait = w.nextLookMs(now)
         if (wait > OverloadWatch.HIDDEN_MS) {
-            capture.rest()
+            capture.rest(this)
             resting = true
             handler.postDelayed(wakeRunnable, wait - WAKE_AHEAD_MS)
-        } else if (resting) { capture.wake(); resting = false }
+        } else if (resting) { capture.wake(this); resting = false }
         handler.postDelayed(lookRunnable, wait)
     }
 
     private val wakeRunnable = Runnable {
-        if (watch != null && !destroyed && !capture.gameHidden && screenOn()) capture.wake()
+        if (watch != null && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this)
     }
 
     // Draws the number as it is now, on the overload's square

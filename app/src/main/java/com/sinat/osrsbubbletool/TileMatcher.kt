@@ -68,8 +68,9 @@ object TileMatcher {
     // positions may have moved (their look changed): every other position keeps its tile from `known`, and the free
     // ones are matched among the tiles that were at them. Null = read the whole board.
     // `pixels` = just the tiles, cut the way PuzzleFinder.findBox finds them (plain numbers, so it can be tested on the PC).
+    // `lineUps`: the puzzles' colours in order (lineUp), if they've been worked out already.
     fun identify(pixels: IntArray, width: Int, height: Int, puzzles: List<PuzzleReferences.Puzzle>,
-                 known: IntArray? = null, free: Set<Int>? = null): Result? {
+                 known: IntArray? = null, free: Set<Int>? = null, lineUps: List<Array<FloatArray>> = puzzles.map { lineUp(it.tiles) }): Result? {
         if (puzzles.isEmpty()) return null
         val pinned = known != null && free != null && known.size == TILES
         val movable = if (pinned) free!!.map { known!![it] }.toSet() else emptySet()   // the tiles that may have moved
@@ -96,9 +97,9 @@ object TileMatcher {
         var bestDiff = Float.MAX_VALUE
         var nextDiff = Float.MAX_VALUE
 
-        for (puzzle in puzzles) {
+        for ((n, puzzle) in puzzles.withIndex()) {
             val reference = puzzle.tiles
-            val evened = inOrder(ranks, reference, scanned, empty)
+            val evened = inOrder(ranks, lineUps[n], scanned, empty)
             val cost = Array(TILES) { pos ->
                 DoubleArray(TILES) { tile ->
                     when {
@@ -179,7 +180,7 @@ object TileMatcher {
     // surely from a screenshot was refused as "too much like two puzzles" (December 2026). So the area moved by up to
     // 2 steps each way (a step = 1/250 of the puzzle's width, 2 pixels on the owner's phone) is tried too, even when
     // the area as found reads surely (it may only just pass), and the surest reading kept: a sure one over an unsure
-    // one, then the one that fits best (25 readings, about 80 ms on the PC). `pixels` = the tiles plus `margin`
+    // one, then the one that fits best (25 readings, about 26 ms on the PC). `pixels` = the tiles plus `margin`
     // extra pixels on every side.
     class Nudged(val result: Result, val dx: Int, val dy: Int)
 
@@ -193,10 +194,11 @@ object TileMatcher {
         for (dy in -2..2) for (dx in -2..2) {
             if ((dx != 0 || dy != 0) && maxOf(abs(dx), abs(dy)) * step <= margin) offsets += dx * step to dy * step
         }
+        val lineUps = puzzles.map { lineUp(it.tiles) }     // (the same for every nudge)
         var best: Nudged? = null
         for ((dx, dy) in offsets) {
             val cut = IntArray(w * h) { i -> pixels[(margin + dy + i / w) * width + margin + dx + i % w] }
-            val result = identify(cut, w, h, puzzles) ?: continue
+            val result = identify(cut, w, h, puzzles, lineUps = lineUps) ?: continue
             val b = best?.result
             val better = b == null ||
                 (result.doubt() == null && b.doubt() != null) ||
@@ -293,9 +295,11 @@ object TileMatcher {
         val tiles = if (empty >= 0) TILES - 1 else TILES
         val values = tiles * SAMPLE * SAMPLE
         return Array(3) { colour ->
-            val value = FloatArray(values) { i -> scanned[kept(i, empty)][(i % (SAMPLE * SAMPLE)) * 3 + colour] }
-            val order = (0 until values).sortedBy { value[it] }
-            IntArray(values).also { rank -> order.forEachIndexed { place, i -> rank[i] = place } }
+            // (each value with its own number behind it, as one whole number: quick to sort, and equal ones stay in order. A colour is never
+            // below 0, so its bits sort just as it does.)
+            val order = LongArray(values) { i -> scanned[kept(i, empty)][(i % (SAMPLE * SAMPLE)) * 3 + colour].toRawBits().toLong() shl 32 or i.toLong() }
+            order.sort()
+            IntArray(values).also { rank -> for (place in order.indices) rank[order[place].toInt()] = place }
         }
     }
 
@@ -305,23 +309,23 @@ object TileMatcher {
         return if (empty in 0..tile) tile + 1 else tile
     }
 
+    // A puzzle's colours from darkest to lightest: red, green and blue separately (see inOrder)
+    private fun lineUp(reference: Array<FloatArray>) = Array(3) { colour ->
+        val perTile = SAMPLE * SAMPLE
+        FloatArray((TILES - 1) * perTile) { i -> reference[kept(i, EMPTY)][(i % perTile) * 3 + colour] }.also { it.sort() }
+    }
+
     // The scanned tiles in the reference puzzle's colours, by line-up (see ranks). The puzzle's own corner tile 24
     // is left out: in the wiki pictures it's the empty space's brown already, and on the screen the empty space is
     // left out too when it was found, so 24 tiles are lined up against 24. (When it wasn't, the screen's 25 are lined
     // up against the puzzle's 24, stretched to fit.) The empty space itself keeps its own colours (it isn't compared).
-    private fun inOrder(ranks: Array<IntArray>, reference: Array<FloatArray>, scanned: Array<FloatArray>,
+    private fun inOrder(ranks: Array<IntArray>, lineUp: Array<FloatArray>, scanned: Array<FloatArray>,
                         empty: Int): Array<FloatArray> {
         val perTile = SAMPLE * SAMPLE
         val result = Array(TILES) { FloatArray(TILE_BYTES) }
         if (empty >= 0) scanned[empty].copyInto(result[empty])
         for (colour in 0 until 3) {
-            val sorted = FloatArray((TILES - 1) * perTile)
-            var n = 0
-            for (tile in 0 until TILES) {
-                if (tile == EMPTY) continue
-                for (k in 0 until perTile) sorted[n++] = reference[tile][k * 3 + colour]
-            }
-            sorted.sort()
+            val sorted = lineUp[colour]
             val rank = ranks[colour]
             val last = rank.size - 1
             for (i in rank.indices) {

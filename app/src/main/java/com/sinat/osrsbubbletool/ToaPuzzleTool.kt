@@ -684,7 +684,7 @@ class ToaPuzzleTool(
             if (shot == null) return
             // Battery: a look only every second or two, so the capture rests in between (Android stops copying every
             // frame of the screen) and wakes a moment before the next look, as the Idle Notifier's does
-            capture.rest()
+            capture.rest(this@ToaPuzzleTool)
             handler.removeCallbacks(hetWake)
             handler.postDelayed(hetWake, gap - WAKE_AHEAD_MS)
             // what's under this window and the map is the app, not the game: blanked out before reading
@@ -743,7 +743,7 @@ class ToaPuzzleTool(
     }
 
     // Starts the resting capture again a moment before the Path of Het's next look, so a fresh picture is ready
-    private val hetWake = Runnable { if (hetWatching && !destroyed && !capture.gameHidden) capture.wake() }
+    private val hetWake = Runnable { if (hetWatching && !destroyed && !capture.gameHidden) capture.wake(this) }
 
     // Takes the layout off the map and the page (a new Watch, or the walls down at the end of a round)
     private fun clearHetLayout() {
@@ -919,7 +919,7 @@ class ToaPuzzleTool(
             retries = 0
             nextRaidLook(RAID_MS)
             if (shot == null) return
-            capture.rest()   // (battery: Android stops copying the screen between looks)
+            capture.rest(this@ToaPuzzleTool)   // (battery: Android stops copying the screen between looks)
             val covered = appAreas()
             val skip = skipAppAreas()
             val from = raid.lookFrom(SystemClock.uptimeMillis())
@@ -962,7 +962,7 @@ class ToaPuzzleTool(
         handler.postDelayed(raidTick, gap)
         handler.postDelayed(raidWake, gap - WAKE_AHEAD_MS)
     }
-    private val raidWake = Runnable { if (raidWatching && !destroyed && !capture.gameHidden && screenOn()) capture.wake() }
+    private val raidWake = Runnable { if (raidWatching && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this) }
 
     // The small window meanwhile
     private fun LinearLayout.raidSmall() {
@@ -1060,7 +1060,7 @@ class ToaPuzzleTool(
             if (shot == null) return
             if (gap >= 1000) {
                 // Battery: with no puzzle in sight the capture rests between looks, as the Path of Het's does
-                capture.rest()
+                capture.rest(this@ToaPuzzleTool)
                 handler.removeCallbacks(pathWake)
                 handler.postDelayed(pathWake, gap - WAKE_AHEAD_MS)
             }
@@ -1095,7 +1095,7 @@ class ToaPuzzleTool(
     }
 
     // Starts the resting capture again a moment before the next look, so a fresh picture is ready
-    private val pathWake = Runnable { if (pathWatching && !destroyed && !capture.gameHidden) capture.wake() }
+    private val pathWake = Runnable { if (pathWatching && !destroyed && !capture.gameHidden) capture.wake(this) }
 
     // Adds a look to what's known, and draws it if anything changed (`looked`: at the chat too, where `number` was)
     private fun usePathLook(seen: ScabarasReader.Seen?, looked: Boolean, number: ToaReader.ChatNumber?) {

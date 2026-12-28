@@ -291,7 +291,7 @@ class IdleNotifierTool(
                 handler.postDelayed(this, RETRY_MS)
                 return
             }
-            capture.rest()
+            capture.rest(this@IdleNotifierTool)
             val gap = LOOK_EVERY_MS + Random.nextLong(-LOOK_SPREAD_MS, LOOK_SPREAD_MS + 1)
             handler.postDelayed(wakeRunnable, gap - WAKE_AHEAD_MS)
             handler.postDelayed(this, gap)
@@ -299,7 +299,7 @@ class IdleNotifierTool(
     }
 
     private val wakeRunnable = Runnable {
-        if (mode == Mode.WATCHING && !destroyed && !capture.gameHidden && screenOn()) capture.wake()
+        if (mode == Mode.WATCHING && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this)
     }
 
     private var retries = 0

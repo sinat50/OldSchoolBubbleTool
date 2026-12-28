@@ -272,7 +272,7 @@ class MixologyTool(
         worker = null
         handler.removeCallbacks(lookRunnable)
         handler.removeCallbacks(wakeRunnable)
-        if (resting) { capture.wake(); resting = false }   // (leave it as other tools expect it)
+        if (resting) { capture.wake(this); resting = false }   // (leave it as other tools expect it)
         overlay.hide()
         forget()
         note = message
@@ -408,7 +408,7 @@ class MixologyTool(
         retries = 0
         if (away) {
             // Not in the lab (or the game hidden, or the screen off): look now and then, resting in between
-            capture.rest()
+            capture.rest(this)
             resting = true
             handler.postDelayed(wakeRunnable, AWAY_MS - WAKE_AHEAD_MS)
             handler.postDelayed(lookRunnable, AWAY_MS)
@@ -426,7 +426,7 @@ class MixologyTool(
     }
 
     private val wakeRunnable = Runnable {
-        if (running && !destroyed && !capture.gameHidden && screenOn()) { capture.wake(); resting = false }
+        if (running && !destroyed && !capture.gameHidden && screenOn()) { capture.wake(this); resting = false }
     }
 
     private fun screenOn() = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true

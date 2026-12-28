@@ -97,9 +97,9 @@ class CaptureManager(
     fun <T> sample(block: (ScreenCapturer.Frame) -> T): T? = capturer.sample(block)
 
     // For a tool that looks once in a while: pause straight after a look, and start again just before the next
-    // (see ScreenCapturer.rest and wake)
-    fun rest() = capturer.rest()
-    fun wake() = capturer.wake()
+    // (see ScreenCapturer.rest and wake; `tool`: itself)
+    fun rest(tool: Any) = capturer.rest(tool)
+    fun wake(tool: Any) = capturer.wake(tool)
 
     // Turns capture off for good (when the bubble closes)
     fun shutdown() {
