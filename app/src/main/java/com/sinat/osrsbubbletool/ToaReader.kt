@@ -1,239 +1,28 @@
 package com.sinat.osrsbubbletool
 
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.sin
-import kotlin.math.sqrt
 
-// Reads the Path of Scabaras puzzles from a picture of the screen, so the ToA Puzzle Helper can fill in
-// its maps by itself. Nothing here is Android, so it can be checked on a computer with saved screenshots.
-// Built from screenshots of the owner's phone (October 2026).
+// Reads two things on the Path of Scabaras: the addition puzzle's number from the chat, and what the matching puzzle's tiles show, with what
+// Watch remembers of them. Where the tiles are, and everything about the other puzzles, is ScabarasReader's. Nothing here is Android, so it's
+// checked on a computer with saved screenshots. Built from screenshots of the owner's phone (October 2026).
 object ToaReader {
-
-    // ---------------- Finding coloured shapes ----------------
-
-    // One patch of yellow pixels (in the shrunk picture). `plate` = shaped and coloured like a puzzle plate.
-    private class Blob(val x: Float, val y: Float, val size: Float, val lit: Boolean, val plate: Boolean)
-
-    // Pictures are shrunk to about this many rows first: plenty to see the plates, and quick
-    private const val WORK_ROWS = 540
 
     // A colour's red, green and blue (0-255)
     private fun red(c: Int) = (c shr 16) and 0xFF
     private fun green(c: Int) = (c shr 8) and 0xFF
     private fun blue(c: Int) = c and 0xFF
 
-    // The yellow of the plates. Unlit plates are a flat yellow square (about 156,121,11 on the owner's
-    // phone); lit ones are a paler yellow glow (about 195,165,80). Both pass this test; little else does.
+    // The yellow of the symbols: a flat yellow (about 156,121,11 on the owner's phone), or a paler glow once matched (about
+    // 195,165,80). Both pass this test; little else does.
     private fun yellowish(c: Int): Boolean {
         val r = red(c); val g = green(c); val b = blue(c)
         return r > 110 && g > 0.62f * r && g < 0.92f * r && b < 0.62f * r && r - b > 70
     }
 
-    // Finds every patch of yellow about the size of a plate or symbol, marking the solid, roughly square
-    // ones that look like a puzzle plate, and whether each is lit (pale) or unlit (deep yellow)
-    private fun findPatches(p: LightBoxReader.PixelSource): List<Blob> {
-        val step = maxOf(1, p.height / WORK_ROWS)
-        val w = p.width / step
-        val h = p.height / step
-        val mask = BooleanArray(w * h) { i -> yellowish(p.rgb((i % w) * step, (i / w) * step)) }
-        val minArea = h * h * 0.0002f
-        val maxArea = h * h * 0.004f
-        val found = ArrayList<Blob>()
-        // each patch's redness and blueness, added up as its pixels are found
-        val colour = object : PatchSquare {
-            var sumR = 0L; var sumB = 0L
-            override fun at(i: Int) { val c = p.rgb((i % w) * step, (i / w) * step); sumR += red(c); sumB += blue(c) }
-        }
-        forEachPatch(mask, w, h, onSquare = colour) { patch ->
-            val sumR = colour.sumR; val sumB = colour.sumB
-            colour.sumR = 0L; colour.sumB = 0L
-            val count = patch.count
-            if (count < minArea * 0.4f || count > maxArea) return@forEachPatch true
-            val bw = patch.maxX - patch.minX + 1
-            val bh = patch.maxY - patch.minY + 1
-            // How blue it is for its redness tells deep yellow (unlit) from pale yellow (lit)
-            val blueness = sumB.toFloat() / sumR
-            val lit = blueness in 0.3f..0.6f
-            val plate = count >= minArea &&
-                bw.toFloat() / bh in 0.55f..1.8f &&                 // about square
-                count.toFloat() / (bw * bh) >= 0.42f &&             // solid (a square seen corner-on is a diamond, which fills half its box)
-                (blueness <= 0.12f || lit)
-            found.add(Blob(patch.sumX.toFloat() / count, patch.sumY.toFloat() / count, sqrt(count.toFloat()), lit, plate))
-            true
-        }
-        return found
-    }
-
-    // ---------------- A square of plates (light and sequence puzzles) ----------------
-    // Both puzzles are plates on a 3×3 square of floor, two tiles apart: the light puzzle has eight round
-    // the edge, the sequence puzzle has a ninth in the middle. On screen the square can be turned any way.
-
-    // Where the plates are, by square position (0-8, left to right and top to bottom once the map is
-    // turned to match; null = no plate there), and how far to turn an upright map, in degrees clockwise,
-    // so it looks like the screen. Positions are in the shrunk picture: multiply by `scale` for the screen.
-    private class Square(val plates: Array<Blob?>, val turn: Float, val scale: Int, val size: Float)
-
-    // The square positions going clockwise round the edge from the top-left corner
-    private val EDGE = intArrayOf(0, 1, 2, 5, 8, 7, 6, 3)
-    private const val MAX_CANDIDATES = 14
-
-    private fun findSquare(p: LightBoxReader.PixelSource, withMiddle: Boolean): Square? {
-        val step = maxOf(1, p.height / WORK_ROWS)
-        val w = p.width / step
-        val h = p.height / step
-        // The camera follows you, so the puzzle you're in is near the middle: keep the nearest patches
-        val patches = findPatches(p)
-        val plates = patches.filter { it.plate }.sortedBy { hypot(it.x - w / 2f, it.y - h / 2f) }.take(MAX_CANDIDATES)
-        if (plates.size < 8) return null
-
-        var best: Array<Blob>? = null
-        var bestMiddle: Blob? = null
-        var bestScore = Float.MAX_VALUE
-        var bestMidsOdd = false
-        val pick = IntArray(8)
-        // Try every group of eight and keep the one that looks most like the edge of the square
-        fun tryGroup() {
-            val group = Array(8) { plates[pick[it]] }
-            val sizes = group.map { it.size }
-            if (sizes.max() > 1.8f * sizes.min()) return
-            val size = sizes.average().toFloat()
-            val cx = group.map { it.x }.average().toFloat()
-            val cy = group.map { it.y }.average().toFloat()
-            // In order round the middle (clockwise on screen)
-            val ring = group.sortedBy { atan2(it.y - cy, it.x - cx) }.toTypedArray()
-            // Every other plate is a corner; each plate between two corners sits halfway between them
-            var bestErr = Float.MAX_VALUE; var midsOdd = false
-            for (s in 0..1) {
-                var err = 0f
-                for (k in s until 8 step 2) {
-                    val a = ring[(k + 7) % 8]; val c = ring[(k + 1) % 8]
-                    err += hypot(ring[k].x - (a.x + c.x) / 2f, ring[k].y - (a.y + c.y) / 2f)
-                }
-                if (err < bestErr) { bestErr = err; midsOdd = s == 1 }
-            }
-            val err = bestErr / 4f / size
-            if (err > 0.6f) return
-            // Neighbours a sensible distance apart
-            for (k in 0 until 8) {
-                val d = hypot(ring[k].x - ring[(k + 7) % 8].x, ring[k].y - ring[(k + 7) % 8].y) / size
-                if (d !in 2f..7f) return
-            }
-            // A plate in the middle for the sequence puzzle; none for the light puzzle (or the sequence
-            // puzzle's nine tiles could pass for its ring)
-            val middle = plates.firstOrNull { it !in group && hypot(it.x - cx, it.y - cy) < size * 1.5f }
-            if ((middle != null) != withMiddle) return
-            // The floor between the plates is plain. The addition puzzle's floor is covered in yellow symbols,
-            // some of which could otherwise pass for a ring of plates.
-            val reach = ring.maxOf { hypot(it.x - cx, it.y - cy) } * 1.1f
-            if (patches.count { hypot(it.x - cx, it.y - cy) <= reach } > (if (withMiddle) 13 else 11)) return
-            val score = err + hypot(cx - w / 2f, cy - h / 2f) / h
-            if (score < bestScore) { bestScore = score; best = ring; bestMiddle = middle; bestMidsOdd = midsOdd }
-        }
-        fun choose(from: Int, depth: Int) {
-            if (depth == 8) { tryGroup(); return }
-            for (i in from..plates.size - (8 - depth)) { pick[depth] = i; choose(i + 1, depth + 1) }
-        }
-        choose(0, 0)
-        val ring = best ?: return null
-
-        // Which corner is the map's top-left: the one that needs the least turning to get there
-        val cx = ring.map { it.x }.average().toFloat()
-        val cy = ring.map { it.y }.average().toFloat()
-        val firstCorner = if (bestMidsOdd) 0 else 1
-        var bestStart = 0
-        var bestTurn = Float.MAX_VALUE
-        for (start in 0 until 4) {
-            // average how far each corner is from where it would sit on an upright map
-            var sx = 0f; var sy = 0f
-            for (k in 0 until 4) {
-                val plate = ring[(firstCorner + 2 * (start + k)) % 8]
-                val seen = atan2(plate.y - cy, plate.x - cx)
-                val upright = Math.toRadians(-135.0 + 90.0 * k).toFloat()
-                sx += cos(seen - upright); sy += sin(seen - upright)
-            }
-            val turn = Math.toDegrees(atan2(sy, sx).toDouble()).toFloat()
-            if (abs(turn) < abs(bestTurn)) { bestTurn = turn; bestStart = start }
-        }
-        val square = arrayOfNulls<Blob>(9)
-        val origin = firstCorner + 2 * bestStart
-        for (k in 0 until 8) square[EDGE[k]] = ring[(origin + k) % 8]
-        square[4] = bestMiddle
-        return Square(square, bestTurn, step, ring.map { it.size }.average().toFloat())
-    }
-
-    // Maps are kept straight: a camera a little off one of the four directions turns the map a whole
-    // quarter turn (or not at all), never part of one
-    private fun straight(turn: Float) = floor(turn / 90f + 0.5f) * 90f
-
-    // ---------------- Light puzzle ----------------
-
-    // Finds the ring of eight plates on screen and reads which are lit. Null if it can't be seen.
-    // (The lit plates as ToaPuzzles numbers them, one bit each. The map is never turned: the plates are numbered from
-    // whichever corner needs the least turning, so they already match the screen.)
-    fun readLights(p: LightBoxReader.PixelSource): Int? {
-        val square = findSquare(p, withMiddle = false) ?: return null
-        var lit = 0
-        for (cell in 0 until 9) {
-            if (cell == 4 || square.plates[cell]?.lit != true) continue
-            lit = lit or (1 shl (if (cell > 4) cell - 1 else cell))   // ToaPuzzles skips the middle
-        }
-        return lit
-    }
-
-    // ---------------- Sequence puzzle ----------------
-
-    // Where the nine tiles are on screen, in ToaPuzzles' order (SEQUENCE_CELLS), so they can be watched;
-    // and how far to turn the app's diamond-shaped map so it looks like the screen
-    class SequenceTiles(val x: FloatArray, val y: FloatArray, val radius: Float, val rotation: Float)
-
-    // Finds the nine tiles. Null if they can't all be seen.
-    fun findSequenceTiles(p: LightBoxReader.PixelSource): SequenceTiles? {
-        val square = findSquare(p, withMiddle = true) ?: return null
-        val x = FloatArray(9)
-        val y = FloatArray(9)
-        for (cell in 0 until 9) {
-            val plate = square.plates[cell] ?: return null
-            val r = cell / 3; val c = cell % 3
-            // The app draws the square turned an eighth of a turn, as a diamond: top-left corner at the top
-            val i = ToaPuzzles.SEQUENCE_CELLS.indexOf((r + c) to (2 - r + c))
-            x[i] = plate.x * square.scale
-            y[i] = plate.y * square.scale
-        }
-        return SequenceTiles(x, y, square.size * square.scale * 0.45f, straight(square.turn - 45f))
-    }
-
-    // Which tile is lit up right now (its plate glows pale), or -1 if none clearly is. `skip`: the app's own window
-    // and map, left out (the map draws the tiles already seen in the lit tiles' pale colour)
-    fun litSequenceTile(p: LightBoxReader.PixelSource, tiles: SequenceTiles, skip: Skip = NO_SKIP): Int {
-        var best = -1; var bestPale = 0f; var second = 0f
-        for (i in 0 until 9) {
-            val pale = paleness(p, tiles.x[i], tiles.y[i], tiles.radius, skip)
-            if (pale > bestPale) { second = bestPale; bestPale = pale; best = i } else if (pale > second) second = pale
-        }
-        // a flashing tile is almost all pale; the others (even under its beam of light) hardly at all
-        return if (bestPale >= 0.5f && second < 0.25f) best else -1
-    }
-
-    // How much of a small round patch is the pale glow of a lit plate (0 to 1), from about 30 pixels (any under the
-    // app's own windows aren't counted)
-    private fun paleness(p: LightBoxReader.PixelSource, cx: Float, cy: Float, radius: Float, skip: Skip): Float {
-        var pale = 0; var all = 0
-        for (dy in -3..3) for (dx in -3..3) {
-            if (dx * dx + dy * dy > 9) continue
-            val x = (cx + dx * radius / 3f).toInt()
-            val y = (cy + dy * radius / 3f).toInt()
-            if (x < 0 || y < 0 || x >= p.width || y >= p.height || skip.at(x, y)) continue
-            val c = p.rgb(x, y)
-            val r = red(c); val g = green(c); val b = blue(c)
-            all++
-            if (r > 150 && g > 0.7f * r && b >= 0.25f * r) pale++
-        }
-        return if (all == 0) 0f else pale.toFloat() / all
-    }
+    // Where the app's own windows are, so their pixels are left out: "is (x, y) covered?". A plain interface
+    // rather than a Kotlin function type, so asking it for every pixel makes no objects on the phone.
+    fun interface Skip { fun at(x: Int, y: Int): Boolean }
+    private val NO_SKIP = Skip { _, _ -> false }   // nothing covered
 
     // ---------------- Addition puzzle: the tablet's number ----------------
     // Reading the tablet puts "The number 30 has been hastily chipped into the stone." in the chat box, with
@@ -270,12 +59,14 @@ object ToaReader {
         val h get() = bottom - top + 1
     }
 
-    // The tablet's number (20 to 45) from the chat box, or null if it isn't there
-    fun readAdditionNumber(p: LightBoxReader.PixelSource): Int? {
+    // The tablet's number (20 to 45) from the chat box, or null if it isn't there. `skip`: the app's own windows, left out.
+    fun readAdditionNumber(p: LightBoxReader.PixelSource, skip: Skip = NO_SKIP): Int? = readChatNumber(p, skip)?.number
+
+    fun readChatNumber(p: LightBoxReader.PixelSource, skip: Skip = NO_SKIP): ChatNumber? {
         // The chat box is on the left; the health orb (which can be red too) is on the right
         val w = p.width * 6 / 10
         val h = p.height
-        val isRed = BooleanArray(w * h) { chatRed(p.rgb(it % w, it / w)) }
+        val isRed = BooleanArray(w * h) { chatRed(p.rgb(it % w, it / w)) && !skip.at(it % w, it / w) }
         // which red shape each pixel is in (0: none), so each digit's shape can be read
         val labels = IntArray(w * h)
         val label = object : PatchSquare {
@@ -292,8 +83,8 @@ object ToaReader {
             true
         }
 
-        var best: Int? = null
-        var bestY = -1
+        var best: ChatNumber? = null
+        var lines = 0
         for (a in glyphs) {
             // The digit to its right, on the same line and right next to it
             val b = glyphs.firstOrNull { o ->
@@ -307,9 +98,45 @@ object ToaReader {
             val ones = readDigit(labels, w, b) ?: continue
             val n = tens * 10 + ones
             // the newest chat line is the lowest one
-            if (n in ToaPuzzles.ADDITION_MIN..ToaPuzzles.ADDITION_MAX && a.top > bestY) { best = n; bestY = a.top }
+            if (n !in ToaPuzzles.ADDITION_MIN..ToaPuzzles.ADDITION_MAX) continue
+            lines++
+            if (a.bottom > (best?.bottom ?: -1)) best = ChatNumber(n, 0, a.bottom, a.h)
         }
-        return best
+        return best?.let { ChatNumber(it.number, lines, it.bottom, it.tall) }
+    }
+
+    // A number line in the chat: the lowest one's number, how many show, how far down the lowest is, and how tall its digits are (pixels)
+    class ChatNumber(val number: Int, val lines: Int, val bottom: Int, val tall: Int)
+
+    // Which number in the chat is this raid's. The last raid's can still be there when you get to the puzzle, before you've read the tablet: a
+    // number that shows on arriving doesn't count until another line has been added below it (reading the tablet always adds one).
+    class NumberMemory {
+        private var arrived = false             // just come to the puzzle, and the chat not looked at yet
+        private var old: ChatNumber? = null     // the line that was there already, where it was last
+        private var taken = 0                   // the last number that counted, and when it was last seen
+        private var takenAt = 0L
+
+        // You've come to the puzzle while Watch was on
+        fun arrive() { arrived = true; old = null }
+
+        // Adds a look at the chat (`read`: null if no number shows). The number to use, or null if there's nothing new.
+        fun add(read: ChatNumber?, now: Long): Int? {
+            val first = arrived
+            arrived = false
+            if (read == null) return null
+            // (away from the puzzle for a moment and back: it's still this raid's)
+            val known = read.number == taken && now - takenAt < NEW_RAID_MS
+            if (first && !known) { old = read; return null }
+            old?.let { o ->
+                val same = read.number == o.number && read.lines <= o.lines && read.bottom <= o.bottom + o.tall / 2
+                old = if (same) read else null
+                if (same) return null
+            }
+            takenAt = now
+            if (read.number == taken && !first) return null
+            taken = read.number
+            return taken
+        }
     }
 
     // Which digit a red shape is, or null if it isn't much like any of them
@@ -339,20 +166,14 @@ object ToaReader {
     // ---------------- Matching puzzle ----------------
     // Two 3×3 boards of tiles, two floor tiles apart, either side of a statue. A tile is plain grey until
     // you step on it, then shows a dull yellow symbol on purple until you step on the next tile; matched
-    // tiles glow pale. The camera follows you, so the boards are found again in every picture.
+    // tiles glow pale. The camera follows you, so where they are is worked out for every picture (ScabarasReader).
 
     // Where the boards are on screen: each board's middle tile, and the step from one tile to the next
-    // going right (col) and down (row) on screen. Board 0 is the left one.
+    // going right (col) and down (row) on their map. Board 0 is the left one.
     class MatchBoards(
         val cx: FloatArray, val cy: FloatArray,
         val colX: FloatArray, val colY: FloatArray,
-        val rowX: FloatArray, val rowY: FloatArray,
-        // whether each board was actually found in this picture (rather than worked out from where it slid):
-        // only boards actually found are read, so a guess can't put a tile's reading on the wrong tile
-        val seen: BooleanArray = booleanArrayOf(true, true),
-        // whether each board was found clearly (8 or 9 of its tiles lined up): only those are read, as a board
-        // found from just 7 can be a tile out of place
-        val clear: BooleanArray = booleanArrayOf(true, true)
+        val rowX: FloatArray, val rowY: FloatArray
     ) {
         // Tile t (0-8 left board, 9-17 right, left to right and top to bottom) on screen
         fun tileX(t: Int): Float { val b = t / 9; val c = t % 9; return cx[b] + (c % 3 - 1) * colX[b] + (c / 3 - 1) * rowX[b] }
@@ -363,357 +184,10 @@ object ToaReader {
     enum class TileState { HIDDEN, MATCHED, SYMBOL, UNKNOWN }
     class MatchTile(val state: TileState, val symbol: ToaPuzzles.Symbol? = null, val sure: Float = 0f)
 
-    // A patch of one kind of pixel, in the shrunk picture
-    private class Patch(val x: Float, val y: Float, val count: Int, val w: Int, val h: Int, var grey: Boolean = false)
-
+    // The plain grey of a tile not stepped on yet
     private fun hiddenGrey(c: Int): Boolean {
         val r = red(c); val g = green(c); val b = blue(c)
         return abs(r - 93) <= 7 && abs(g - 86) <= 7 && abs(b - 74) <= 7 && r - b in 12..26
-    }
-
-    // Where the app's own windows are, so their pixels are left out: "is (x, y) covered?". A plain interface
-    // rather than a Kotlin function type, so asking it for every pixel makes no objects on the phone.
-    fun interface Skip { fun at(x: Int, y: Int): Boolean }
-    private val NO_SKIP = Skip { _, _ -> false }   // nothing covered
-
-    // Working memory for finding the boards, kept from one look to the next by whoever looks (Watch looks 3 times a
-    // second), and given back with release() once Watch stops (it's made again on the next look)
-    class MatchWork {
-        internal var grey = BooleanArray(0)
-        internal var yellow = BooleanArray(0)
-        internal var stack = IntArray(0)
-        fun release() { grey = BooleanArray(0); yellow = BooleanArray(0); stack = IntArray(0) }
-    }
-
-    // Finds the patches of hidden-tile grey and of yellow in the shrunk picture (all of it: searching only near the
-    // boards was tried, and was worse)
-    private fun markPatches(p: LightBoxReader.PixelSource, step: Int, skip: Skip, work: MatchWork): Pair<List<Patch>, List<Patch>> {
-        val w = p.width / step
-        val h = p.height / step
-        if (work.grey.size < w * h) { work.grey = BooleanArray(w * h); work.yellow = BooleanArray(w * h); work.stack = IntArray(w * h) }
-        val grey = work.grey; val yellow = work.yellow
-        for (y in 0 until h) {
-            val row = y * w
-            for (x in 0 until w) {
-                val i = row + x
-                val px = x * step; val py = y * step
-                if (skip.at(px, py)) { grey[i] = false; yellow[i] = false; continue }
-                val c = p.rgb(px, py)
-                val g = hiddenGrey(c)
-                grey[i] = g
-                yellow[i] = !g && yellowish(c)
-            }
-        }
-        fun patches(mask: BooleanArray) = ArrayList<Patch>().also { out ->
-            forEachPatch(mask, w, h, work.stack) { pa ->
-                out.add(Patch(pa.sumX.toFloat() / pa.count, pa.sumY.toFloat() / pa.count, pa.count, pa.maxX - pa.minX + 1, pa.maxY - pa.minY + 1))
-                true
-            }
-        }
-        return patches(grey) to patches(yellow)
-    }
-
-    // One board found: its middle, its two steps, and which marks it used
-    private class Board(val cx: Float, val cy: Float, val ux: Float, val uy: Float, val vx: Float, val vy: Float,
-                        val hits: Int, val err: Float, val used: Set<Int>)
-
-    // For the PC test only: when set, findMatchBoards reports the boards it considers
-    var debugLog: ((String) -> Unit)? = null
-
-    // Finds the boards. With `previous` (the last picture's boards), one board on screen is enough: the
-    // other is assumed to have moved the same way. Without it, both must be seen. Null if they can't be.
-    // `work`: working memory to reuse from one look to the next (see MatchWork).
-    fun findMatchBoards(p: LightBoxReader.PixelSource, skip: Skip, previous: MatchBoards? = null,
-                        work: MatchWork = MatchWork()): MatchBoards? {
-        val step = maxOf(1, p.height / WORK_ROWS)
-        val h = p.height / step
-        val hh = h.toFloat() * h
-        // Marks: the grey squares of hidden tiles, and the yellow of symbols (dull or glowing)
-        val marks = ArrayList<Patch>()
-        val (greyPatches, yellowPatches) = markPatches(p, step, skip, work)
-        greyPatches.filter {
-            // (as small as they are at 25% zoom)
-            it.count > hh * 0.0005f && it.count < hh * 0.012f && it.w.toFloat() / it.h in 0.6f..1.7f &&
-                it.count.toFloat() / (it.w * it.h) >= 0.6f
-        }.forEach { it.grey = true; marks.add(it) }
-        // (small enough for the thin glowing line symbol)
-        yellowPatches.filterTo(marks) {
-            it.count > hh * 0.00012f && it.count < hh * 0.004f && it.w.toFloat() / it.h in 0.15f..6f
-        }
-        // Keep the marks nearest the middle of the screen (the boards are round you)
-        val w = p.width / step
-        val pts = marks.sortedBy { hypot(it.x - w / 2f, it.y - h / 2f) }.take(48)
-        val n = pts.size
-        val follow = { previous?.let { last -> followBoards(pts.map { it.x * step to it.y * step }, last) } }
-        if (n < 7) return follow()
-
-        // Try each mark as any tile of a board, with pairs of its nearest marks as the steps to the next tiles
-        val xs = FloatArray(n) { pts[it].x }
-        val ys = FloatArray(n) { pts[it].y }
-        // the mark nearest (x, y) within `tol`, or -1
-        fun nearest(x: Float, y: Float, tol: Float): Int {
-            var bestK = -1; var bestD = tol * tol
-            for (k in 0 until n) {
-                val dx = xs[k] - x; val dy = ys[k] - y
-                val d = dx * dx + dy * dy
-                if (d < bestD) { bestD = d; bestK = k }
-            }
-            return bestK
-        }
-        val boards = ArrayList<Board>()
-        val hit = IntArray(9)
-        for (m in 0 until n) {
-            val near = (0 until n).filter { it != m && hypot(xs[it] - xs[m], ys[it] - ys[m]) in (h * 0.06f)..(h * 0.3f) }
-                .sortedBy { hypot(xs[it] - xs[m], ys[it] - ys[m]) }.take(6)
-            for (a in near) for (b in near) {
-                val ux = xs[a] - xs[m]; val uy = ys[a] - ys[m]
-                val vx = xs[b] - xs[m]; val vy = ys[b] - ys[m]
-                val cross = ux * vy - uy * vx
-                val lu = hypot(ux, uy); val lv = hypot(vx, vy)
-                if (cross <= 0f || cross / (lu * lv) < 0.5f || lu / lv !in 0.5f..2f) continue
-                val tol = 0.3f * minOf(lu, lv)
-                // the mark could be any of the board's nine tiles
-                for (i0 in -1..1) for (j0 in -1..1) {
-                    val cx = xs[m] - i0 * ux - j0 * vx; val cy = ys[m] - i0 * uy - j0 * vy
-                    var hits = 0; var err = 0f
-                    for (i in -1..1) for (j in -1..1) {
-                        val qx = cx + i * ux + j * vx; val qy = cy + i * uy + j * vy
-                        val k = nearest(qx, qy, tol)
-                        hit[(i + 1) * 3 + j + 1] = k
-                        if (k >= 0) { hits++; err += hypot(xs[k] - qx, ys[k] - qy) }
-                    }
-                    // Seven of the nine is enough (a thin symbol, or you, can hide one or two). A board seen for the
-                    // first time must have some grey (not yet stepped on) tiles: the light and addition rooms have none.
-                    if (hits < 7) continue
-                    if (previous == null && (0 until 9).count { hit[it] >= 0 && pts[hit[it]].grey } < 3) continue
-                    // The floor between a board's tiles is plain. The addition puzzle's grid has a symbol on every
-                    // tile, so marks halfway between "tiles" mean it isn't a matching board.
-                    var between = 0
-                    for (i in -1..1) for (j in -1..1) {
-                        if (i < 1 && nearest(cx + (i + 0.5f) * ux + j * vx, cy + (i + 0.5f) * uy + j * vy, tol) >= 0) between++
-                        if (j < 1 && nearest(cx + i * ux + (j + 0.5f) * vx, cy + i * uy + (j + 0.5f) * vy, tol) >= 0) between++
-                    }
-                    if (between >= 3) continue
-                    boards.add(fitBoard(pts, hit, hits, err))
-                }
-            }
-        }
-        boards.sortWith(compareBy({ -it.hits }, { it.err }))
-        debugLog?.let { log ->
-            boards.take(12).forEach { b ->
-                log("board at (%.0f, %.0f) step (%.0f, %.0f) hits %d err %.1f grey %d yellow %d".format(b.cx * step, b.cy * step,
-                    b.ux * step, b.uy * step, b.hits, b.err, b.used.count { pts[it].grey }, b.used.count { !pts[it].grey }))
-            }
-        }
-        val first = boards.firstOrNull() ?: return follow()
-        // Both boards afresh: the second sits beside the first, along a line of its tiles, about 4 to 9 tiles
-        // away, the same size and lined up with it: never far above or below (the grey floor of the next room can
-        // otherwise pass for a board). Null if there isn't such a pair.
-        fun freshPair(): Pair<Board, Board>? {
-            fun beside(a: Board, b: Board): Boolean {
-                val la = hypot(a.ux, a.uy); val lb = hypot(b.ux, b.uy)
-                if (lb / la !in 0.75f..1.33f) return false
-                val dx = b.cx - a.cx; val dy = b.cy - a.cy
-                for ((sx, sy) in listOf(a.ux to a.uy, a.vx to a.vy)) {
-                    val len = hypot(sx, sy)
-                    val along = abs(dx * sx + dy * sy) / (len * len)
-                    val across = abs(dx * sy - dy * sx) / (len * len)
-                    if (along in 4f..9f && across < 1.5f) return true
-                }
-                return false
-            }
-            // A real board has yellow on it (glowing pairs, revealed symbols). The floor of the next room, seen
-            // through the see-through inventory, makes a near-perfect "board" of dark squares with at most a speck
-            // of gold. So of all the side-by-side pairs, take the one where both boards have the most yellow.
-            fun yellow(b: Board) = b.used.count { !pts[it].grey }
-            val top = boards.take(60)
-            var best: Pair<Board, Board>? = null
-            var bestScore = intArrayOf(-1, -1, -1)
-            for (i in top.indices) for (j in i + 1 until top.size) {
-                val x = top[i]; val y = top[j]
-                if (y.used.any { it in x.used } || !beside(x, y)) continue
-                val score = intArrayOf(minOf(yellow(x), yellow(y)), yellow(x) + yellow(y), x.hits + y.hits)
-                val better = (0..2).firstOrNull { score[it] != bestScore[it] }?.let { score[it] > bestScore[it] } ?: false
-                if (better) { bestScore = score; best = x to y }
-            }
-            val (x, y) = best ?: return null
-            return scaled(x, step) to scaled(y, step)
-        }
-
-        val prev = previous
-        if (prev == null) {
-            // The first look: both boards needed. Left board first, along the boards' own left-to-right direction;
-            // each board's directions taken from the screen (right and down).
-            val (a, b) = freshPair() ?: return null
-            val found = listOf(a, b)
-            val (colX, colY) = columnStep(found[0])
-            val sorted = found.sortedBy { it.cx * colX + it.cy * colY }
-            return boardsOf(sorted[0], sorted[1])
-        }
-
-        // After that, each board keeps who it is and which way it faces from one picture to the next, so turning
-        // the camera doesn't mix up the boards or which tile is which
-        val second = boards.firstOrNull { b -> b.used.none { it in first.used } &&
-            hypot(b.cx - first.cx, b.cy - first.cy) > 2.5f * hypot(first.ux, first.uy) }
-        val found = listOfNotNull(first, second).map { scaled(it, step) }
-        val assigned = arrayOfNulls<Board>(2)
-        fun gap(f: Board, k: Int) = hypot(f.cx - prev.cx[k], f.cy - prev.cy[k])
-        if (found.size == 2) {
-            if (gap(found[0], 0) + gap(found[1], 1) <= gap(found[0], 1) + gap(found[1], 0)) {
-                assigned[0] = found[0]; assigned[1] = found[1]
-            } else {
-                assigned[0] = found[1]; assigned[1] = found[0]
-            }
-        } else {
-            assigned[if (gap(found[0], 0) <= gap(found[0], 1)) 0 else 1] = found[0]
-        }
-        val cx = prev.cx.copyOf(); val cy = prev.cy.copyOf()
-        val colX = prev.colX.copyOf(); val colY = prev.colY.copyOf()
-        val rowX = prev.rowX.copyOf(); val rowY = prev.rowY.copyOf()
-        val seen = BooleanArray(2)
-        val clear = BooleanArray(2)
-        for (k in 0..1) {
-            val f = assigned[k] ?: continue
-            // a board can't really move more than a couple of its tiles between two pictures: a jump is a bad fit
-            if (gap(f, k) > 2.5f * hypot(prev.colX[k], prev.colY[k])) continue
-            val steps = orientLike(f, prev.colX[k], prev.colY[k], prev.rowX[k], prev.rowY[k]) ?: continue
-            cx[k] = f.cx; cy[k] = f.cy
-            colX[k] = steps[0]; colY[k] = steps[1]; rowX[k] = steps[2]; rowY[k] = steps[3]
-            seen[k] = true
-            clear[k] = f.hits >= 8
-        }
-        if (!seen[0] && !seen[1]) {
-            // Lost both (they moved too far while out of sight, say): find them afresh, each matched to the board
-            // it was before and facing as near as it can to how it faced
-            freshPair()?.let { (a, b) ->
-                val pair = if (gap(a, 0) + gap(b, 1) <= gap(a, 1) + gap(b, 0)) listOf(a, b) else listOf(b, a)
-                for (k in 0..1) {
-                    val f = pair[k]
-                    val st = orientLike(f, prev.colX[k], prev.colY[k], prev.rowX[k], prev.rowY[k], strict = false)!!
-                    cx[k] = f.cx; cy[k] = f.cy
-                    colX[k] = st[0]; colY[k] = st[1]; rowX[k] = st[2]; rowY[k] = st[3]
-                }
-                return MatchBoards(cx, cy, colX, colY, rowX, rowY, booleanArrayOf(true, true), booleanArrayOf(pair[0].hits >= 8, pair[1].hits >= 8))
-            }
-            return follow()
-        }
-        if (seen[0] != seen[1]) {
-            // One board found: the other (hidden, or not trusted this time) has moved with it, turning and
-            // growing or shrinking the same way, as the camera turns and zooms
-            val k = if (seen[0]) 0 else 1
-            val o = 1 - k
-            val turn = atan2(colY[k], colX[k]) - atan2(prev.colY[k], prev.colX[k])
-            val scale = hypot(colX[k], colY[k]) / hypot(prev.colX[k], prev.colY[k])
-            val c = cos(turn) * scale; val sn = sin(turn) * scale
-            fun turnX(x: Float, y: Float) = x * c - y * sn
-            fun turnY(x: Float, y: Float) = x * sn + y * c
-            val ox = prev.cx[o] - prev.cx[k]; val oy = prev.cy[o] - prev.cy[k]
-            cx[o] = cx[k] + turnX(ox, oy); cy[o] = cy[k] + turnY(ox, oy)
-            colX[o] = turnX(prev.colX[o], prev.colY[o]); colY[o] = turnY(prev.colX[o], prev.colY[o])
-            rowX[o] = turnX(prev.rowX[o], prev.rowY[o]); rowY[o] = turnY(prev.rowX[o], prev.rowY[o])
-        }
-        return MatchBoards(cx, cy, colX, colY, rowX, rowY, seen, clear)
-    }
-
-    // Of a board's four steps (±u, ±v), the ones closest to the steps it had last time, as colX, colY, rowX, rowY.
-    // Null if even the closest has turned or stretched too much since then: a bad fit, not to be trusted.
-    private fun orientLike(b: Board, pcx: Float, pcy: Float, prx: Float, pry: Float, strict: Boolean = true): FloatArray? {
-        val steps = listOf(b.ux to b.uy, -b.ux to -b.uy, b.vx to b.vy, -b.vx to -b.vy)
-        fun likeness(x: Float, y: Float, px: Float, py: Float) = (x * px + y * py) / (hypot(x, y) * hypot(px, py))
-        val col = steps.maxBy { likeness(it.first, it.second, pcx, pcy) }
-        val colIsU = steps.indexOf(col) < 2
-        val row = steps.filterIndexed { i, _ -> (i < 2) != colIsU }.maxBy { likeness(it.first, it.second, prx, pry) }
-        fun ok(x: Float, y: Float, px: Float, py: Float) =
-            likeness(x, y, px, py) >= 0.82f && hypot(x, y) / hypot(px, py) in 0.7f..1.43f   // within about 35°, and ±40% size
-        if (strict && (!ok(col.first, col.second, pcx, pcy) || !ok(row.first, row.second, prx, pry))) return null
-        return floatArrayOf(col.first, col.second, row.first, row.second)
-    }
-
-    // The last boards moved by however far the marks on screen say they've slid. Each mark near a tile's last
-    // position suggests a slide; the slide most marks agree on wins. Null if too few agree.
-    private fun followBoards(marks: List<Pair<Float, Float>>, prev: MatchBoards): MatchBoards? {
-        val stepLen = hypot(prev.colX[0], prev.colY[0])
-        val reach = stepLen * 1.2f   // as far as you can walk between two pictures, with room to spare
-        val tol = stepLen * 0.3f
-        // (as plain numbers: the loops below run tens of thousands of times a look, and pairs make an object each read)
-        val nm = marks.size
-        val mxs = FloatArray(nm) { marks[it].first }; val mys = FloatArray(nm) { marks[it].second }
-        val txs = FloatArray(18) { prev.tileX(it) }; val tys = FloatArray(18) { prev.tileY(it) }
-        var bestDx = 0f; var bestDy = 0f; var bestCount = 0
-        for (m in 0 until nm) for (t in 0 until 18) {
-            val dx = mxs[m] - txs[t]; val dy = mys[m] - tys[t]
-            if (hypot(dx, dy) > reach) continue
-            // how many marks sit on a tile if everything slid by (dx, dy)
-            var count = 0
-            for (o in 0 until nm) {
-                for (a in 0 until 18) if (hypot(mxs[o] - txs[a] - dx, mys[o] - tys[a] - dy) < tol) { count++; break }
-            }
-            if (count > bestCount) { bestCount = count; bestDx = dx; bestDy = dy }
-        }
-        if (bestCount < 5) return null
-        // average the agreeing marks for a steadier slide
-        var sx = 0f; var sy = 0f; var n = 0
-        for (o in 0 until nm) {
-            // the nearest tile (the first, if two are as near)
-            var near = -1; var nearD = Float.MAX_VALUE
-            for (a in 0 until 18) {
-                val d = hypot(mxs[o] - txs[a] - bestDx, mys[o] - tys[a] - bestDy)
-                if (d < nearD) { nearD = d; near = a }
-            }
-            if (near < 0) continue
-            if (nearD < tol) { sx += mxs[o] - txs[near]; sy += mys[o] - tys[near]; n++ }
-        }
-        val dx = sx / n; val dy = sy / n
-        return MatchBoards(
-            FloatArray(2) { prev.cx[it] + dx }, FloatArray(2) { prev.cy[it] + dy },
-            prev.colX, prev.colY, prev.rowX, prev.rowY, booleanArrayOf(false, false))
-    }
-
-    // The board's middle and steps, best fitted to all the marks it found (least squares)
-    private fun fitBoard(pts: List<Patch>, hit: IntArray, hits: Int, err: Float): Board {
-        // x = cx + i·ux + j·vx (and the same for y), with i, j = -1, 0, 1
-        val m = Array(3) { FloatArray(3) }
-        val bx = FloatArray(3); val by = FloatArray(3)
-        for (cell in 0 until 9) {
-            val k = hit[cell]
-            if (k < 0) continue
-            val row = floatArrayOf(1f, (cell / 3 - 1).toFloat(), (cell % 3 - 1).toFloat())
-            for (a in 0..2) {
-                for (b in 0..2) m[a][b] += row[a] * row[b]
-                bx[a] += row[a] * pts[k].x; by[a] += row[a] * pts[k].y
-            }
-        }
-        val sx = solve3(m, bx); val sy = solve3(m, by)
-        return Board(sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], hits, err, hit.filter { it >= 0 }.toSet())
-    }
-
-    // Solves a 3×3 set of equations (Cramer's rule)
-    private fun solve3(m: Array<FloatArray>, b: FloatArray): FloatArray {
-        fun det(a: Array<FloatArray>) = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
-            a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
-        val d = det(m)
-        return FloatArray(3) { col -> det(Array(3) { r -> FloatArray(3) { c -> if (c == col) b[r] else m[r][c] } }) / d }
-    }
-
-    private fun scaled(b: Board, s: Int) = Board(b.cx * s, b.cy * s, b.ux * s, b.uy * s, b.vx * s, b.vy * s, b.hits, b.err, b.used)
-
-    // Of the board's four steps (±u, ±v), the one going most to the right, and the one going most down
-    private fun columnStep(b: Board): Pair<Float, Float> =
-        listOf(b.ux to b.uy, -b.ux to -b.uy, b.vx to b.vy, -b.vx to -b.vy).maxBy { it.first }
-    private fun rowStep(b: Board): Pair<Float, Float> {
-        val col = columnStep(b)
-        val usesU = abs(col.first - b.ux) < 1e-3f && abs(col.second - b.uy) < 1e-3f ||
-            abs(col.first + b.ux) < 1e-3f && abs(col.second + b.uy) < 1e-3f
-        return if (usesU) (if (b.vy >= 0) b.vx to b.vy else -b.vx to -b.vy) else (if (b.uy >= 0) b.ux to b.uy else -b.ux to -b.uy)
-    }
-
-    private fun boardsOf(left: Board, right: Board): MatchBoards {
-        val l = columnStep(left); val r = columnStep(right)
-        val lr = rowStep(left); val rr = rowStep(right)
-        return MatchBoards(floatArrayOf(left.cx, right.cx), floatArrayOf(left.cy, right.cy),
-            floatArrayOf(l.first, r.first), floatArrayOf(l.second, r.second),
-            floatArrayOf(lr.first, rr.first), floatArrayOf(lr.second, rr.second),
-            booleanArrayOf(true, true), booleanArrayOf(left.hits >= 8, right.hits >= 8))
     }
 
     // ---- Reading one tile ----
@@ -729,17 +203,31 @@ object ToaReader {
     // What one tile shows. `allowed` = the symbols it could be.
     fun readMatchTile(p: LightBoxReader.PixelSource, boards: MatchBoards, t: Int, skip: Skip,
                       allowed: Collection<ToaPuzzles.Symbol>): MatchTile {
-        val b = t / 9
-        val tx = boards.tileX(t); val ty = boards.tileY(t)
         // Each point is symbol (dull yellow), tile (purple), or neither: something in front, like your character.
         // Only symbol and tile points are compared, so a symbol partly hidden can still be recognised.
         val yellow = BooleanArray(TILE_GRID * TILE_GRID)
         val seen = BooleanArray(TILE_GRID * TILE_GRID)
+        // (zoomed out, a thin outline like the diamond's can fall between the points: then they're tried half a step over)
+        for (shift in 0..3) {
+            val tile = look(p, boards, t, skip, (shift % 2) * 0.5f, (shift / 2) * 0.5f, yellow, seen)
+            if (tile != TileState.SYMBOL) return MatchTile(tile)
+            recogniseSymbol(yellow, seen, allowed)?.let { (symbol, sure) -> return MatchTile(TileState.SYMBOL, symbol, sure) }
+        }
+        return MatchTile(TileState.UNKNOWN)
+    }
+
+    // What a tile looks like, and which of its points show its symbol (`yellow`) or either that or the tile (`seen`), with the points moved over by
+    // part of a step
+    private fun look(p: LightBoxReader.PixelSource, boards: MatchBoards, t: Int, skip: Skip, overX: Float, overY: Float,
+                     yellow: BooleanArray, seen: BooleanArray): TileState {
+        val b = t / 9
+        val tx = boards.tileX(t); val ty = boards.tileY(t)
+        yellow.fill(false); seen.fill(false)
         var hidden = 0; var dull = 0; var pale = 0; var purple = 0; var known = 0
         for (i in 0 until TILE_GRID) for (j in 0 until TILE_GRID) {
             // a symbol fills about one floor tile: half the step between puzzle tiles
-            val fj = ((j + 0.5f) / TILE_GRID - 0.5f) * 0.45f
-            val fi = ((i + 0.5f) / TILE_GRID - 0.5f) * 0.45f
+            val fj = ((j + 0.5f + overX) / TILE_GRID - 0.5f) * 0.45f
+            val fi = ((i + 0.5f + overY) / TILE_GRID - 0.5f) * 0.45f
             val x = (tx + fj * boards.colX[b] + fi * boards.rowX[b]).toInt()
             val y = (ty + fj * boards.colY[b] + fi * boards.rowY[b]).toInt()
             if (x < 0 || y < 0 || x >= p.width || y >= p.height || skip.at(x, y)) continue
@@ -749,40 +237,35 @@ object ToaReader {
             when {
                 hiddenGrey(c) -> hidden++
                 yellowish(c) -> {
-                    if (blue(c) >= 0.25f * red(c)) pale++ else { dull++; yellow[k] = true; seen[k] = true }
+                    // (a glow is bright: about 205,173,72. A dimmer pale yellow is the edge of a symbol, blended with the purple round it.)
+                    if (blue(c) >= 0.25f * red(c) && red(c) > 180) pale++ else { dull++; yellow[k] = true; seen[k] = true }
                 }
                 tilePurple(c) -> { seen[k] = true; purple++ }
             }
         }
         val all = TILE_GRID * TILE_GRID
-        if (known < all / 2) return MatchTile(TileState.UNKNOWN)
+        if (known < all / 2) return TileState.UNKNOWN
         // A real tile, glowing or showing a symbol, sits on its purple background. The minimap, orbs or
         // inventory can cover a tile with pale or yellow colours, but not with that purple.
         val onTile = purple >= all / 5
-        if (onTile && pale >= all * 6 / 100) return MatchTile(TileState.MATCHED)
-        if (onTile && dull >= all * 5 / 100) {
-            val (symbol, sure) = recogniseSymbol(yellow, seen, allowed) ?: return MatchTile(TileState.UNKNOWN)
-            return MatchTile(TileState.SYMBOL, symbol, sure)
+        return when {
+            onTile && pale >= all * 6 / 100 -> TileState.MATCHED
+            onTile && dull >= all * 5 / 100 -> TileState.SYMBOL
+            hidden >= all * 3 / 10 -> TileState.HIDDEN
+            else -> TileState.UNKNOWN
         }
-        if (hidden >= all * 3 / 10) return MatchTile(TileState.HIDDEN)
-        return MatchTile(TileState.UNKNOWN)
     }
 
-    // All 18 tiles, as Watch reads them from one picture. Tiles of a board not actually found in this picture are
-    // left unread ("can't tell"), and a symbol is only taken from a board found clearly (8 or 9 tiles lined up): one
-    // found from 7 can be a tile out of place. Glows are checked in pairs anyway (MatchMemory).
+    // All 18 tiles, as Watch reads them from one picture
     fun readMatchTiles(p: LightBoxReader.PixelSource, boards: MatchBoards, skip: Skip,
-                       allowed: Collection<ToaPuzzles.Symbol>): List<MatchTile> = (0 until 18).map { t ->
-        if (!boards.seen[t / 9]) MatchTile(TileState.UNKNOWN) else {
-            val r = readMatchTile(p, boards, t, skip, allowed)
-            if (r.state == TileState.SYMBOL && !boards.clear[t / 9]) MatchTile(TileState.UNKNOWN) else r
-        }
-    }
+                       allowed: Collection<ToaPuzzles.Symbol>): List<MatchTile> = (0 until 18).map { readMatchTile(p, boards, it, skip, allowed) }
 
     // ---- What Watch remembers from one picture to the next ----
     // Kept here (no Android parts) so the PC replay test follows exactly the same rules as the app.
 
+    private const val VERY_CLEAR = 0.9f        // a symbol seen this surely needs no second look (another player's knives once passed for a foot at 0.84)
     private const val MATCH_GLOW_MS = 800L     // a tile must glow this long to count as matched
+    private const val SOLO_LEFT = 10           // the tiles a solo raid has left to match
     private const val LONE_GLOW_MS = 4_000L    // …or this long if its partner can't be seen
     private const val NEW_RAID_MS = 10 * 60_000L   // Watch started this long after the last picture: a new raid
     // The symbols that can turn up in a solo raid (the other four pairs start matched)
@@ -827,7 +310,12 @@ object ToaReader {
         fun merge(tiles: List<MatchTile>, boards: MatchBoards, screenW: Int, now: Long): Boolean {
             // decided from the first clear look: solo raids start with four pairs matched
             // (exactly four pairs, 8 tiles, start matched; 7 if one is hidden. More can only be a group raid well on.)
-            if (soloRaid == null) soloRaid = (0 until 18).count { tiles[it].state == TileState.MATCHED } in 7..8
+            // (a look that sees only part of the boards can't say it's not a solo raid)
+            if (soloRaid == null) {
+                val glowing = tiles.count { it.state == TileState.MATCHED }
+                if (glowing in 7..8) soloRaid = true
+                else if (glowing > 8 || tiles.count { it.state == TileState.HIDDEN || it.state == TileState.SYMBOL } > SOLO_LEFT) soloRaid = false
+            }
             lastLook = now
             // The game's buttons down the right of the screen (orbs, minimap, inventory) and down the left can look
             // like a glowing tile; a glow seen there needs a partner to count
@@ -854,7 +342,8 @@ object ToaReader {
                         if (nearUi(t)) glowNearUi.add(t)
                     }
                     TileState.HIDDEN -> { glowSince.remove(t); glowNearUi.remove(t) }
-                    TileState.SYMBOL -> {
+                    // (a matched tile glows for good, so a symbol on one is something in front of it: the inventory or a button)
+                    TileState.SYMBOL -> if (t !in done) {
                         glowSince.remove(t)
                         glowNearUi.remove(t)
                         val sym = tile.symbol ?: run { unsure = true; continue }
@@ -865,7 +354,7 @@ object ToaReader {
                         val best = v.indices.maxBy { v[it] }
                         // (one very clear look is enough, but only for the symbol it actually saw: on a tie, the
                         // list's first symbol would otherwise be taken on another symbol's clear look)
-                        if (v[best] < 2 && !(best == k && tile.sure >= 0.8f)) { unsure = true; continue }
+                        if (v[best] < 2 && !(best == k && tile.sure >= VERY_CLEAR)) { unsure = true; continue }
                         val chosen = ToaPuzzles.MATCHING_SYMBOLS[best]
                         if (symbols[t] == chosen) continue
                         // each board has each symbol once: keep whichever tile it was seen on more

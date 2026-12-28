@@ -61,7 +61,7 @@ object HetReader {
 
     // Reads the compass: where it was on the last look, or else anywhere, at a few sizes (it can be read with a size up to
     // a fifth out). Null if it can't be read surely.
-    private fun findDial(px: LightBoxReader.PixelSource, last: Dial?): Dial? {
+    fun findDial(px: LightBoxReader.PixelSource, last: Dial?): Dial? {
         if (last != null) MixologyLevers.findCompass(px, last.size, last.compass)?.let { if (it.exact) return Dial(it, last.size) }
         for (times in DIAL_SIZES) {
             val size = px.height / 1080.0 * DIAL_USUAL * times

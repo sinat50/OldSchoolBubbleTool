@@ -1241,7 +1241,7 @@ class BubbleService : Service() {
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, heightFor = t::heightFor) }
-        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setOverlaysVisible, ::setWindowCompact, ::bubbleArea).let { t ->
+        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setWindowCompact, ::bubbleArea).let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching, canGoBack = t::canGoBack)
         }
