@@ -185,7 +185,7 @@ object MixologyBag {
         private fun search(p: PixelSource, now: Long): Box? {
             searchedAt = now
             searches++
-            return PanelFinder.findPanel(p)?.takeIf { it.height >= it.width * MIN_SHAPE && it.height <= it.width * MAX_SHAPE }
+            return PanelFinder.findPanel(p, known = panel)?.takeIf { it.height >= it.width * MIN_SHAPE && it.height <= it.width * MAX_SHAPE }
         }
 
         // One look, with the Potion Orders box on screen. Returns the tags to show. `soon` = read the bag on this
@@ -215,7 +215,8 @@ object MixologyBag {
                 } else tags = kept
             } else tags = emptyList()
             // Nothing tagged for a long while: in case the panel remembered is a wrong one after all, look afresh now
-            // and then, and take what's found if it's somewhere else
+            // and then, and take what's found if it's somewhere else. (With the panel still there, or its tab buttons with
+            // none open, that's only a glance: PanelFinder.findPanel's `known`.)
             if (tags.isEmpty() && now - searchedAt >= RECHECK_MS) {
                 val found = search(p, now)
                 if (found != null && (abs(found.left - box.left) > SAME_PLACE || abs(found.top - box.top) > SAME_PLACE ||

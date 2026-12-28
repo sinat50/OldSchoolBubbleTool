@@ -61,6 +61,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         var othersSavedAt = 0L         // when the spellbook, inventory and equipment were all saved (0 until then;
                                        // SystemClock.uptimeMillis, a clock that only counts up, unlike the phone's own)
         var pouchShowing = false       // the last look saw an open rune pouch (not saved yet)
+        var panel: PanelFinder.Box? = null   // where the side panel was last found (the reading thread's own)
         val othersSaved get() = Part.INVENTORY in saved && Part.EQUIPMENT in saved && Part.SPELLBOOK in saved
         val seconds get() = (System.nanoTime() - started) / 1e9
 
@@ -104,14 +105,12 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         return p
     }
 
-    // A box cut out of the screenshot (kept inside it), or null if nothing of it is on the screen
-    private fun cut(shot: Bitmap, box: PanelFinder.Box): Bitmap? {
+    // A box cut out of the picture of the screen (kept inside it), or null if nothing of it is on the screen
+    private fun cut(shot: ScreenPicture, box: PanelFinder.Box): Bitmap? {
         val l = box.left.coerceIn(0, shot.width); val t = box.top.coerceIn(0, shot.height)
         val r = box.right.coerceIn(0, shot.width); val b = box.bottom.coerceIn(0, shot.height)
         if (r - l < 8 || b - t < 8) return null
-        val part = Bitmap.createBitmap(shot, l, t, r - l, b - t)
-        // (a cut the size of the whole screenshot can be the screenshot itself, which is let go after this look)
-        return if (part === shot) shot.copy(Bitmap.Config.ARGB_8888, false) else part
+        return shot.toBitmap(l, t, r - l, b - t)
     }
 
     private fun look() {
@@ -122,7 +121,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
         val reader = workerHandler ?: return
         val grabStarted = System.nanoTime()
         capture.matchScreenSize()
-        val shot = capture.grab()
+        val shot = capture.take()
         if (shot == null) { handler.postDelayed(tick, LOOK_EVERY_MS); return }
         val grabMs = (System.nanoTime() - grabStarted) / 1_000_000
         busy = true
@@ -135,19 +134,18 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
             var t = System.nanoTime()
             fun lap(what: String) { times.append(", $what ${(System.nanoTime() - t) / 1_000_000}"); t = System.nanoTime() }
             try {
-                val pixels = LightBoxReader.Pixels(shot)
-                lap("copy")
-                val panel = PanelFinder.findPanel(pixels, whole = true)   // (not with a menu over it)
+                val panel = PanelFinder.findPanel(shot, whole = true, known = sc.panel)   // (not with a menu over it)
+                if (panel != null) sc.panel = panel
                 lap("find panel${if (panel == null) " (none)" else ""}")
                 // an open rune pouch's window dims the game behind it: the rest is only saved with the window closed
-                val pouchWindow = PanelFinder.runePouchWindow(pixels)
+                val pouchWindow = PanelFinder.runePouchWindow(shot)
                 lap("find pouch${if (pouchWindow == null) " (none)" else ""}")
                 val showing = HashMap<Part, PanelFinder.Box?>()
                 if (pouchWindow != null) showing[Part.RUNE_POUCH] = PanelFinder.runePouchRunes(pouchWindow)
                 else if (panel != null) {
                     showing[Part.SPELLBOOK] = PanelFinder.spellbookTab(panel)
-                    if (PanelFinder.tabOpen(pixels, panel, 0, PanelFinder.INVENTORY_TAB)) showing[Part.INVENTORY] = panel
-                    if (PanelFinder.tabOpen(pixels, panel, 0, PanelFinder.EQUIPMENT_TAB)) showing[Part.EQUIPMENT] = panel
+                    if (PanelFinder.tabOpen(shot, panel, 0, PanelFinder.INVENTORY_TAB)) showing[Part.INVENTORY] = panel
+                    if (PanelFinder.tabOpen(shot, panel, 0, PanelFinder.EQUIPMENT_TAB)) showing[Part.EQUIPMENT] = panel
                 }
                 pouchShowing = pouchWindow != null
                 for (part in Part.entries) {
@@ -160,7 +158,7 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
                 // e.g. out of memory on an older phone: this look is skipped, the next one tries again
                 times.append(", failed: $e")
             }
-            shot.recycle()   // the parts are cut out: the screenshot isn't needed any more
+            capture.done(shot)   // the parts are cut out: the picture isn't needed any more
             if (debugBuild) Log.d("GearLoadouts", times.toString())
             handler.post {
                 busy = false
@@ -180,6 +178,6 @@ class GuidedScan(private val capture: CaptureManager, private val debugBuild: Bo
                 else handler.postDelayed(tick, LOOK_EVERY_MS)
             }
         }
-        if (!posted) { busy = false; shot.recycle() }   // (the thread has stopped: never while a scan is under way)
+        if (!posted) { busy = false; capture.done(shot) }   // (the thread has stopped: never while a scan is under way)
     }
 }

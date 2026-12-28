@@ -258,7 +258,6 @@ class BetterGeTool(
     private inner class Worker {
         val thread = HandlerThread("Better GE looks", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         val handler = Handler(thread.looper)
-        val store = ScreenCapturer.FrameStore()
         var last: GeReader.Window? = null     // worker thread only: where the window was
         var fingerprint = 0L                  // ...and what was written where the name is, and what it read as
         var lastName: String? = null
@@ -268,7 +267,7 @@ class BetterGeTool(
         fun quit() { thread.quitSafely() }
 
         // One look at a copied screen. `wantLayout`: also measure where the prices can go.
-        fun look(frame: ScreenCapturer.Frame, wantLayout: Boolean): Seen {
+        fun look(frame: ScreenPicture, wantLayout: Boolean): Seen {
             val cat = catalog
             val w = GeReader.findWindow(frame, cat.letters, last)
             last = w
@@ -307,14 +306,14 @@ class BetterGeTool(
             return
         }
         if (w.busy) return   // (the look under way times the next one)
-        val frame = capture.copy(w.store)
+        val frame = capture.take()
         if (frame == null) { afterLook(false); return }
         val wantLayout = layout == null
         val gen = generation
         w.busy = true
         w.handler.post {
             // (an odd picture that trips the reader: skip this look rather than crash)
-            val seen = try { w.look(frame, wantLayout) } catch (e: RuntimeException) { null }
+            val seen = try { w.look(frame, wantLayout) } catch (e: RuntimeException) { null } finally { capture.done(frame) }
             handler.post {
                 if (worker !== w) return@post
                 w.busy = false

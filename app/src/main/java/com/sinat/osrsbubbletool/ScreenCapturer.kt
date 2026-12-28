@@ -2,7 +2,6 @@ package com.sinat.osrsbubbletool
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -14,7 +13,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
-import androidx.core.graphics.createBitmap
 
 // Takes screenshots of the screen after you allow screen capture once.
 //
@@ -107,6 +105,7 @@ class ScreenCapturer(
 
     private companion object {
         const val IDLE_PAUSE_MS = 3_000L
+        const val SPARE_MS = 5_000L   // the spare picture's memory is let go this long after a tool last took one
     }
 
     // Called whenever a tool uses the capture: makes sure it's running, and pauses it again
@@ -154,7 +153,6 @@ class ScreenCapturer(
         val d = display ?: return
         d.surface = null   // stops screen copying without ending the capture
         paused = true
-        packed = null   // (nothing to look at while paused: let its memory go)
         drain()
     }
 
@@ -225,7 +223,7 @@ class ScreenCapturer(
         old?.close()
     }
 
-    // How grab, sample and copy all start: the capture is used (so it runs, and pauses again later), and the newest
+    // How take and sample both start: the capture is used (so it runs, and pauses again later), and the newest
     // screen image is taken from it. Null while the shared game is hidden, or if nothing has changed since the last one.
     // The caller closes the image.
     private fun latestImage(): android.media.Image? {
@@ -239,83 +237,60 @@ class ScreenCapturer(
         }
     }
 
-    // The newest picture of the screen, or null if nothing has changed since the last one
-    fun grab(): Bitmap? {
+    // Where an image from the capture goes on the screen: usually it's the whole screen; with only the game shared, in a
+    // window smaller than the screen, the screen's size and where the window's top-left corner is
+    private class Place(val screenW: Int, val screenH: Int, val left: Int = 0, val top: Int = 0)
+
+    private fun placeOf(image: android.media.Image): Place {
+        val screen = singleAppScreen()
+        if (screen != null) {
+            val (w, h) = screen
+            if (image.width <= w && image.height <= h) {   // (bigger: the phone is mid-turn, so it's used as it is)
+                val (x, y) = contentOffset(image.width, image.height, w, h)
+                if (x + image.width <= w && y + image.height <= h) return Place(w, h, x, y)
+            }
+        }
+        return Place(image.width, image.height)
+    }
+
+    // The pictures lent to the tools, and letting the spare one's memory go once no tool has taken one for a while
+    private val pictures = PicturePool()
+    private val dropSparePicture = Runnable { pictures.dropSpare() }
+
+    // The newest picture of the whole screen, or null if nothing has changed since the last one. It's the tool's own until
+    // it hands it back with `done`, as soon as it has read it: it may be read on another thread for as long as that takes,
+    // as the capture's own image is let go here at once (so the capture can pause, rest or change size meanwhile).
+    // Copying it takes about 5 ms.
+    fun take(): ScreenPicture? {
         val image = latestImage() ?: return null
-        try {
-            val plane = image.planes[0]
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val iw = image.width
-            val ih = image.height
-            val src = plane.buffer
-            val rowBytes = iw * pixelStride
-            // Only the game shared: the picture is placed where the game sits on the screen, the rest left black
-            var w = iw; var h = ih; var ox = 0; var oy = 0
-            val screen = singleAppScreen()
-            if (screen != null) {
-                val (sw, sh) = screen
-                if (iw <= sw && ih <= sh) {   // (bigger: the phone is mid-turn, so it's used as it is)
-                    val (x, y) = contentOffset(iw, ih, sw, sh)
-                    if (x + iw <= sw && y + ih <= sh) { w = sw; h = sh; ox = x; oy = y }
-                }
+        image.use {
+            val picture = pictures.take()
+            try {
+                val plane = image.planes[0]
+                val at = placeOf(image)
+                picture.load(plane.buffer, plane.rowStride, image.width, image.height, at.screenW, at.screenH, at.left, at.top)
+                return picture
+            } catch (e: RuntimeException) {   // an odd picture from the phone: skip it rather than crash
+            } catch (e: OutOfMemoryError) {   // (a phone very short of memory: the same)
             }
-            val shot = createBitmap(w, h)
-            // the usual case: the picture is the whole screen (or the game fills it) and its rows are back to back.
-            // (Both sizes must match: a game as wide as the screen but shorter is placed at its own height below.)
-            if (w == iw && h == ih && rowStride == rowBytes && src.remaining() >= rowBytes * ih) {
-                shot.copyPixelsFromBuffer(src)
-                return shot
-            }
-            // Otherwise the rows are copied one by one into a buffer kept for this (so each look makes one picture,
-            // not three): skipping the padding some phones put at the end of each row, and placing the game.
-            // (Made once and reused: the picture is copied out of it, so nothing keeps hold of it.)
-            val size = w * h * 4
-            var out = packed?.takeIf { it.capacity() >= size }
-            if (out == null) {
-                out = java.nio.ByteBuffer.allocateDirect(size)
-                packed = out
-                packedLayout.fill(-1)   // (a new buffer: nothing in it yet)
-            }
-            out.clear()
-            // the black around the game only needs painting when the buffer is new or the game moved or changed size:
-            // otherwise it's still there from the last picture (the game's own rows are written over every time)
-            val layout = intArrayOf(w, h, ox, oy, iw, ih)
-            if (w == iw && h == ih) packedLayout.fill(-1)   // (a whole-screen picture covers it all: no black left)
-            else if (!layout.contentEquals(packedLayout)) {
-                layout.copyInto(packedLayout)
-                // black everywhere first (red, green, blue 0, fully opaque)
-                val black = ByteArray(w * 4)
-                for (i in 3 until black.size step 4) black[i] = 0xFF.toByte()
-                for (y in 0 until h) out.put(black)
-            }
-            val row = src.duplicate()
-            for (y in 0 until ih) {
-                row.limit(y * rowStride + rowBytes).position(y * rowStride)
-                out.position(((oy + y) * w + ox) * 4)
-                out.put(row)
-            }
-            out.position(0).limit(size)
-            shot.copyPixelsFromBuffer(out)
-            return shot
-        } catch (e: RuntimeException) {
-            return null   // an odd picture from the phone: skip it rather than crash
-        } finally {
-            image.close()
+            done(picture)
+            return null
         }
     }
 
-    // Holds one picture's rows while they're put in order (see grab), let go when capture pauses; and the layout
-    // (screen and game size, and where the game sits) its black surround was painted for
-    private var packed: java.nio.ByteBuffer? = null
-    private val packedLayout = IntArray(6) { -1 }
+    // A tool has read its picture (any thread): the next look, whichever tool's it is, uses its memory again
+    fun done(picture: ScreenPicture) {
+        pictures.giveBack(picture)
+        handler.removeCallbacks(dropSparePicture)
+        handler.postDelayed(dropSparePicture, SPARE_MS)
+    }
 
-    // The newest screen image, read straight from the capture without making a picture.
-    // Much quicker when only a few pixels are needed. Null if nothing changed.
+    // The newest screen image, read straight from the capture without copying it.
+    // Quicker when only a few pixels are needed (each one is slower to look up than in a ScreenPicture). Null if nothing changed.
     // When only the game is shared, (offsetX, offsetY) is where its picture sits on the screen:
     // width and height are the screen's, and anything outside the game reads as black.
     class Frame(
-        private val buffer: java.nio.ByteBuffer,
+        buffer: java.nio.ByteBuffer,
         private val rowStride: Int,
         private val pixelStride: Int,
         override val width: Int,
@@ -325,65 +300,23 @@ class ScreenCapturer(
         private val imageW: Int = width,
         private val imageH: Int = height
     ) : LightBoxReader.PixelSource {
+        // (read a whole pixel at a time, red first)
+        private val pixels = buffer.duplicate().order(java.nio.ByteOrder.BIG_ENDIAN)
+
         override fun rgb(x: Int, y: Int): Int {
             val px = x - offsetX
             val py = y - offsetY
             if (px < 0 || py < 0 || px >= imageW || py >= imageH) return 0
-            val i = py * rowStride + px * pixelStride
-            return ((buffer.get(i).toInt() and 0xFF) shl 16) or
-                ((buffer.get(i + 1).toInt() and 0xFF) shl 8) or
-                (buffer.get(i + 2).toInt() and 0xFF)
+            return pixels.getInt(py * rowStride + px * pixelStride) ushr 8
         }
     }
 
     fun <T> sample(block: (Frame) -> T): T? {
         val image = latestImage() ?: return null
         image.use {
-            return block(frameOf(image, image.planes[0].buffer))
-        }
-    }
-
-    // A Frame over these pixels (the image's own, or a copy of them laid out the same way), placed where the game
-    // sits on the screen when only the game is shared
-    private fun frameOf(image: android.media.Image, buffer: java.nio.ByteBuffer): Frame {
-        val plane = image.planes[0]
-        val screen = singleAppScreen()
-        if (screen != null) {
-            val (w, h) = screen
-            if (image.width <= w && image.height <= h) {
-                val (ox, oy) = contentOffset(image.width, image.height, w, h)
-                return Frame(buffer, plane.rowStride, plane.pixelStride, w, h, ox, oy, image.width, image.height)
-            }
-        }
-        return Frame(buffer, plane.rowStride, plane.pixelStride, image.width, image.height)
-    }
-
-    // Where `copy` keeps its copy of the screen: made once and reused. One per thread that reads the copies, and
-    // never written while that thread may still be reading the last one (the tool using it makes sure of that).
-    class FrameStore {
-        internal var buffer: java.nio.ByteBuffer? = null
-    }
-
-    // Like `sample`, but the newest screen image is copied into `store` first (one quick block copy, 2 or 3 ms for
-    // the whole screen) and the Frame returned reads the copy. So another thread can read it for as long as it
-    // likes: the capture's own image is let go at once, and the capture can pause, rest or change size meanwhile
-    // without pulling the pixels from under it. Null if nothing changed (as `sample`).
-    fun copy(store: FrameStore): Frame? {
-        val image = latestImage() ?: return null
-        image.use {
-            return try {
-                val src = image.planes[0].buffer.duplicate()
-                src.position(0)
-                val size = src.remaining()
-                val out = store.buffer?.takeIf { it.capacity() >= size }
-                    ?: java.nio.ByteBuffer.allocateDirect(size).also { store.buffer = it }
-                out.clear()
-                out.put(src)
-                out.clear()   // (the Frame reads by position, so the whole buffer is left open to it)
-                frameOf(image, out)
-            } catch (e: RuntimeException) {
-                null   // an odd picture from the phone: skip it rather than crash
-            }
+            val plane = image.planes[0]
+            val at = placeOf(image)
+            return block(Frame(plane.buffer, plane.rowStride, plane.pixelStride, at.screenW, at.screenH, at.left, at.top, image.width, image.height))
         }
     }
 
@@ -407,7 +340,7 @@ class ScreenCapturer(
         display = null
         reader?.close()
         reader = null
-        packed = null
+        pictures.dropSpare()
         projection = null
         width = 0
         height = 0

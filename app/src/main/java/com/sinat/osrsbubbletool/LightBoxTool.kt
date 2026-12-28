@@ -96,21 +96,25 @@ class LightBoxTool(
         hider.hide()
         handler.postDelayed({
             if (destroyed) return@postDelayed
-            val shot = capture.grab()
+            val shot = capture.take()
             hider.show()
-            if (id != session) return@postDelayed
+            if (id != session) { shot?.let { capture.done(it) }; return@postDelayed }
             if (shot == null) {
                 status?.text = "Couldn't capture the screen. Try again."
                 return@postDelayed
             }
             Thread {
-                val pixels = LightBoxReader.Pixels(shot)
                 // quick check where it was last time, otherwise search the whole screen
                 var where = savedLayout()
-                var read = where?.let { LightBoxReader.read(pixels, it) }
-                if (read == null) {
-                    where = LightBoxReader.locate(pixels)
-                    read = where?.let { LightBoxReader.read(pixels, it) }
+                var read: Int? = null
+                try {
+                    read = where?.let { LightBoxReader.read(shot, it) }
+                    if (read == null) {
+                        where = LightBoxReader.locate(shot)
+                        read = where?.let { LightBoxReader.read(shot, it) }
+                    }
+                } finally {
+                    capture.done(shot)   // (handed back as soon as it's read)
                 }
                 val found = where
                 val reading = read

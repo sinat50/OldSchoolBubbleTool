@@ -71,6 +71,13 @@ fun cutArea(shot: Bitmap, area: Rect?, minW: Int, minH: Int): Bitmap? {
     return Bitmap.createBitmap(shot, r.left, r.top, r.width(), r.height())
 }
 
+// A part of a picture of the screen (all of it if none is given) as a bitmap, to keep or save. The part must be on the screen.
+fun ScreenPicture.toBitmap(left: Int = 0, top: Int = 0, w: Int = width, h: Int = height): Bitmap {
+    val colours = cut(left, top, w, h)
+    for (i in colours.indices) colours[i] = colours[i] or (0xFF shl 24)   // (fully solid)
+    return Bitmap.createBitmap(colours, w, h, Bitmap.Config.ARGB_8888)
+}
+
 // Saves a picture as a PNG in Pictures/Old School Bubble Tool, named `name` and the time. Squeezing a big picture into a
 // PNG takes a moment, so it's done in the background; the picture is hidden from the gallery until it's fully
 // written, and nothing is left behind if it fails. `done` gets what to tell you, on the main thread. `recycle`: let

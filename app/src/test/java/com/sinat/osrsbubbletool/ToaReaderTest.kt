@@ -1,114 +1,78 @@
 package com.sinat.osrsbubbletool
 
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import javax.imageio.ImageIO
+import kotlin.math.abs
 
-// Runs the ToA puzzle reader on saved phone screenshots and prints what it reads.
-// The pictures aren't part of the project (they're in Documents\Androiddev\toa_recordings). Point one of these at a folder:
-//   TOA_SHOTS=<folder of screenshots>    reads every screenshot fresh (all the puzzles)
-//   TOA_REPLAY=<folder of f_<time>.png>  replays a recorded matching solve, as Watch would see it
-//   TOA_DEBUG_FRAME=<n>                  (with TOA_REPLAY) also lists the boards considered in picture n
-// e.g.  set TOA_REPLAY=C:\...\toa_recordings\matching_1  then
-//       gradlew.bat testDebugUnitTest --tests *ToaReaderTest* --rerun-tasks
-// (--rerun-tasks, or Gradle skips the test when only the folder changed.) Without them the tests are skipped.
+// The Light, Addition and Sequence puzzles on the owner's screenshots of every room of the Path of Scabaras (October
+// 2026), which aren't part of the project: they're in Documents\Androiddev\toa_recordings\screenshots. Skipped without
+// them. (The matching puzzle has MatchingReplayTest.)
+//
+// What's right was read off the pictures by eye. Every screenshot is given to all three readers, so a puzzle seen in a
+// room where it isn't fails too.
 class ToaReaderTest {
+
+    // The lit plates, numbered as in ToaPuzzles (left to right, top to bottom, seen facing east, without the middle)
+    private val lights = mapOf("fail_1" to setOf(5), "fail_2" to setOf(5), "lightB_1" to setOf(4, 7), "lightB_2" to setOf(4, 7),
+        "lightB_3" to setOf(4, 7), "lightB_4" to setOf(4, 7), "lightB_5" to setOf(4, 7), "lightB_6" to setOf(4, 7),
+        "lightB_7" to setOf(4, 7), "lightB_8" to setOf(4, 7))
+
+    // The number in the chat box
+    private val additions = mapOf("add_4" to 30, "add_5" to 30, "add_6" to 30)
+
+    // Where the lit tile is on the screen, or null with none lit. (light_1 to light_6 show this puzzle, whatever they're
+    // called. In seq_10 the prayer over the player's head hides a tile. In obel_02, 04 and 05 the player is in the obelisk
+    // room, with the whole sequence room showing next door.)
+    private val sequences: Map<String, Pair<Int, Int>?> =
+        (listOf(3, 4, 5, 6).map { "light_$it" } + ((1..18) - listOf(10, 13, 14, 15)).map { "seq_%02d".format(it) } +
+            listOf("obel_02", "obel_04", "obel_05")).associateWith { null } +
+            mapOf("light_1" to (1183 to 268), "light_2" to (1317 to 372), "seq_13" to (1273 to 241), "seq_14" to (1404 to 343), "seq_15" to (1200 to 277))
+    private val near = 30   // pixels (the tiles are about 70 apart)
+
+    // What the readers still miss (27 December 2026): a to-do list, to be shortened when they get better
+    private val missedToday = setOf("lightB_3: lit plates none, not [4, 7]")
+
+    @Test
+    fun readsEveryScreenshot() {
+        val folder = File(System.getenv("TOA_RECORDINGS") ?: "C:/Users/Tanis/Documents/Androiddev/toa_recordings", "screenshots")
+        assumeTrue(folder.isDirectory)
+        // (three are pictures put together from others)
+        val files = folder.listFiles { f -> f.name.endsWith(".png") && !f.name.contains("sheet") && !f.name.contains("crop") }!!.sortedBy { it.name }
+        assertEquals("screenshots missing", emptySet<String>(), (lights.keys + additions.keys + sequences.keys) - files.map { it.nameWithoutExtension }.toSet())
+        val threads = Executors.newFixedThreadPool(6)   // (more at once don't fit in the tests' memory)
+        val wrong = try { files.map { f -> threads.submit(Callable { check(f) }) }.flatMap { it.get() } - missedToday } finally { threads.shutdown() }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    private fun check(file: File): List<String> {
+        val name = file.nameWithoutExtension
+        val shot = Shot(file)
+        val wrong = ArrayList<String>()
+        val lit = ToaReader.readLights(shot)?.let { r -> (0 until 8).filter { r shr it and 1 == 1 }.toSet() }
+        if (lit != lights[name]) wrong.add("$name: lit plates ${lit ?: "none"}, not ${lights[name] ?: "none"}")
+        val number = ToaReader.readAdditionNumber(shot)
+        if (number != additions[name]) wrong.add("$name: addition number ${number ?: "none"}, not ${additions[name] ?: "none"}")
+        val tiles = ToaReader.findSequenceTiles(shot)
+        if ((tiles != null) != (name in sequences)) wrong.add("$name: sequence tiles ${if (tiles == null) "not found" else "found, but there are none"}")
+        else if (tiles != null) {
+            val at = ToaReader.litSequenceTile(shot, tiles).takeIf { it >= 0 }?.let { tiles.x[it].toInt() to tiles.y[it].toInt() }
+            val want = sequences[name]
+            if ((at == null) != (want == null) || at != null && (abs(at.first - want!!.first) > near || abs(at.second - want.second) > near))
+                wrong.add("$name: lit sequence tile at $at, not $want")
+        }
+        return wrong
+    }
 
     private class Shot(file: File) : LightBoxReader.PixelSource {
         private val image = ImageIO.read(file)
         override val width: Int = image.width
         override val height: Int = image.height
-        override fun rgb(x: Int, y: Int) = image.getRGB(x, y) and 0xFFFFFF
-    }
-
-    @Test
-    fun readsLightPuzzle() {
-        val dir = System.getenv("TOA_SHOTS")?.let(::File)
-        assumeTrue(dir != null && dir.isDirectory)
-        dir!!.listFiles { f -> f.name.endsWith(".png") }!!.sortedBy { it.name }.forEach { f ->
-            val reading = ToaReader.readLights(Shot(f))
-            val text = reading?.let { r ->
-                val lit = (0 until 8).filter { r shr it and 1 == 1 }
-                val steps = ToaPuzzles.solveLights(r).let { s -> (0 until 8).filter { s shr it and 1 == 1 } }
-                "lit $lit, step on $steps"
-            } ?: "no light puzzle"
-            val number = ToaReader.readAdditionNumber(Shot(f))?.let { ", addition number $it" } ?: ""
-            val shot = Shot(f)
-            val sequence = ToaReader.findSequenceTiles(shot)?.let { t ->
-                ", sequence tiles (turn ${"%.0f".format(t.rotation)}°), lit tile ${ToaReader.litSequenceTile(shot, t)}"
-            } ?: ""
-            println("${f.name}: $text$number$sequence")
-            // Matching boards: each tile as . grey, * glowing, ? can't tell, or the symbol's first letters
-            val started = System.nanoTime()
-            val found = ToaReader.findMatchBoards(shot, { _, _ -> false })
-            val ms = (System.nanoTime() - started) / 1_000_000
-            found?.let { boards ->
-                val tiles = (0 until 18).map { t ->
-                    val r = ToaReader.readMatchTile(shot, boards, t, { _, _ -> false }, ToaPuzzles.MATCHING_SYMBOLS)
-                    when (r.state) {
-                        ToaReader.TileState.HIDDEN -> "."
-                        ToaReader.TileState.MATCHED -> "*"
-                        ToaReader.TileState.SYMBOL -> r.symbol!!.label.take(2) + "%.2f".format(r.sure)
-                        else -> "?"
-                    }
-                }
-                println("    matching (${ms} ms): left ${tiles.take(9)}  right ${tiles.drop(9)}")
-            }
-        }
-    }
-
-    // Replays a recording of a matching-puzzle solve (screenshots in TOA_REPLAY, named by time) through the
-    // reader, carrying the boards from one picture to the next as Watch does, and prints each picture's reading.
-    @Test
-    fun replaysMatching() {
-        val dir = System.getenv("TOA_REPLAY")?.let(::File)
-        assumeTrue(dir != null && dir.isDirectory)
-        var previous: ToaReader.MatchBoards? = null
-        var totalNanos = 0L; var frames = 0
-        // the app's own memory (the same code as Watch uses), with each picture's time as the clock
-        val memory = ToaReader.MatchMemory()
-        // and its working memory, kept from one picture to the next as Watch keeps it
-        val work = ToaReader.MatchWork()
-        dir!!.listFiles { f -> f.name.startsWith("f_") && f.name.endsWith(".png") }!!.sortedBy { it.name }.forEachIndexed { n, f ->
-            val shot = Shot(f)
-            val w = shot.width; val h = shot.height
-            // the app's own Stop button (top-left) and boards map (bottom middle) are in these pictures
-            val skip = ToaReader.Skip { x, y -> (x < w * 0.1f && y < h * 0.13f) || (y > h * 0.76f && x > w * 0.38f && x < w * 0.66f) }
-            ToaReader.debugLog = if (System.getenv("TOA_DEBUG_FRAME") == n.toString()) { m -> println("DEBUG $m") } else null
-            // time the work the app does for each picture (as the shot is already in memory: finding and reading)
-            val pixels = IntArray(shot.width * shot.height) { shot.rgb(it % shot.width, it / shot.width) }
-            val fast = object : LightBoxReader.PixelSource {
-                override val width = shot.width
-                override val height = shot.height
-                override fun rgb(x: Int, y: Int) = pixels[y * width + x]
-            }
-            val started = System.nanoTime()
-            val boards = ToaReader.findMatchBoards(fast, skip, previous, work)
-            val read = boards?.let { ToaReader.readMatchTiles(fast, it, skip, memory.allowed) }
-            totalNanos += System.nanoTime() - started; frames++
-            ToaReader.debugLog = null
-            if (boards == null || read == null) { println("REPLAY %3d: no boards".format(n)); return@forEachIndexed }
-            previous = boards
-            // each tile as . grey, * glowing, ? can't tell, or the symbol's first letters; - for a board not read
-            val tiles = (0 until 18).map { t ->
-                if (!boards.seen[t / 9] || !boards.clear[t / 9]) "-" else when (read[t].state) {
-                    ToaReader.TileState.HIDDEN -> "."
-                    ToaReader.TileState.MATCHED -> "*"
-                    ToaReader.TileState.SYMBOL -> read[t].symbol!!.label.take(2)
-                    else -> "?"
-                }
-            }
-            val time = f.name.removePrefix("f_").removeSuffix(".png").toLong()
-            memory.merge(read, boards, w, time)
-            val remembered = (0 until 18).joinToString("") { t ->
-                (if (t == 9) "|" else "") + (memory.symbols[t]?.label?.take(2) ?: "..") + (if (t in memory.done) "*" else " ")
-            }
-            println("MEMORY %3d: %s active=%s".format(n, remembered, memory.active))
-            println("REPLAY %3d: L(%4.0f,%4.0f) R(%4.0f,%4.0f) col(%4.0f,%4.0f) %s | %s".format(n,
-                boards.cx[0], boards.cy[0], boards.cx[1], boards.cy[1], boards.colX[0], boards.colY[0],
-                tiles.take(9).joinToString(" ") { it.padEnd(2) }, tiles.drop(9).joinToString(" ") { it.padEnd(2) }))
-        }
-        println("TIMING %.1f ms per picture over %d pictures".format(totalNanos / 1e6 / frames.coerceAtLeast(1), frames))
+        private val pixels = image.getRGB(0, 0, width, height, null, 0, width)
+        override fun rgb(x: Int, y: Int) = pixels[y * width + x] and 0xFFFFFF
     }
 }

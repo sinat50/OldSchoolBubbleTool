@@ -9,7 +9,11 @@ import kotlin.random.Random
 // measured from their screenshots; no game pictures): the side panel's black outline and stone frame, the 14 tab
 // buttons, and the 11 slots. First in game pixels, then scaled up smoothly as the phone does.
 // scene: the colour behind everything. cracks: draw lines of lava across it, as in the Inferno.
-class FakeGearScreen(scene: Int, private val scale: Float, cracks: Random? = null) {
+// showing: what's on the right of the screen (seen on the owner's screenshots): the equipment tab open; the panel closed,
+// where the tab buttons stay and none is red; or a bank open, where the panel shows but no button is red either.
+class FakeGearScreen(scene: Int, private val scale: Float, cracks: Random? = null, showing: Showing = Showing.EQUIPMENT) {
+
+    enum class Showing { EQUIPMENT, CLOSED, BANK }
 
     companion object {
         const val WIDE = 480; const val HIGH = 400                  // the made-up screen, in game pixels
@@ -56,16 +60,18 @@ class FakeGearScreen(scene: Int, private val scale: Float, cracks: Random? = nul
             val dx = cracks.nextFloat() * 2 - 1; val dy = cracks.nextFloat() - 0.5f; val thick = cracks.nextInt(1, 5)
             repeat(cracks.nextInt(60, 260)) { fill(x.toInt(), y.toInt(), thick, thick, rgb(185, 60, 42)); x += dx; y += dy }
         }
-        fill(LEFT - 1, TOP - 1, PANEL_W + 2, PANEL_H + 2, 0)
-        for ((i, c) in FRAME.withIndex()) fill(LEFT + i, TOP + i, PANEL_W - 2 * i, PANEL_H - 2 * i, c)
-        fill(LEFT + FRAME.size, TOP + FRAME.size, PANEL_W - 2 * FRAME.size, PANEL_H - 2 * FRAME.size, rgb(49, 44, 36))
+        if (showing != Showing.CLOSED) {
+            fill(LEFT - 1, TOP - 1, PANEL_W + 2, PANEL_H + 2, 0)
+            for ((i, c) in FRAME.withIndex()) fill(LEFT + i, TOP + i, PANEL_W - 2 * i, PANEL_H - 2 * i, c)
+            fill(LEFT + FRAME.size, TOP + FRAME.size, PANEL_W - 2 * FRAME.size, PANEL_H - 2 * FRAME.size, rgb(49, 44, 36))
+        }
         fill(LEFT + PANEL_W, TOP - 1, 4, PANEL_H + 2, rgb(8, 8, 7))     // (dark between the panel and its tabs, as in the game)
         for (column in 0 until 2) for (row in 0 until 7) {
             val x = LEFT + PANEL_W + 2 + column * 40; val y = TOP + row * PANEL_H / 7
             fill(x, y, 40, PANEL_H / 7, rgb(20, 18, 15))
-            fill(x + 1, y + 1, 38, PANEL_H / 7 - 2, if (column == 0 && row == 1) rgb(119, 51, 40) else rgb(87, 77, 63))
+            fill(x + 1, y + 1, 38, PANEL_H / 7 - 2, if (showing == Showing.EQUIPMENT && column == 0 && row == 1) rgb(119, 51, 40) else rgb(87, 77, 63))
         }
-        for ((x, y) in SLOTS.values) {
+        if (showing == Showing.EQUIPMENT) for ((x, y) in SLOTS.values) {
             fill(LEFT + x - 2, TOP + y - 2, 40, 37, rgb(98, 88, 73))
             fill(LEFT + x - 1, TOP + y - 1, 38, 35, rgb(80, 79, 75))
         }

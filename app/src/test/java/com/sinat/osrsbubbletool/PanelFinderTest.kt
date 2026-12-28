@@ -96,4 +96,117 @@ class PanelFinderTest {
             override fun rgb(x: Int, y: Int) = FakeGearScreen.rgb(24, 20, 17)
         }))
     }
+
+    // ---- how much of the screen it looks at (a slower phone feels it) ----
+
+    // A screen that counts how many of its pixels are looked at
+    private class Counted(private val screen: LightBoxReader.PixelSource) : LightBoxReader.PixelSource {
+        var looked = 0
+        override val width = screen.width
+        override val height = screen.height
+        override fun rgb(x: Int, y: Int): Int { looked++; return screen.rgb(x, y) }
+    }
+
+    // A search goes over the whole screen, but only once, however dark it is
+    @Test
+    fun aSearchLooksAtEachPixelOnce() {
+        for (colour in listOf(rgb(93, 108, 40), rgb(24, 20, 17), rgb(0, 0, 0))) for (showing in FakeGearScreen.Showing.entries) {
+            val screen = Counted(FakeGearScreen(colour, 2.1f, showing = showing).screen())
+            PanelFinder.findPanel(screen)
+            val pixels = screen.width * screen.height
+            assertTrue("$showing on ${Integer.toHexString(colour)}: ${screen.looked} looks at $pixels pixels", screen.looked < pixels * 1.2)
+        }
+    }
+
+    // A tool that found the panel before says where it was: if it's still there, a glance at its edges and tab buttons
+    // is enough. (With a bank open too, when no tab button is red.)
+    @Test
+    fun aPanelStillInItsPlaceNeedsOnlyAGlance() {
+        for (showing in listOf(FakeGearScreen.Showing.EQUIPMENT, FakeGearScreen.Showing.BANK)) for (scale in sizes) {
+            val fake = FakeGearScreen(rgb(24, 20, 17), scale, showing = showing)
+            val where = PanelFinder.findPanel(fake.screen())
+            val screen = Counted(fake.screen())
+            assertNotNull("$showing at $scale: no panel found", where)
+            assertEquals("$showing at $scale", where, PanelFinder.findPanel(screen, whole = true, known = where))
+            assertTrue("$showing at $scale: ${screen.looked} pixels looked at", screen.looked < screen.width * screen.height / 100)
+        }
+    }
+
+    // The panel closed: its 14 tab buttons stay where they are and none is red, so there's nothing to look for
+    @Test
+    fun aClosedPanelNeedsOnlyAGlance() {
+        for (scale in sizes) {
+            val where = PanelFinder.findPanel(FakeGearScreen(rgb(24, 20, 17), scale).screen())
+            val screen = Counted(FakeGearScreen(rgb(24, 20, 17), scale, showing = FakeGearScreen.Showing.CLOSED).screen())
+            assertNull("at $scale: a closed panel found", PanelFinder.findPanel(screen, known = where))
+            assertTrue("at $scale: ${screen.looked} pixels looked at", screen.looked < screen.width * screen.height / 100)
+        }
+    }
+
+    // With a bank open no tab button is red either, but the panel shows. It mustn't be taken for closed, even with the
+    // game's menu over its edge.
+    @Test
+    fun aPanelBesideABankIsNotTakenForClosed() {
+        val fake = FakeGearScreen(rgb(93, 108, 40), 2.1f, showing = FakeGearScreen.Showing.BANK)
+        val where = PanelFinder.findPanel(fake.screen())
+        assertNotNull(where)
+        fake.cover(-40, 60, 110, 90, rgb(93, 84, 71))
+        assertEquals(where, PanelFinder.findPanel(fake.screen(), known = where))
+    }
+
+    // It's looked for afresh when it isn't where it was: the game's interface made bigger, or the phone turned (where it
+    // was can then be off the screen)
+    @Test
+    fun aPanelThatMovedIsFoundAgain() {
+        for (before in listOf(1.2f, 2.1f, 3.5f)) for (after in listOf(1.2f, 1.4f, 2.5f)) {
+            if (before == after) continue
+            val old = PanelFinder.findPanel(FakeGearScreen(rgb(24, 20, 17), before).screen())
+            val screen = FakeGearScreen(rgb(24, 20, 17), after).screen()
+            assertEquals("from $before to $after", PanelFinder.findPanel(screen), PanelFinder.findPanel(screen, known = old))
+        }
+    }
+
+    // The same on the owner's own screen: the inventory open, then closed (ge_shots), and a bank open (loadout_shots)
+    @Test
+    fun aGlanceIsRightOnTheOwnersScreens() {
+        val root = File(System.getenv("GEAR_SHOTS") ?: "C:/Users/Tanis/Documents/Androiddev")
+        val files = listOf("ge_shots/01_buy_inventory_open.png", "ge_shots/02_buy_inventory_closed.png", "loadout_shots/21_bank_k_m.png").map { File(root, it) }
+        assumeTrue(files.all { it.isFile })
+        val (open, closed, bank) = files.map { file ->
+            val image = ImageIO.read(file)
+            Counted(object : LightBoxReader.PixelSource {
+                override val width = image.width
+                override val height = image.height
+                override fun rgb(x: Int, y: Int) = image.getRGB(x, y) and 0xFFFFFF
+            })
+        }
+        val where = PanelFinder.findPanel(open)
+        assertNotNull(where)
+        assertNull("the closed inventory", PanelFinder.findPanel(closed, known = where))
+        assertTrue("${closed.looked} pixels looked at", closed.looked < 20_000)
+        // (another day, with the game's interface a little smaller)
+        val beside = PanelFinder.findPanel(bank)
+        assertNotNull("beside the bank", beside)
+        assertEquals("beside the bank", beside, PanelFinder.findPanel(bank, whole = true, known = beside))
+    }
+
+    // Where it was can hang just over the edge of a screen that has turned or shrunk: nothing off the screen is looked at
+    @Test
+    fun aPlacePartlyOffTheScreenIsNoTrouble() {
+        val fake = FakeGearScreen(rgb(24, 20, 17), 2.1f)
+        val inside = fake.screen()
+        val strict = object : LightBoxReader.PixelSource {
+            override val width = inside.width
+            override val height = inside.height
+            override fun rgb(x: Int, y: Int): Int {
+                assertTrue("($x, $y) is off the screen", x in 0 until width && y in 0 until height)
+                return inside.rgb(x, y)
+            }
+        }
+        val where = PanelFinder.findPanel(inside)!!
+        for (over in 0..4) {
+            assertEquals("$over over the right edge", where, PanelFinder.findPanel(strict, known = where.copy(right = strict.width + over)))
+            assertEquals("$over over the bottom", where, PanelFinder.findPanel(strict, known = where.copy(bottom = strict.height + over)))
+        }
+    }
 }

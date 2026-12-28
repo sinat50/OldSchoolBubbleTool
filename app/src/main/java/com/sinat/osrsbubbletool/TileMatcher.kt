@@ -1,6 +1,5 @@
 package com.sinat.osrsbubbletool
 
-import android.graphics.Bitmap
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.max
@@ -68,15 +67,7 @@ object TileMatcher {
     // known + free: a re-read while guiding, where the board was known before and only the tiles at the `free`
     // positions may have moved (their look changed): every other position keeps its tile from `known`, and the free
     // ones are matched among the tiles that were at them. Null = read the whole board.
-    fun identify(scan: Bitmap, puzzles: List<PuzzleReferences.Puzzle>, known: IntArray? = null,
-                 free: Set<Int>? = null): Result? {
-        val pixels = IntArray(scan.width * scan.height)
-        scan.getPixels(pixels, 0, scan.width, 0, 0, scan.width, scan.height)
-        return identify(pixels, scan.width, scan.height, puzzles, known, free)
-    }
-
-    // The same with plain pixels (so it can be tested on the PC). `pixels` = just the tiles, cut the way
-    // PuzzleFinder.findBox finds them.
+    // `pixels` = just the tiles, cut the way PuzzleFinder.findBox finds them (plain numbers, so it can be tested on the PC).
     fun identify(pixels: IntArray, width: Int, height: Int, puzzles: List<PuzzleReferences.Puzzle>,
                  known: IntArray? = null, free: Set<Int>? = null): Result? {
         if (puzzles.isEmpty()) return null

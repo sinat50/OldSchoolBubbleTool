@@ -1,6 +1,5 @@
 package com.sinat.osrsbubbletool
 
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
 import kotlin.math.abs
@@ -67,19 +66,11 @@ object LightBoxReader {
             x0 + 4.5f * spacing, y0 - 0.62f * spacing)
     }
 
-    // Anything pixels can be read from: a screenshot, or the live capture
+    // Anything pixels can be read from: a picture of the screen (ScreenPicture), or the live capture
     interface PixelSource {
         val width: Int
         val height: Int
         fun rgb(x: Int, y: Int): Int   // 0xRRGGBB
-    }
-
-    // A screenshot's pixels, read once so they can be looked at quickly
-    class Pixels(bitmap: Bitmap) : PixelSource {
-        override val width = bitmap.width
-        override val height = bitmap.height
-        val data = IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
-        override fun rgb(x: Int, y: Int) = data[y * width + x]
     }
 
     // ---------------- Reading bulbs ----------------
@@ -122,7 +113,7 @@ object LightBoxReader {
     // Looks for lit bulbs' yellow tops, then tries every way a 5 x 5 grid could fit around
     // one of them, keeping the one where all 25 spots look like bulbs.
     // At least one bulb has to be lit.
-    fun locate(p: Pixels): Layout? {
+    fun locate(p: PixelSource): Layout? {
         val candidates = yellowTops(p)
         if (candidates.isEmpty()) return null
         // Real bulbs are all the same size, so try the ones with the most same-sized partners first
@@ -160,7 +151,7 @@ object LightBoxReader {
     private class Blob(val x: Float, val y: Float, val width: Float)
 
     // Patches of the lit bulbs' exact yellow, found on a half-size grid to keep it quick
-    private fun yellowTops(p: Pixels): List<Blob> {
+    private fun yellowTops(p: PixelSource): List<Blob> {
         val w = p.width / 2
         val h = p.height / 2
         val mask = BooleanArray(w * h)

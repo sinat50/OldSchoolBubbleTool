@@ -169,7 +169,7 @@ class DpsTool(
         setOverlaysVisible(false)
         overlaysHidden = true
         handler.postDelayed({
-            val shot = capture.grab()
+            val shot = capture.take()
             setOverlaysVisible(true)
             overlaysHidden = false
             if (shot == null) {
@@ -180,15 +180,15 @@ class DpsTool(
             showStatus("Reading your gear...")
             // (the item list is loaded first, in the background, if no tool has loaded it yet)
             ItemCatalog.get(context) { data ->
-                if (destroyed) { shot.recycle(); return@get }
+                if (destroyed) { capture.done(shot); return@get }
                 Thread {
                     val result = try {
-                        val pixels = LightBoxReader.Pixels(shot)
-                        shot.recycle()   // (the screenshot is let go once its pixels are read)
-                        read(pixels, data)
+                        read(shot, data)
                     } catch (_: Throwable) {
                         // e.g. out of memory on an older phone: say so, and let Import be tapped again
                         Result(null, "Couldn't read your gear. Try again.")
+                    } finally {
+                        capture.done(shot)   // (handed back as soon as it's read)
                     }
                     handler.post {
                         if (destroyed) return@post   // (the calculator's page is gone)
@@ -205,7 +205,7 @@ class DpsTool(
     private class Result(val gear: Map<String, Int?>?, val text: String, val check: Boolean = false)
 
     // Reads the equipment tab (background thread)
-    private fun read(pixels: LightBoxReader.Pixels, data: ItemData): Result {
+    private fun read(pixels: ScreenPicture, data: ItemData): Result {
         val panel = PanelFinder.findPanel(pixels)
             ?: return Result(null, "Couldn't find your side panel. Make sure the equipment tab is open and not covered, then try again.")
         if (!PanelFinder.tabOpen(pixels, panel, 0, PanelFinder.EQUIPMENT_TAB))

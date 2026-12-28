@@ -3,7 +3,6 @@ package com.sinat.osrsbubbletool
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.core.content.IntentCompat
 
@@ -89,14 +88,13 @@ class CaptureManager(
 
     fun matchScreenSize() = capturer.matchScreenSize()
 
-    // The most recent screen image, or null if nothing new is ready
-    fun grab(): Bitmap? = capturer.grab()
+    // The newest picture of the screen, or null if nothing new is ready. The tool's own until it hands it back with `done`,
+    // which it must do as soon as it has read it (on any thread): the same memory is then used for the next look.
+    fun take(): ScreenPicture? = capturer.take()
+    fun done(picture: ScreenPicture) = capturer.done(picture)
 
     // Looks at the newest screen image without making a picture of it (quick). Null if nothing changed.
     fun <T> sample(block: (ScreenCapturer.Frame) -> T): T? = capturer.sample(block)
-
-    // The newest screen image copied into `store`, for reading on another thread (see ScreenCapturer.copy)
-    fun copy(store: ScreenCapturer.FrameStore): ScreenCapturer.Frame? = capturer.copy(store)
 
     // For a tool that looks once in a while: pause straight after a look, and start again just before the next
     // (see ScreenCapturer.rest and wake)

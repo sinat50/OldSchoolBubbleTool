@@ -455,15 +455,15 @@ class ToaPuzzleTool(
         hideForPicture(true)
         handler.postDelayed({
             if (destroyed) return@postDelayed
-            val shot = capture.grab()
+            val shot = capture.take()
             hideForPicture(false)
-            if (id != reading) { shot?.recycle(); return@postDelayed }   // a newer reading has started
+            if (id != reading) { shot?.let { capture.done(it) }; return@postDelayed }   // a newer reading has started
             if (shot == null) { note("Couldn't capture the screen. Try again."); show(); return@postDelayed }
             Thread {
-                // the picture's memory is given back as soon as it's been read, even if reading goes wrong
+                // the picture is handed back as soon as it's been read, even if reading goes wrong
                 val result = try {
-                    read(LightBoxReader.Pixels(shot)).also { if (it == null) saveForDebugging(kind, shot) }
-                } catch (_: Exception) { null } finally { shot.recycle() }
+                    read(shot).also { if (it == null) saveForDebugging(kind, shot) }
+                } catch (_: Exception) { null } finally { capture.done(shot) }
                 handler.post {
                     if (destroyed || id != reading) return@post
                     done(result)
@@ -831,7 +831,7 @@ class ToaPuzzleTool(
             // look every 2 seconds. Lost, or with the walls down, it looks every second to catch the next layout quickly.
             val settled = hetTracking && hetMemory.looks >= 3 && hetAnswer >= 0 && hetHiddenOnWay().isEmpty()
             val gap = if (settled) HET_SETTLED_MS else HET_INTERVAL_MS
-            val shot = if (watchBusy) null else capture.grab()   // (none while still working on the last look)
+            val shot = if (watchBusy) null else capture.take()   // (none while still working on the last look)
             if (shot == null && !watchBusy && hetRetries < HET_RETRIES) {
                 // no fresh picture yet (the capture has only just woken): try again in a moment
                 hetRetries++
@@ -854,10 +854,9 @@ class ToaPuzzleTool(
             watchWorker().execute {
                 val started = SystemClock.uptimeMillis()
                 val look = try {
-                    try { watchPixels.load(shot) } finally { shot.recycle() }
-                    for (c in covered) watchPixels.blank(c[0], c[1], c[2], c[3])
-                    HetReader.watchLook(watchPixels, from)
-                } catch (_: Exception) { null }
+                    for (c in covered) shot.blank(c[0], c[1], c[2], c[3])
+                    HetReader.watchLook(shot, from)
+                } catch (_: Exception) { null } finally { capture.done(shot) }
                 // test builds only: how long each look took (adb logcat -s PathOfHet)
                 if (debugBuild) Log.d("PathOfHet", "look ${SystemClock.uptimeMillis() - started} ms: room ${look?.reading?.room}, " +
                     "walls down ${look?.wallsDown}, seal ${look?.seal}")
@@ -1006,7 +1005,6 @@ class ToaPuzzleTool(
     // counts once two pictures agree, so when one has just been seen Watch looks again right away (it can vanish as
     // soon as you step onto the next tile). Stops by itself when all pairs are matched.
 
-    private val watchPixels = ReusablePixels()
     private val matchWork = ToaReader.MatchWork()     // the board finder's working memory, kept between looks
     private var watchBusy = false
     private var watchStarted = 0L
@@ -1053,7 +1051,7 @@ class ToaPuzzleTool(
             handler.postDelayed(this, MATCH_INTERVAL_MS)
             if (watchBusy) return   // still working on the last picture
             val t0 = SystemClock.elapsedRealtimeNanos()
-            val shot = capture.grab() ?: return   // nothing new on screen
+            val shot = capture.take() ?: return   // nothing new on screen
             val t1 = SystemClock.elapsedRealtimeNanos()
             // Ignore what's under this window and the map: it's the app, not the game
             val skip = skipAppAreas()
@@ -1066,22 +1064,16 @@ class ToaPuzzleTool(
                 var lookTiles: List<ToaReader.MatchTile>? = null
                 try {
                     val t2 = SystemClock.elapsedRealtimeNanos()
-                    var t3 = t2; var t4 = t2
-                    try {
-                        watchPixels.load(shot)
-                        t3 = SystemClock.elapsedRealtimeNanos()
-                        lookBoards = ToaReader.findMatchBoards(watchPixels, skip, previous, matchWork)
-                        t4 = SystemClock.elapsedRealtimeNanos()
-                        if (lookBoards == null) saveForDebugging("matching", shot)
-                    } finally {
-                        // the picture is copied, so its memory goes back right away, even if something went wrong
-                        shot.recycle()
-                    }
-                    val t5 = SystemClock.elapsedRealtimeNanos()
-                    lookTiles = lookBoards?.let { ToaReader.readMatchTiles(watchPixels, it, skip, allowed) }
-                    if (debugBuild) timeWatch(t1 - t0, t3 - t2, t4 - t3, t5 - t4, SystemClock.elapsedRealtimeNanos() - t5)
+                    lookBoards = ToaReader.findMatchBoards(shot, skip, previous, matchWork)
+                    val t3 = SystemClock.elapsedRealtimeNanos()
+                    if (lookBoards == null) saveForDebugging("matching", shot)
+                    val t4 = SystemClock.elapsedRealtimeNanos()
+                    lookTiles = lookBoards?.let { ToaReader.readMatchTiles(shot, it, skip, allowed) }
+                    if (debugBuild) timeWatch(t1 - t0, t3 - t2, t4 - t3, SystemClock.elapsedRealtimeNanos() - t4)
                 } catch (_: Exception) {
                     lookBoards = null; lookTiles = null   // a look that went wrong counts as "couldn't see the boards"
+                } finally {
+                    capture.done(shot)   // (handed back as soon as it's read)
                 }
                 val boards = lookBoards
                 val tiles = lookTiles
@@ -1124,15 +1116,15 @@ class ToaPuzzleTool(
 
     // Test builds only: how long each part of a Watch look takes, averaged over 20 looks, in the phone's log
     // (adb logcat -s ToaWatch)
-    private val watchTimes = LongArray(5)
+    private val watchTimes = LongArray(4)
     private var watchTimed = 0
     private fun timeWatch(vararg nanos: Long) {
         synchronized(watchTimes) {
             for (i in nanos.indices) watchTimes[i] += nanos[i]
             if (++watchTimed < 20) return
             fun ms(i: Int) = watchTimes[i] / 1e6 / watchTimed
-            Log.d("ToaWatch", "per look (ms): picture %.1f, copy %.1f, find boards %.1f, save failed %.1f, read tiles %.1f"
-                .format(ms(0), ms(1), ms(2), ms(3), ms(4)))
+            Log.d("ToaWatch", "per look (ms): picture %.1f, find boards %.1f, save failed %.1f, read tiles %.1f"
+                .format(ms(0), ms(1), ms(2), ms(3)))
             watchTimes.fill(0); watchTimed = 0
         }
     }
@@ -1361,7 +1353,7 @@ class ToaPuzzleTool(
     private val debugBuild = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     @Volatile private var lastDebugSave = 0L
 
-    private fun saveForDebugging(kind: String, shot: Bitmap) {
+    private fun saveForDebugging(kind: String, shot: ScreenPicture) {
         if (!debugBuild) return
         val now = SystemClock.uptimeMillis()
         if (now - lastDebugSave < 2_000L) return
@@ -1369,36 +1361,17 @@ class ToaPuzzleTool(
         try {
             val dir = File(context.cacheDir, "toa_debug").apply { mkdirs() }
             dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(29)?.forEach { it.delete() }
-            File(dir, "${kind}_${System.currentTimeMillis()}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "${kind}_${System.currentTimeMillis()}.png").outputStream().use { shot.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (_: Exception) {
             // only a test aid: never let it get in the way
         }
     }
 
-    // Gives back the memory Watch keeps between looks (about 10 MB for a full-size picture), unless a look is
-    // still being worked on: then it's given back when that look finishes
+    // Gives back the memory Watch keeps between looks (the board finder's), unless a look is still being worked on:
+    // then it's given back when that look finishes
     private fun freeWatchMemory() {
         if (watchBusy) return
-        watchPixels.release()
         matchWork.release()
-    }
-
-    private class ReusablePixels : LightBoxReader.PixelSource {
-        private var data = IntArray(0)
-        override var width = 0
-        override var height = 0
-        fun load(b: Bitmap) {
-            width = b.width; height = b.height
-            if (data.size != width * height) data = IntArray(width * height)
-            b.getPixels(data, 0, width, 0, 0, width, height)
-        }
-        override fun rgb(x: Int, y: Int) = data[y * width + x]
-        fun release() { data = IntArray(0); width = 0; height = 0 }
-        // paints a part of the picture black (the app's own windows over the game), so it isn't read as the game
-        fun blank(left: Int, top: Int, right: Int, bottom: Int) {
-            val l = left.coerceIn(0, width); val r = right.coerceIn(l, width)
-            for (y in maxOf(0, top) until minOf(height, bottom)) data.fill(0, y * width + l, y * width + r)
-        }
     }
 
     // ---------------- Small building blocks ----------------

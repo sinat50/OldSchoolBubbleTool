@@ -249,4 +249,28 @@ class MixologyBagTest {
         }
         println("MixologyBag timings: finding the side panel %.2f ms, reading the bag %.3f ms with 3 potions and %.3f ms empty, a look between reads %.4f ms".format(find, read, readEmpty, check))
     }
+
+    // With the inventory closed for minutes (the panel's place known), hardly any of the screen is looked at. When it's
+    // open again, the bag is read as before.
+    @Test
+    fun aClosedInventoryCostsHardlyAnything() {
+        var looked = 0
+        fun counted(showing: FakeGearScreen.Showing): LightBoxReader.PixelSource {
+            val screen = FakeGearScreen(FakeGearScreen.rgb(24, 20, 17), 2.1f, showing = showing).screen()
+            return object : LightBoxReader.PixelSource {
+                override val width = screen.width
+                override val height = screen.height
+                override fun rgb(x: Int, y: Int): Int { looked++; return screen.rgb(x, y) }
+            }
+        }
+        val watch = MixologyBag.Watch()
+        watch.look(counted(FakeGearScreen.Showing.EQUIPMENT), 0, potions)
+        val panel = watch.panel
+        assertTrue("the panel isn't found", panel != null)
+        looked = 0
+        val closed = counted(FakeGearScreen.Showing.CLOSED)
+        for (second in 1..300) watch.look(closed, second * 1_000L, potions)
+        assertTrue("$looked pixels looked at in 5 minutes", looked < closed.width * closed.height)
+        assertEquals("its place is remembered", panel, watch.panel)
+    }
 }
