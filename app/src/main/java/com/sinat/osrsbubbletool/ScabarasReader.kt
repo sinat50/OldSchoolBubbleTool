@@ -288,6 +288,7 @@ object ScabarasReader {
     // The puzzles' tiles are a touch redder than the sandy ground round them: their green is less than this many thousandths of their red
     // (0.88-0.91 on the tiles, 0.92-0.96 on the ground, in seven screenshots)
     private const val TILE_TINT = 912
+    private const val TILE_BLUE = 92            // (and their blue is less than this many hundredths of their green)
 
     // One look's picture, and what kind of thing every 4th pixel shows: FLOOR (sandy), TILES (a puzzle's floor), WALL (blue), DARK, or 0 (anything else).
     // (The game's buttons down the right side and along the top are left out.)
@@ -613,7 +614,8 @@ object ScabarasReader {
             val c = on.at(x0 + s / FLOOR_SIZE + a / 4f, y0 + s % FLOOR_SIZE + b / 4f).let { pic.colour(it.x, it.y) }
             if (c < 0) continue
             all++
-            if (pic.kindOf(c) == TILES) tiles++
+            // (Kephri's pink floor has a tile's red and green, but more blue)
+            if (pic.kindOf(c) == TILES && (c and 0xFF) * 100 < (c shr 8 and 0xFF) * TILE_BLUE) tiles++
         }
         return if (all == 0) 0f else tiles.toFloat() / all
     }
@@ -625,7 +627,11 @@ object ScabarasReader {
     // 0.11-0.27) and the squares between them are clean (0.02 at most), in the same 105 pictures. Other places that happened to look alike had
     // yellow all over, or only a few squares in sight.
     private fun looksReal(pic: Picture, g: Camera, puzzle: Puzzle): Boolean {
-        if (puzzle == Puzzle.OBELISK) { if (stones(pic, g, SOME_STONE) < 2) return false; if (stones(pic, g) >= ENOUGH_STONES) return true }
+        if (puzzle == Puzzle.OBELISK) {
+            if (stones(pic, g, SOME_STONE) < 2) return false
+            // (Kephri's floor is the colour of the obelisks' stone, so they'd be anywhere on it: the floor between them has to be the puzzles' own)
+            if (stones(pic, g) >= ENOUGH_STONES) return tiled(pic, g, roomAt(g.x, g.y), MARKS.getValue(puzzle)) >= TILED
+        }
         val marked = FloatArray(SQUARES)
         val marks = if (puzzle == Puzzle.MATCHING) BOARD else MARKS.getValue(puzzle)
         return (if (puzzle == Puzzle.MATCHING) 4..5 else roomAt(g.x, g.y).let { it..it }).any { floor ->

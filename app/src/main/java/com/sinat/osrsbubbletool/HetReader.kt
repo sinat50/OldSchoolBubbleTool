@@ -141,7 +141,7 @@ object HetReader {
                 // the bar shows up as the walls rise: a room read before it was the bare floor fitting a room by chance
                 // (the owner's recordings of 26 October 2026, from the doorway before the room started)
                 if (seal < 0f && room >= 0) reset()
-                if (seal < 0f || now >= seal - SEAL_DROP) { seal = maxOf(seal, now); sealLow = 0 }
+                if (seal < 0f || !hit(now, seal)) { seal = maxOf(seal, now); sealLow = 0 }
                 else if (++sealLow >= 2) {
                     seal = now; sealLow = 0
                     if (now <= SEAL_GONE) broken = true
@@ -320,8 +320,10 @@ object HetReader {
         }
     }
 
-    const val SEAL_DROP = 0.02f         // a drop in the seal's health this big (out of 1) is a hit
+    const val SEAL_DROP = 0.05f         // a drop in the seal's health this big (out of 1) is a hit (alone, one hit takes about 0.15; a video's blur moves it by 0.04)
     const val SEAL_GONE = 0.01f         // ...and this little left is broken
+    // The seal's been hit: its health is well below what it was before, or nothing's left of it
+    private fun hit(now: Float, before: Float) = now < before - SEAL_DROP || now <= SEAL_GONE && before > SEAL_GONE
     const val WALLS_DOWN_LOOKS = 4      // looks that must see the walls down (with no look at the room between) before
                                         // Watch forgets the layout
     const val GAP_LOOKS = 3             // lost looks in a row after which the room is checked for a new layout...
@@ -611,13 +613,14 @@ object HetReader {
     // seen): while it's lower now, you're mining the obelisk and the walls are down, so there's nothing to read and the
     // look ends there (a search with the room lost took several seconds on the owner's phone, which made Watch slow to
     // see you mining, the owner's recording of 26 October 2026)
-    fun watchLook(px: LightBoxReader.PixelSource, from: LookFrom): Look {
+    // `facing`: which way the camera faces, if it's known already (the tests' video, whose compass is too smeared to read)
+    fun watchLook(px: LightBoxReader.PixelSource, from: LookFrom, facing: Float? = null): Look {
         val room = from.room; val camera = from.camera; val locked = from.locked; val lost = from.lost
         val zoom = from.zoom; val sealBefore = from.seal
         val seal = sealHealth(px)
-        if (seal != null && sealBefore >= 0f && seal < sealBefore - SEAL_DROP) return Look(null, false, seal = seal)
+        if (seal != null && sealBefore >= 0f && hit(seal, sealBefore)) return Look(null, false, seal = seal)
         val dial = findDial(px, from.dial)
-        val turn = dial?.turn
+        val turn = facing ?: dial?.turn
         var bare = 0f; var walled = 0f
         val pic = sortPixels(px)
         if (room >= 0 && camera != null) {

@@ -77,6 +77,7 @@ class HetReplayTest {
         private const val ROOM_2_B = "5,3 NE; 14,6 SE; 18,6 NW; 18,16 SW"
         private const val ROOM_2_C = "3,7 NE; 7,12 SE; 13,2 NW; 19,10 NW"
         private const val ROOM_3_A = "3,10 SE; 5,3 SE; 14,7 SW; 17,11 SW"
+        private const val ROOM_3_B = "3,16 SE; 4,3 NE; 14,3 NW; 15,15 SW"
         private const val ROOM_3_C = "3,10 NE; 9,2 NW; 14,17 SW; 18,6 NW"
 
         val recordings = listOf(
@@ -134,6 +135,35 @@ class HetReplayTest {
                 second to Known(watch.room + 1, names(watch.fixed), watch.facing.entries.associate { name(it.key) to WAYS[it.value.ordinal] }, off, look.reading?.let { names(it.fixedMirrors) })
             }
         }
+    }
+
+    // Another player's raid on another phone, from a video (raid_1, its notes.md): room 3 from 1194 to 1296 s, then room 2 from 1311 to 1366 s, with a
+    // set of mirrors the owner's recordings don't have. (The compass, which the video smears, comes from a file: seconds without one are left out.)
+    @Test
+    fun readsAnotherPlayersRoundsToo() {
+        val raid = File(folder.parentFile, "raid_1")
+        assumeTrue(File(raid, "all").isDirectory)
+        val compass = File(raid, "compass.txt").readLines().associate { l -> l.split(" ").let { it[0].toInt() to it[1].toDouble() } }
+        val watch = HetReader.Memory()
+        val wrong = ArrayList<String>()
+        for (layout in listOf(Layout(3, 1194..1296, ROOM_3_B, atOnce = ""), Layout(2, 1311..1366, ROOM_2_C, atOnce = ""))) {
+            for (second in layout.stands.first - 14..layout.stands.last) {
+                val image = ImageIO.read(File(raid, "all/f%04d.jpg".format(second)))
+                val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+                val shot = object : LightBoxReader.PixelSource {
+                    override val width = image.width
+                    override val height = image.height
+                    override fun rgb(x: Int, y: Int) = pixels[y * width + x] and 0xFFFFFF
+                }
+                watch.use(HetReader.watchLook(shot, watch.lookFrom(), Math.toRadians(180 + (compass[second] ?: continue)).toFloat()))
+                if (second !in layout.stands || watch.room < 0) continue
+                if (watch.room + 1 != layout.room) { wrong.add("$second s: room ${watch.room + 1}, not ${layout.room}"); continue }
+                for (m in names(watch.fixed) - layout.mirrors) wrong.add("$second s: no mirror at $m")
+                for ((m, way) in watch.facing) if (layout.facing[name(m)] != WAYS[way.ordinal]) wrong.add("$second s: ${name(m)} doesn't face ${WAYS[way.ordinal]}")
+            }
+            if (watch.room + 1 != layout.room || names(watch.fixed) != layout.mirrors) wrong.add("room ${layout.room}: ends with ${names(watch.fixed)}")
+        }
+        assertNothingNew(wrong)
     }
 
     private fun assertNothingNew(wrong: List<String>) = assertEquals("", wrong.joinToString("\n"))

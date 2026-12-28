@@ -334,6 +334,16 @@ class HetReaderTest {
         assertEquals(1, m.room)
     }
 
+    // The last blow counts however little was left (a big group's seal has so much health that a hit is only a sliver of it)
+    @Test
+    fun theLastBlowBreaksTheSeal() {
+        val m = HetReader.Memory()
+        for (left in listOf(1f, 1f, 0.5f, 0.5f, 0.03f, 0.03f)) m.use(HetReader.Look(null, false, seal = left))
+        assertFalse(m.broken)
+        repeat(2) { m.use(HetReader.Look(null, false, seal = 0f)) }
+        assertTrue(m.broken)
+    }
+
     // A cracked wall that later looks outvote tells the map, even when no square settles that look (worked out by
     // hand: 4 looks smooth, then cracked ones: the 4th makes it a tie (not known), the 5th cracked)
     @Test

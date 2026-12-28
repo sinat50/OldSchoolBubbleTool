@@ -59,6 +59,19 @@ class ToaReaderTest {
         assertEquals(30, numbers.add(line(30, lines = 2), 20_000))
     }
 
+    // You may have read the tablet before Watch saw where you are: the number that was there already is offered, until there's a new one
+    @Test
+    fun offersTheNumberThatWasAlreadyThere() {
+        val numbers = ToaReader.NumberMemory()
+        numbers.arrive()
+        numbers.add(line(30), 0)
+        assertEquals(30, numbers.already)
+        numbers.add(line(30, bottom = 180), 2000)
+        assertEquals(30, numbers.already)
+        numbers.add(line(22, lines = 2), 4000)
+        assertEquals(null, numbers.already)
+    }
+
     // Watch started at the tablet, or the chat opened after reading it: what it shows counts
     @Test
     fun takesTheNumberWhenTheChatWasntOpenOnArrival() {

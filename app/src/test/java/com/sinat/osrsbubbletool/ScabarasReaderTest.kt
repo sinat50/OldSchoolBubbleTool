@@ -108,6 +108,19 @@ class ScabarasReaderTest {
         assertEquals("", wrong.joinToString("\n"))
     }
 
+    // The rest of a raid, which Watch sits through too: the lobby, the raid's main hall and Kephri's room (the other player's video, before and
+    // after the puzzles)
+    @Test
+    fun saysNothingBetweenThePuzzles() {
+        val folder = File(recordings, "scabaras_1/between")
+        assumeTrue(folder.isDirectory)
+        val turns = readCompass(File(folder, "compass.txt"))
+        val wrong = all(folder.listFiles { f -> f.extension == "jpg" }!!.sortedBy { it.name }) { file ->
+            find(Shot(file), { _, _ -> false }, turns[file.nameWithoutExtension.drop(1).toInt()]?.let { turnOf(it) })?.takeIf { it.puzzle != null }?.let { "${file.name}: $it" }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
     // ---------------- The light puzzle ----------------
 
     // The lit plates in the owner's screenshots (numbered as in ToaPuzzles)
@@ -322,10 +335,10 @@ class ScabarasReaderTest {
 
     // One second of the other player's video, and which way the camera faces (null: not known)
     private fun videoShot(second: Int): Shot { val f = File(recordings, "scabaras_1/all/f$second.jpg"); assumeTrue(f.isFile); return Shot(f) }
-    private val compass by lazy {
-        File(recordings, "scabaras_1/compass.txt").readLines().associate { l -> l.split(" ").let { it[0].toInt() to it[1].toDouble() } }
-    }
-    private fun videoTurn(second: Int) = compass[second]?.let { Math.toRadians(180 + it).toFloat() }
+    private val compass by lazy { readCompass(File(recordings, "scabaras_1/compass.txt")) }
+    private fun readCompass(file: File) = file.readLines().associate { l -> l.split(" ").let { it[0].toInt() to it[1].toDouble() } }
+    private fun videoTurn(second: Int) = compass[second]?.let { turnOf(it) }
+    private fun turnOf(compass: Double) = Math.toRadians(180 + compass).toFloat()
 
     // One picture, looked at as Watch does until it finds a puzzle: three looks at most, each trying another camera angle
     private fun find(shot: Shot, skip: ToaReader.Skip, turn: Float? = null): ScabarasReader.Look? {

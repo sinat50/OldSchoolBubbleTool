@@ -116,6 +116,9 @@ object ToaReader {
         private var taken = 0                   // the last number that counted, and when it was last seen
         private var takenAt = 0L
 
+        // The number that was there already, as long as there's no new one: perhaps you read the tablet before Watch saw where you are
+        val already: Int? get() = old?.number
+
         // You've come to the puzzle while Watch was on
         fun arrive() { arrived = true; old = null }
 
