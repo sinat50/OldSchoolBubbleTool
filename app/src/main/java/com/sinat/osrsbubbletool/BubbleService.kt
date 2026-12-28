@@ -498,6 +498,13 @@ class BubbleService : Service() {
         fadeBubbleLater()
     }
 
+    // Where the bubble is on the screen (left, top, right, bottom), or null while it isn't shown
+    private fun bubbleArea(): IntArray? {
+        if (!bubble.isShown) return null
+        val at = IntArray(2)
+        bubble.getLocationOnScreen(at)
+        return intArrayOf(at[0], at[1], at[0] + bubble.width, at[1] + bubble.height)
+    }
     private fun bubbleSize() = dp(AppSettings.bubbleSizeDp(this))
 
     // Settings → Fade when not in use: the bubble turns see-through a few seconds after you last touched it
@@ -1234,7 +1241,7 @@ class BubbleService : Service() {
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, heightFor = t::heightFor) }
-        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setOverlaysVisible, ::setWindowCompact).let { t ->
+        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setOverlaysVisible, ::setWindowCompact, ::bubbleArea).let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching, canGoBack = t::canGoBack)
         }

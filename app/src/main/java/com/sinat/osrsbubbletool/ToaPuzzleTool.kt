@@ -53,7 +53,8 @@ class ToaPuzzleTool(
     private val context: Context,
     private val capture: CaptureManager,
     private val setOverlaysVisible: (Boolean) -> Unit,
-    private val setWindowCompact: (Int) -> Unit   // shrink the window into a corner, or back (BubbleService.COMPACT_…)
+    private val setWindowCompact: (Int) -> Unit,  // shrink the window into a corner, or back (BubbleService.COMPACT_…)
+    private val bubbleArea: () -> IntArray?       // where the bubble itself is on screen: left, top, right, bottom
 ) {
 
     companion object {
@@ -1235,21 +1236,24 @@ class ToaPuzzleTool(
         return intArrayOf(loc[0], loc[1], loc[0] + width, loc[1] + height)
     }
 
-    // The app's own windows over the game (this window while it shows, and the map at the bottom), each as left, top,
-    // right, bottom: what's under them is the app, not the game, so the readers leave them out
+    // What the app itself draws over the game (this window while it shows, the map at the bottom, and the bubble), each as
+    // left, top, right, bottom: it isn't the game, so the readers leave it out. (The bubble too: gold and brown, it was
+    // read as a mirror when it lay over the Path of Het)
     private fun appAreas(): List<IntArray> {
-        val out = ArrayList<IntArray>(2)
+        val out = ArrayList<IntArray>(3)
         if (holder.isShown) out.add(holder.screenBox())
         mapBounds()?.let { out.add(it) }
+        bubbleArea()?.let { out.add(it) }
         return out
     }
 
     // The same, for the readers that look pixel by pixel (ToaReader.Skip)
     private fun skipAppAreas(): ToaReader.Skip {
         val areas = appAreas()
-        val a = areas.getOrNull(0) ?: NO_AREA; val b = areas.getOrNull(1) ?: NO_AREA
+        val a = areas.getOrNull(0) ?: NO_AREA; val b = areas.getOrNull(1) ?: NO_AREA; val c = areas.getOrNull(2) ?: NO_AREA
         return ToaReader.Skip { x, y ->
-            (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) || (x >= b[0] && x < b[2] && y >= b[1] && y < b[3])
+            (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) || (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) ||
+                (x >= c[0] && x < c[2] && y >= c[1] && y < c[3])
         }
     }
 
