@@ -12,7 +12,6 @@ import android.os.VibratorManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -30,7 +29,7 @@ import androidx.core.content.edit
 // .scratch/overload-timer/spec.md.
 class OverloadTool(
     private val context: Context,
-    windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     private val hideWindow: () -> Unit
 ) {
@@ -45,7 +44,7 @@ class OverloadTool(
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("overload_timer", Context.MODE_PRIVATE)
-    private val overlay = OverloadOverlay(context, windowManager)
+    private val overlay = OverloadOverlay(game.context, game.windowManager)
     private val looks by lazy {
         OverloadReader.readLooks(context.assets.open("overload/looks.tsv").bufferedReader().use { it.readText() })
     }

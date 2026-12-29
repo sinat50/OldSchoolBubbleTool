@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
@@ -19,7 +18,7 @@ import kotlin.math.abs
 // and guides you with outlines on the puzzle while this window stays out of the way.
 class PuzzleBoxTool(
     private val context: Context,
-    windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     setOverlaysVisible: (Boolean) -> Unit,
     private val hideWindow: () -> Unit
@@ -42,8 +41,8 @@ class PuzzleBoxTool(
 
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
-    private val puzzleArea = PuzzleAreaOverlay(context, windowManager)
-    private val guide = MoveGuideOverlay(context, windowManager)
+    private val puzzleArea = PuzzleAreaOverlay(game.context, game.windowManager)
+    private val guide = MoveGuideOverlay(game.context, game.windowManager)
     private val prefs = context.getSharedPreferences("puzzle_box", Context.MODE_PRIVATE)
     private val references = PuzzleReferences(context)
     private var status: TextView? = null

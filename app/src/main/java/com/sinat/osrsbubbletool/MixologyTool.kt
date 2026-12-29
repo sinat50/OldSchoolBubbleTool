@@ -14,7 +14,6 @@ import android.os.VibratorManager
 import android.view.View
 import android.view.Gravity
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.content.edit
@@ -30,11 +29,13 @@ import androidx.core.content.edit
 // every measurement: .scratch/mixology/spec.md and stations.md.
 class MixologyTool(
     private val context: Context,
-    private val windowManager: WindowManager,
+    private val game: GameScreen,
     private val capture: CaptureManager,
     runningTag: RunningTag,               // the bubble's "… Is Running" tag, which the overlay draws while it shows
     private val hideWindow: () -> Unit
 ) {
+    private val windowManager = game.windowManager
+
     companion object {
         const val LOOK_MS = 333L            // 3 looks a second in the lab, so the dots follow the table
         const val AWAY_MS = 2_000L          // no order box: one look every 2 seconds, the capture resting in between
@@ -59,7 +60,7 @@ class MixologyTool(
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("mixology", Context.MODE_PRIVATE)
-    private val overlay = MixologyOverlay(context, windowManager, runningTag)
+    private val overlay = MixologyOverlay(game.context, windowManager, runningTag)
     private val shapes by lazy {
         MixologyReader.readShapes(context.assets.open("mixology/names.tsv").bufferedReader().use { it.readText() })
     }
@@ -801,8 +802,9 @@ class MixologyTool(
         else -> null
     }
 
-    // Where this tool's own window is on the screen, while it's open (with a little room round it)
+    // Where this tool's own window is on the game's screen, while it's open there (with a little room round it)
     private fun ownWindow(): MixologyStations.Area? {
+        if (!game.withBubble) return null
         val root = holder?.takeIf { it.isAttachedToWindow }?.rootView?.takeIf { it.isShown } ?: return null
         val at = IntArray(2)
         root.getLocationOnScreen(at)

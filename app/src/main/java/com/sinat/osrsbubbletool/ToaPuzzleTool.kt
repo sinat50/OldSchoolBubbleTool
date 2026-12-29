@@ -51,6 +51,7 @@ import kotlin.math.sin
 // yourself (Solve manually). What's entered is kept while the bubble is running, so you can close the window between puzzles.
 class ToaPuzzleTool(
     private val context: Context,
+    private val game: GameScreen,
     private val capture: CaptureManager,
     private val setWindowCompact: (Int) -> Unit,  // shrink the window into a corner, or back (BubbleService.COMPACT_…)
     private val bubbleArea: () -> IntArray?,      // where the bubble itself is on screen: left, top, right, bottom
@@ -118,6 +119,9 @@ class ToaPuzzleTool(
     }
 
     private val ui = Ui(context)
+    // The screen that what's being built now goes on: this tool's window, or the game's (`onGameScreen`), which on a
+    // two-screen device can be another one, with more or fewer pixels to the inch
+    private var buildingFor = context
     private val prefs = context.getSharedPreferences("toa_puzzles", Context.MODE_PRIVATE)
     private lateinit var holder: FrameLayout
     private var scroll: ScrollView? = null
@@ -187,7 +191,13 @@ class ToaPuzzleTool(
     private var destroyed = false
     private var reading = 0   // counts screen readings, so an old one that finishes late is ignored
 
-    private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = (v * buildingFor.resources.displayMetrics.density).toInt()
+
+    private inline fun onGameScreen(build: () -> Unit) {
+        val was = buildingFor
+        buildingFor = game.context
+        try { build() } finally { buildingFor = was }
+    }
 
     // The bubble is closing
     fun destroy() {
@@ -1232,11 +1242,11 @@ class ToaPuzzleTool(
     // ---- The map at the bottom of the screen while watching ----
     // Just the squares, no background: they can't be tapped (taps go through to the game).
 
-    private val windowManager by lazy { context.getSystemService(WindowManager::class.java) }
+    private val windowManager = game.windowManager
 
-    private fun showMapOverlay() {
+    private fun showMapOverlay(): Unit = onGameScreen {
         if (mapOverlay != null) return
-        val frame = FrameLayout(context)
+        val frame = FrameLayout(game.context)
         val params = WindowManager.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -1271,7 +1281,7 @@ class ToaPuzzleTool(
     // window's size or place changes (buildView), so it follows the window shrinking into its corner.
     private fun placeHetMap() {
         val frame = mapOverlay ?: return
-        if (page != Page.HET || !onScreen || !holder.isAttachedToWindow) return
+        if (page != Page.HET || !onScreen || !holder.isAttachedToWindow || !game.withBubble) return
         val params = frame.layoutParams as? WindowManager.LayoutParams ?: return
         val x = holder.screenBox()[2] + dp(6)
         if (x == params.x) return
@@ -1299,11 +1309,11 @@ class ToaPuzzleTool(
     }
 
     // Redraws it with what's known now
-    private fun refreshMapOverlay() {
+    private fun refreshMapOverlay(): Unit = onGameScreen {
         val frame = mapOverlay ?: return
         frame.removeAllViews()
         val cell = dp(MAP_CELL_DP)
-        frame.addView(LinearLayout(context).apply {
+        frame.addView(LinearLayout(game.context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             mapNote()?.let { note ->
@@ -1319,7 +1329,7 @@ class ToaPuzzleTool(
                 Page.ADDITION -> addView(additionBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
                 Page.SEQUENCE -> addView(sequenceBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
                 Page.HET -> if (hetAnswer >= 0) {
-                    addView(HetMapView(context, painter, hetMapData(hetAnswer, hetRoom, small = false), small = false, dp(HET_MAP_DP)),
+                    addView(HetMapView(game.context, painter, hetMapData(hetAnswer, hetRoom, small = false), small = false, dp(HET_MAP_DP)),
                         LinearLayout.LayoutParams(dp(HET_MAP_DP), dp(HET_MAP_DP)))
                 }
                 Page.OBELISK -> addView(obeliskBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
@@ -1351,9 +1361,9 @@ class ToaPuzzleTool(
     // read as a mirror when it lay over the Path of Het)
     private fun appAreas(): List<IntArray> {
         val out = ArrayList<IntArray>(4)
-        if (holder.isShown) out.add(holder.screenBox())
+        if (holder.isShown && game.withBubble) out.add(holder.screenBox())
         out.addAll(mapAreas())
-        bubbleArea()?.let { out.add(it) }
+        if (game.withBubble) bubbleArea()?.let { out.add(it) }   // (on the other screen they cover nothing of the game)
         return out
     }
 
@@ -1401,12 +1411,13 @@ class ToaPuzzleTool(
         private val rows: Int,
         private val cols: Int,
         private val cells: List<Pair<Int, Int>>,
-        private val maxHeightDp: Int = 230,
+        maxHeightDp: Int = 230,
         private val turn: Float = 0f,   // degrees clockwise, so the map can match the camera's angle
         private val onLong: ((Int) -> Unit)? = null,
         private val onTap: (Int) -> Unit,
         private val drawCell: (Canvas, Int, RectF) -> Unit
-    ) : View(context) {
+    ) : View(buildingFor) {
+        private val maxHeight = dp(maxHeightDp)
         private val rects = List(cells.size) { RectF() }
 
         private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -1429,7 +1440,7 @@ class ToaPuzzleTool(
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val w = MeasureSpec.getSize(widthMeasureSpec)
-            val cell = minOf(w.toFloat() / cols, dp(maxHeightDp).toFloat() / rows)
+            val cell = minOf(w.toFloat() / cols, maxHeight.toFloat() / rows)
             setMeasuredDimension(w, (cell * rows).toInt())
         }
 
@@ -1583,5 +1594,5 @@ class ToaPuzzleTool(
         button(text, onClick = onClick).apply { setPadding(dp(12), 0, dp(12), 0) }
 
     private fun label(text: String, size: Float, bold: Boolean = false) =
-        ui.text(text, size, Palette.TEXT, if (bold) 700 else 400)
+        (if (buildingFor === context) ui else Ui(buildingFor)).text(text, size, Palette.TEXT, if (bold) 700 else 400)
 }

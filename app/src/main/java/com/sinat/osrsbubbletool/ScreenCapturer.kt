@@ -1,6 +1,5 @@
 package com.sinat.osrsbubbletool
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -27,9 +26,10 @@ import android.view.WindowManager
 // capture display once and only resizes it afterwards, which keeps capture on until the
 // bubble is closed or you stop it yourself.
 class ScreenCapturer(
-    private val context: Context,
+    private val game: GameScreen,       // the screen to capture: the one the game is on
     private val onStopped: () -> Unit   // capture ended (stopped from the status bar, etc.)
 ) {
+    private val context = game.context
     private val handler = Handler(Looper.getMainLooper())
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
@@ -86,7 +86,11 @@ class ScreenCapturer(
         stop()
         // (asked for by the app, not the bubble: Android holds on to whoever asked long after the sharing has ended, and a closed bubble would
         // stay in the memory with every tool that was opened)
-        val manager = context.applicationContext.getSystemService(MediaProjectionManager::class.java)
+        // (from the second screen when the game is there: Android 13 captures the screen that asks. With the main one, as always)
+        val app = context.applicationContext
+        val asker = if (game.number == ScreenChoice.MAIN) app else Screens.displays(app).getDisplay(game.number)?.let { app.createDisplayContext(it) }
+            ?: throw IllegalStateException("the second screen is gone")
+        val manager = asker.getSystemService(MediaProjectionManager::class.java)
         val p = manager.getMediaProjection(resultCode, data)
             ?: throw IllegalStateException("Android didn't allow screen capture")
         p.registerCallback(callback, handler)   // Android 14+ requires this before capturing
@@ -98,7 +102,7 @@ class ScreenCapturer(
         val r = newReader(w, h)
         reader = r
         display = p.createVirtualDisplay(
-            "Old School Bubble Tool capture", w, h, dpi,
+            ScreenChoice.CAPTURE_NAME, w, h, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             r.surface, null, handler
         ) ?: throw IllegalStateException("couldn't start screen capture")
@@ -193,7 +197,7 @@ class ScreenCapturer(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val cut = context.getSystemService(DisplayManager::class.java)
-                    .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.cutout
+                    .getDisplay(game.number)?.cutout
                 if (cut != null) { left = cut.safeInsetLeft; right = cut.safeInsetRight; top = cut.safeInsetTop; bottom = cut.safeInsetBottom }
             } catch (e: Exception) {
                 // no cutout information: centre it
@@ -355,7 +359,7 @@ class ScreenCapturer(
 
     // The full screen size in pixels, and the screen's dots per inch
     private fun screenSize(): Triple<Int, Int, Int> {
-        val (w, h) = fullScreenSize(context.getSystemService(WindowManager::class.java))
+        val (w, h) = fullScreenSize(game.windowManager)
         return Triple(w, h, context.resources.displayMetrics.densityDpi)
     }
 }

@@ -19,7 +19,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -31,11 +30,13 @@ import kotlin.random.Random
 // (IdleWatch does the looking). It only watches: nothing is ever tapped or pressed in the game.
 class IdleNotifierTool(
     private val context: Context,
-    private val windowManager: WindowManager,
+    private val game: GameScreen,
     private val capture: CaptureManager,
     private val setWindowCompact: (Int) -> Unit,
     private val hideWindow: () -> Unit
 ) {
+    private val windowManager = game.windowManager
+
     companion object {
         const val LOOK_EVERY_MS = 1_000L    // one look a second on average: as good as two on the recordings, for half the work
         // Each gap is picked at random within this much either side of a second. Looking exactly once a second can
@@ -242,8 +243,8 @@ class IdleNotifierTool(
     private fun showGuide() {
         hideGuide()
         val (w, h) = fullScreenSize(windowManager)
-        val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, context.resources.displayMetrics)
-        val view = GuideBoxView(context, IdleWatch.guideBox(w, h), dp(2).toFloat(), textPx)
+        val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, game.context.resources.displayMetrics)
+        val view = GuideBoxView(game.context, IdleWatch.guideBox(w, h), dp(2).toFloat(), textPx)
         val area = Rect(0, 0, w, h)
         val params = guideWindowParams(area)
         try {

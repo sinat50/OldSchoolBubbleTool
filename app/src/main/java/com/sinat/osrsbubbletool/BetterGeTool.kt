@@ -10,7 +10,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import java.util.concurrent.Executors
@@ -25,10 +24,12 @@ import kotlin.math.roundToInt
 // Its window is just Start and Stop. The plan: .scratch/better-ge/spec.md.
 class BetterGeTool(
     private val context: Context,
-    private val windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     private val hideWindow: () -> Unit
 ) {
+    private val windowManager = game.windowManager
+
     companion object {
         const val LOOK_MS = 500L           // the GE window is open: two looks a second, so the prices follow the item
         const val SEARCH_MS = 1_000L       // no GE window just now: one look a second
@@ -67,7 +68,7 @@ class BetterGeTool(
         GeReader.Catalog(items, letters)
     }
 
-    private val overlay: BetterGeOverlay = BetterGeOverlay(context, windowManager,
+    private val overlay: BetterGeOverlay = BetterGeOverlay(game.context, windowManager,
         onOpenGraph = { openBig() }, onSpan = { s -> bigSpan = s; openBig() }, onCloseGraph = { overlay.hideBig() })
 
     private var running = false

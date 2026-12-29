@@ -7,7 +7,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
@@ -17,7 +16,7 @@ import androidx.core.content.edit
 // drawn right on the light box, and this window gets out of the way while you solve.
 class LightBoxTool(
     private val context: Context,
-    windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     setOverlaysVisible: (Boolean) -> Unit,
     private val hideWindow: () -> Unit
@@ -33,7 +32,7 @@ class LightBoxTool(
 
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
-    private val guide = LightBoxGuideOverlay(context, windowManager)
+    private val guide = LightBoxGuideOverlay(game.context, game.windowManager)
     private val prefs = context.getSharedPreferences("light_box", Context.MODE_PRIVATE)
     private var status: TextView? = null
     private var startButton: TextView? = null
