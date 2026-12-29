@@ -16,7 +16,10 @@ object LightBoxReader {
     const val ALL_ON = (1 shl 25) - 1     // every bulb lit = solved
 
     private const val ROW_RATIO = 0.6225f        // row spacing / column spacing
-    private const val SPACING_PER_WIDTH = 3.5f   // column spacing / width of a lit bulb's yellow top
+    private const val SPACING_PER_WIDTH = 3.5f   // column spacing / width of a lit bulb's yellow top, but how much of the
+                                                 // top is bright enough to count depends on how the screen is scaled:
+    private val WIDTH_STEPS = -12..40            // ...so spacings from this many % below to above are tried (3.5 to
+                                                 // 4.8 times the width on one box drawn at 50% to 200%, December 2026)
     private const val MAX_CELL_DIFF = 16f        // above this, a spot doesn't look like a bulb at all
 
     // Where the 8 buttons are, from the top-left bulb, in spacing units
@@ -123,7 +126,7 @@ object LightBoxReader {
         var best: Layout? = null
         var bestScore = Float.MAX_VALUE
         for (blob in ordered.take(8)) {
-            for (step in -12..12) {
+            for (step in WIDTH_STEPS) {
                 val spacing = SPACING_PER_WIDTH * blob.width * (1f + step / 100f)
                 val rowSpacing = spacing * ROW_RATIO
                 for (col0 in 0 until SIZE) for (row0 in 0 until SIZE) {

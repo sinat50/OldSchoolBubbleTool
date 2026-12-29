@@ -27,7 +27,7 @@ class Account(
     val diaries: Map<String, Map<String, List<Boolean>>>,   // region -> tier -> each task done?
     val readAt: Long,                                       // when the plugin read it (milliseconds since 1970)
     val name: String = "",                                  // the account's name in the game
-    val questPoints: Int? = null,                           // the game's own total (null: add up the quests instead)
+    val questPoints: Int = 0,                               // the game's own total
     // How many quests and miniquests you've finished, out of every one the plugin sent (so a quest the app doesn't
     // know yet still counts). null: count the app's own quest list instead (QuestBook.tally)
     val questTally: Tally? = null,

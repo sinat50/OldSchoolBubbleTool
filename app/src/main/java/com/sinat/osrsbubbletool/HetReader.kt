@@ -233,10 +233,9 @@ object HetReader {
         }
 
         // Adds one look; true if what's settled changed
-        fun add(r: Reading): Boolean {
+        private fun add(r: Reading): Boolean {
             if (room >= 0 && r.room != room) {
-                if (locked) return false
-                if (!otherRoomAgreed(r.room)) return false
+                if (!otherRoomAgreed(r.room)) return false      // (a settled room: see `use`)
             }
             otherRoom = -1; otherLooks = 0
             if (r.room != room) { reset(); room = r.room; zoom = r.focusZoom }

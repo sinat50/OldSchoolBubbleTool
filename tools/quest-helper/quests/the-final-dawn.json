@@ -1,9 +1,9 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder thefinaldawn; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder thefinaldawn; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): cooked meat works too; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "The Final Dawn",
   "items": [
-   "Any type of bone or raw meat",
+   "Any type of bone, or raw or cooked meat",
    "Melee Combat gear"
   ],
   "rec": [
@@ -130,11 +130,11 @@
        "Force open the window."
       ],
       "i": [
-       "Any type of bone or raw meat"
+       "Any type of bone, or raw or cooked meat"
       ]
      },
      {
-      "t": "Use bones or some raw meat on the dog to calm it down."
+      "t": "Use any bones, raw meat or cooked meat on the dog to calm it down. Sun-kissed bones don't work."
      },
      {
       "t": "Pet the dog to see the code for the door. Open the door using the code 'GUS'."
@@ -218,7 +218,7 @@
      }
     ],
     "i": [
-     "Any type of bone or raw meat"
+     "Any type of bone, or raw or cooked meat"
     ]
    },
    {

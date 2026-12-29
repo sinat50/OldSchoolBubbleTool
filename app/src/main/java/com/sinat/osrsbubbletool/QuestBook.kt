@@ -119,23 +119,6 @@ object QuestBook {
 
     class Check(val met: Met, val text: String)
 
-    // Your quest points (added up once for each scanned account: every "N quest points" requirement asks)
-    fun questPoints(data: Account): Int {
-        // the game's own total, when the code has it (always right, even before the app knows a new quest)
-        data.questPoints?.let { return it }
-        if (data !== pointsFor) {
-            pointsFor = data
-            points = quests.filter { data.questState(it.name) == Account.FINISHED }.sumOf { it.questPoints }
-            // Recipe for Disaster gives its 10 points one at a time, 1 for each part you finish
-            if (data.questState("Recipe for Disaster") != Account.FINISHED) {
-                points += data.quests.count { (name, state) -> name.startsWith("Recipe for Disaster - ") && state == Account.FINISHED }
-            }
-        }
-        return points
-    }
-    private var pointsFor: Account? = null
-    private var points = 0
-
     // Quests (or miniquests) done, out of how many: counted from the scanned code when it has the counts (every
     // quest the game has, even ones the app doesn't know yet), otherwise from the app's own quest list
     fun tally(data: Account, miniquests: Boolean): Account.Tally {
@@ -182,7 +165,7 @@ object QuestBook {
         is Req.QuestPoints -> {
             if (data == null) Check(Met.UNKNOWN, "${req.points} Quest points")
             else {
-                val have = questPoints(data)
+                val have = data.questPoints
                 if (have >= req.points) Check(Met.YES, "${req.points} Quest points (you: $have)")
                 else Check(Met.NO, "${req.points} Quest points (you: $have)")
             }

@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): Sir Amik Varze: chat lines and the fairy dragon's fire; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Recipe for Disaster",
   "items": [
@@ -795,6 +795,7 @@
      {
       "t": "Talk to the Lumbridge Cook and ask him all the options about Sir Amik Varze.",
       "s": [
+       "Can we talk about what happened in the dining room?",
        "More...",
        "Protecting Sir Amik Varze"
       ]
@@ -918,14 +919,15 @@
       "t": "If you're still in the Evil Chicken's lair, leave through the portal in the south to return to Zanaris."
      },
      {
-      "t": "In Zanaris or Lumbridge, equip your Ice Gloves and rub the dragon token. Ask the fairy dragon to cook your brulee.",
+      "t": "In Zanaris or Lumbridge, equip ice gloves or an anti-dragon shield, then rub the dragon token and ask the fairy dragon to cook your brulee. With neither you take up to 50 damage; the shield cuts it to 5 or less.",
       "s": [
-       "Please flambe this creme brulee for me."
+       "Please flambe this creme brulee for me.",
+       "Go ahead, I'll be fine."
       ],
       "i": [
        "Dragon token",
        "Brulee",
-       "Ice gloves or smiths gloves(i)"
+       "Ice gloves, smiths gloves(i) or anti-dragon shield"
       ]
      },
      {

@@ -247,23 +247,6 @@ object MixologyStations {
     private const val GLOW_ABOVE = 1.6
     private const val GLOW_BELOW = 0.8
 
-    // How many pure green pixels there are round the bar (an area of about 69,000 pixels on the owner's phone).
-    // Give the number to Watch.look.
-    fun green(p: LightBoxReader.PixelSource, bar: Bar): Int {
-        val len = bar.length
-        val middle = bar.left + len / 2
-        val x0 = (middle - GLOW_SIDE * len).toInt().coerceAtLeast(0)
-        val x1 = (middle + GLOW_SIDE * len).toInt().coerceAtMost(p.width)
-        val y0 = (bar.top - GLOW_ABOVE * len).toInt().coerceAtLeast(0)
-        val y1 = (bar.top + GLOW_BELOW * len).toInt().coerceAtMost(p.height)
-        // A quick look first (nearly every look has no pure green at all, and then that's the answer). Only when some
-        // turns up is every pixel counted.
-        if (!anyPureGreen(p, x0, y0, x1, y1)) return 0
-        var n = 0
-        for (yy in y0 until y1) for (xx in x0 until x1) if (pureGreen(p.rgb(xx, yy))) n++
-        return n
-    }
-
     // Whether there's any pure green in a part of the screen (left, top, right, bottom, already on the screen),
     // looking at every third pixel each way (a ninth of the work)
     private fun anyPureGreen(p: LightBoxReader.PixelSource, x0: Int, y0: Int, x1: Int, y1: Int): Boolean {
@@ -281,7 +264,7 @@ object MixologyStations {
 
     // The pure green round a working station's bar, leaving out the potion's own green. A green potion (Alco-augmentator)
     // in the Agitator is pure green: still at first, then swirling in time with the game's ticks (play_4.mp4: 70 to
-    // 235 pixels, then almost none, every 0.58 s), which `green` alone takes for bubbles over and over. So the area
+    // 235 pixels, then almost none, every 0.58 s), which a plain count of the green takes for bubbles over and over. So the area
     // round the bar is split into squares of CELL pixels, and each square remembers when it last had green. Green in
     // a square counts only if it's new there: not green for STILL_MS on end already (a still potion), and not green
     // a moment before, between GAP_MS and MEMORY_MS ago (a swirl coming round again). The effects pass that: the
@@ -345,8 +328,8 @@ object MixologyStations {
             val x0 = (bar.left + len / 2 - GLOW_SIDE * len).toInt()
             val y0 = (bar.top - GLOW_ABOVE * len).toInt()
             val learning = now - since < LEARN_MS
-            // A quick look first, as in `green`: with no pure green at every third pixel, there's nothing to count
-            // or learn
+            // A quick look first (nearly every look has no pure green at all): with none at every third pixel, there's
+            // nothing to count or learn
             if (!anyPureGreen(p, maxOf(0, x0), maxOf(0, y0), minOf(p.width, x0 + w), minOf(p.height, y0 + h))) return 0
             var n = 0
             for (yy in 0 until h) {
@@ -373,14 +356,10 @@ object MixologyStations {
         }
     }
 
-    // The Alembic's sparkle: how many seconds until the first one shows, from how full its bar is. The sparkle came
+    // When the Alembic's first sparkle shows, from how full its bar is (AlembicClock counts down to it). The sparkle came
     // with the bar 0.29 to 0.31 full every time (15 first sparkles in play_2, play_3, play_5, play_7 and play_8),
     // and the bar fills about 0.105 of its length a second until then (0.19-0.21 a second before, 0.07-0.10 two
-    // seconds before). Null once the sparkle is due or past. Only for the first sparkle: a mistimed tap sets the bar
-    // back, and the next sparkle is timed from that (AlembicClock).
-    fun alembicCountdown(fill: Double): Double? =
-        if (fill >= SPARKLE_FILL) null else (SPARKLE_FILL - fill) / FILL_PER_SECOND
-
+    // seconds before). Only for the first sparkle: a mistimed tap sets the bar back, and the next one is timed from that.
     const val SPARKLE_FILL = 0.30
     const val FILL_PER_SECOND = 0.105
 

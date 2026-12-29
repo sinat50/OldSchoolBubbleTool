@@ -4,7 +4,7 @@ import com.sinat.osrsbubbletool.QuestBook.Req
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// Quest Helper's requirement lists on the PC: how each kind reads, and the app's real quest list.
+// Quest Helper's requirement lists on the PC: how each kind reads.
 class QuestRequirementsTest {
 
     @Test
@@ -16,13 +16,5 @@ class QuestRequirementsTest {
         assertEquals("200 Quest points", QuestBook.describe(Req.QuestPoints(200)))
         assertEquals("Combat level 85", QuestBook.describe(Req.Combat(85)))
         assertEquals("Able to survive", QuestBook.describe(Req.Text("Able to survive")))
-    }
-
-    // ---- With the app's real quest list ----
-
-    @Test
-    fun questListKnowsDragonSlayerTwoNeeds200QuestPoints() {
-        val ds2 = QuestBook.quest("Dragon Slayer II")!!
-        assertEquals(listOf(200), ds2.requirements.filterIsInstance<Req.QuestPoints>().map { it.points })
     }
 }

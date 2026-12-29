@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): Crafting reward; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "The Great Brain Robbery",
   "items": [
@@ -29,7 +29,7 @@
   "rewards": [
    "2 Quest points",
    "6,000 Prayer XP",
-   "2,000 Crafting XP",
+   "3,000 Crafting XP",
    "2,000 Construction XP",
    "Barrelchest Anchor",
    "5,000 Exp Reward Lamp (Any skill above 30)",
@@ -47,7 +47,7 @@
       ]
      },
      {
-      "t": "Leave the windmill and head north. Wear your fishbowl helmet and diving apparatus, pull the saradomin statue, then enter it. Plant the watermelon seeds in the patch first if you brought them for the Hard Morytania Diary.",
+      "t": "Leave the windmill and head north. Wear your fishbowl helmet and diving apparatus, pull the Saradomin statue, then enter it. Plant the watermelon seeds in the patch first if you brought them for the Hard Morytania Diary.",
       "i": [
        "Fishbowl helmet",
        "Diving apparatus",
@@ -188,7 +188,7 @@
       ]
      },
      {
-      "t": "Return to Dr. Fenkenstrain and place the shipping order on the crate..",
+      "t": "Return to Dr. Fenkenstrain and place the shipping order on the crate.",
       "i": [
        "Shipping order"
       ]
@@ -300,7 +300,7 @@
       "t": "Confront Migor."
      },
      {
-      "t": "Defeat the barrelchest. You can safespot it from the door if you leave and re-enter the instance."
+      "t": "Defeat the Barrelchest. You can safespot it from the door if you leave and re-enter the instance."
      },
      {
       "t": "Pick up the anchor the Barrelchest dropped, then talk to Brother Tranquility on Harmony to complete the quest."

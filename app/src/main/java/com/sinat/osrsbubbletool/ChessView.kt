@@ -234,7 +234,6 @@ object ChessPieces {
 
     private val WHITE_FILL = "#F7EEDC".toColorInt()
     private val WHITE_LINE = "#2B1E0E".toColorInt()
-    private val BLACK_FILL = "#2B2118".toColorInt()
     private val BLACK_LINE = "#0E0A06".toColorInt()
     private val BLACK_DETAIL = "#D9CBB0".toColorInt()
 
@@ -307,7 +306,7 @@ object ChessPieces {
         }
         // the shape: filled, then outlined; then the little inner lines
         paint.style = Paint.Style.FILL
-        paint.color = if (white) WHITE_FILL else BLACK_FILL
+        paint.color = if (white) WHITE_FILL else Palette.PIECE_BLACK
         paint.alpha = alpha
         canvas.drawPath(path, paint)
         paint.style = Paint.Style.STROKE

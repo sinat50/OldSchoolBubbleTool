@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder deserttreasure; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder deserttreasure; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): boss tips, the sweet treat, warnings about leaving a fight; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Desert Treasure I",
   "items": [
@@ -14,7 +14,7 @@
    "Silver bar",
    "Garlic powder",
    "Spice",
-   "Cake",
+   "Sweet treat, such as a cake, chocolate bar or cooking apple",
    "Spiked boots",
    "Climbing boots",
    "Facemask (or other face covering)",
@@ -66,7 +66,7 @@
       ]
      },
      {
-      "t": "Talk to the Terry Balando in the Exam Centre found south-east of Varrock, directly south of the Digsite.",
+      "t": "Talk to Terry Balando in the Exam Centre found south-east of Varrock, directly south of the Digsite.",
       "s": [
        "Ask about the Desert Treasure quest."
       ],
@@ -75,7 +75,7 @@
       ]
      },
      {
-      "t": "Talk to the Terry Balando again.",
+      "t": "Talk to Terry Balando again.",
       "s": [
        "Ask about the Desert Treasure quest."
       ]
@@ -120,7 +120,7 @@
       ]
      },
      {
-      "t": "Use the items on Eblis in the east of the Bandit Camp. Items can be noted. Then talk to him again, and talk to Eblis at the mirrors south east of the Bandit Camp.",
+      "t": "Use the items on Eblis in the east of the Bandit Camp. Items can be noted. Don't wear any Zamorak item, or he won't make the mirrors. Then talk to him again, and talk to Eblis at the mirrors south east of the Bandit Camp.",
       "i": [
        "Ashes",
        "Blood rune",
@@ -169,7 +169,7 @@
       "t": "Open the chest in the middle of the dungeon."
      },
      {
-      "t": "Use the warm key on the gate in the east of the dungeon. Be prepared to fight Fareed. If you aren't wearing ice gloves he'll unequip your weapon.",
+      "t": "Use the warm key on the gate in the east of the dungeon. Be prepared to fight Fareed. If you aren't wearing ice gloves he'll unequip your weapon. If you leave before killing him, you don't need the key again.",
       "i": [
        "Warm key",
        "Ice gloves/smiths gloves(i)",
@@ -177,7 +177,7 @@
       ]
      },
      {
-      "t": "Kill Fareed. Either use melee with ice gloves, or water spells. Recall that the mysterious stranger can appear and attack you whilst you're holding the diamond.",
+      "t": "Kill Fareed. Either use melee with ice gloves, or water spells: he's weakest to those, and no other spells hurt him. Use Protect from Melee. Up close he also sometimes uses magic, so magic defence helps. Recall that the mysterious stranger can appear and attack you whilst you're holding the diamond.",
       "i": [
        "Ice gloves/smiths gloves(i)",
        "Water spells or melee gear"
@@ -232,7 +232,7 @@
       "t": "From the ladder, head east as far as you can, then north as far as you can. Go east again, and south as far as possible at the first fork. Go east again, take the next turn north, then go east into the large cave. Wait there for Damis to appear, with the ring of visibility still on."
      },
      {
-      "t": "Kill both phases of Damis. You can safespot him by attacking a bat and keeping the bat between the two of you."
+      "t": "Kill both phases of Damis. He only uses melee, but his second form drains your prayer fast when he's next to you. You can stay out of his reach by attacking a bat or rat, so that it stands between the two of you. If you leave after the first phase, you only have to fight the second."
      },
      {
       "t": "Pick up the shadow diamond. Recall that the mysterious stranger can appear and attack you whilst you're holding the diamond.",
@@ -305,13 +305,13 @@
       ]
      },
      {
-      "t": "Use the blessed pot on the vampyre tomb in the Morytania Graveyard, south-east of Canifis and north of Castle Drakan. The Shades of Mort'ton minigame teleport and the Hollows boat (10 coins) are one way to get near. Be prepared to fight Dessous.",
+      "t": "Use the blessed pot on the vampyre tomb in the Morytania Graveyard, south-east of Canifis and north of Castle Drakan. The Shades of Mort'ton minigame teleport and the Hollows boat (10 coins) are one way to get near. Be prepared to fight Dessous. If you die or leave early, you need to fill a new pot.",
       "i": [
        "Blessed pot"
       ]
      },
      {
-      "t": "Kill Dessous."
+      "t": "Kill Dessous. Magic, ranged or a stab weapon work best. Use Protect from Melee, as his melee hits hardest; his bats still hit you for 5 and 5. Don't attack from far away: he teleports to you, and after about 3 times he leaves and you need a new pot."
      },
      {
       "t": "Return to Malak in Canifis to get the Blood Diamond. Recall that the mysterious stranger can appear and attack you whilst you're holding the diamond."
@@ -339,15 +339,15 @@
      {
       "t": "If you walk from Burthorpe instead of teleporting, wear climbing boots. Go to Trollheim and take the north-western path past the thrower trolls (Protect from Missiles stops their damage). Don't take the path blocked by a boulder: it leads to the God Wars Dungeon.",
       "i": [
-       "Cake",
+       "Sweet treat, such as a cake, chocolate bar or cooking apple",
        "Climbing boots",
        "Spiked boots"
       ]
      },
      {
-      "t": "Use a cake on the Troll Child by the Ice Gate.",
+      "t": "Use a sweet treat on the Troll Child by the Ice Gate.",
       "i": [
-       "Cake"
+       "Sweet treat, such as a cake, chocolate bar or cooking apple"
       ]
      },
      {
@@ -357,20 +357,20 @@
       ]
      },
      {
-      "t": "Enter the ice gate east of the troll child. Make sure you're prepared for combat, and your stats to be continually drained.",
+      "t": "Enter the ice gate east of the troll child, ready for combat. On the path beyond it your stats keep draining and the cold hurts you, so bring restore potions.",
       "i": [
        "Fire spells",
        "Spiked boots"
       ]
      },
      {
-      "t": "Kill 5 ice trolls."
+      "t": "Kill 5 ice trolls. Use Protect from Melee; the higher level ones then die faster. You can leave and come back without losing count."
      },
      {
       "t": "Continue along the path through the cave to the east."
      },
      {
-      "t": "Continue along the path until you find Kamil. Kill him with fire spells. Get into melee distance and protect from melee.",
+      "t": "Continue along the path until you find Kamil, with Protect from Melee on because of the ice wolves. Kill him with fire spells: no other spell hurts him. Pick one well below your Magic level, as your stats keep draining. Stay next to him with Protect from Melee on: from further away he keeps freezing you.",
       "i": [
        "Fire spells"
       ]
@@ -398,7 +398,7 @@
      }
     ],
     "i": [
-     "Cake",
+     "Sweet treat, such as a cake, chocolate bar or cooking apple",
      "Spiked boots",
      "Decent combat gear",
      "Food",

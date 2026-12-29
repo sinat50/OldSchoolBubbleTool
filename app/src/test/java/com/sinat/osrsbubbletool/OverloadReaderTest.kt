@@ -58,7 +58,7 @@ class OverloadReaderTest {
     private fun near(s: OverloadReader.Square, m: Moment) = abs(s.left - m.left - 0.5f) < 2.5 && abs(s.top - m.top - 0.5f) < 2.5
     private fun square(left: Int, top: Int) = OverloadReader.Square(left + 0.5f, top + 0.5f, 73f)
     private fun shot(name: String) = Shot(ImageIO.read(File(dir, "t_$name.png")))
-    private fun needShots() = assumeTrue(File(dir, "t_285.png").isFile)
+    private fun needShots() = assumeTrue(dir.isDirectory)
 
     // Runs `check` for the items a few at a time (each picture takes about 25 MB while it's read), and fails with
     // everything it said was wrong
@@ -155,7 +155,7 @@ class OverloadReaderTest {
     @Test
     fun aTooltipOverItsEdgeDoesntHideIt() {
         needShots()
-        assumeTrue(File(dir, "t_563.png").isFile)
+        assumeTrue(dir.isDirectory)
         all(listOf("563" to "18s", "1072" to "1m", "1418" to "44s", "1421" to "41s")) { (name, label) ->
             val p = shot(name); val at = square(open, 768)
             listOf(p, drawn(p, at, "17", false), drawn(p, at, "2", true)).mapNotNull {

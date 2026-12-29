@@ -98,11 +98,12 @@ class ScabarasReaderTest {
         // the Path of Het, and the owner's screenshots of Mastering Mixology, the Grand Exchange, gear and puzzle boxes
         val folders = (File(recordings, "het").listFiles { f -> f.isDirectory } ?: emptyArray()).toList() +
             listOf("mixology_shots", "ge_shots", "loadout_shots", "puzzle_shots").map { File(recordings.parentFile, it) }
-        val files = folders.filter { it.isDirectory }.flatMap { f ->
+        assumeTrue(recordings.isDirectory)
+        for (f in folders) assertTrue("$f is missing", f.isDirectory)
+        val files = folders.flatMap { f ->
             val pictures = f.listFiles { p -> p.extension == "png" }!!.sortedBy { it.name }
             pictures.filterIndexed { i, _ -> i % (pictures.size / 8 + 1) == 0 }
         }
-        assumeTrue(files.isNotEmpty())
         val wrong = all(files) { file ->
             find(Shot(file), { _, _ -> false })?.takeIf { it.puzzle != null }?.let { "${file.parentFile.name}/${file.name}: $it" }
         }

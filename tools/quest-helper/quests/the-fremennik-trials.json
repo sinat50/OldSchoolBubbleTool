@@ -1,5 +1,20 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): a lyre can be dropped instead of made, so those skills aren't needed; checked against the OSRS Wiki, December 2026",
+ "data": {
+  "n": "The Fremennik Trials",
+  "t": "P",
+  "d": "Intermediate",
+  "qp": 3,
+  "r": [
+   {
+    "x": "A lyre: made with 25 Fletching, 40 Woodcutting and 40 Crafting, or a drop in Rellekka"
+   }
+  ],
+  "e": [
+   "Koschei the deathless",
+   "Draugen (level 69)"
+  ]
+ },
  "guide": {
   "n": "The Fremennik Trials",
   "items": [
@@ -17,7 +32,8 @@
   ],
   "enemies": [
    "Koschei the deathless",
-   "Draugen (level 69)"
+   "Draugen (level 69)",
+   "Optional, for a lyre: Lanzig, Borrokar, Lensa or Freidir (level 48)"
   ],
   "rewards": [
    "3 Quest points",
@@ -68,6 +84,9 @@
        "Ask about becoming a Fremennik",
        "Yes"
       ]
+     },
+     {
+      "t": "You need a lyre, and there are two ways to get one. To make it (25 Fletching, 40 Woodcutting and 40 Crafting), carry on with the next step. Or kill Lanzig, Borrokar, Lensa or Freidir (level 48) in the houses in the east of Rellekka until one drops a lyre, about 1 in 17. They only drop it after you've talked to Olaf. Then skip to the step with the Strange Altar."
      },
      {
       "t": "Talk to Lalli to the south east of Rellekka.",

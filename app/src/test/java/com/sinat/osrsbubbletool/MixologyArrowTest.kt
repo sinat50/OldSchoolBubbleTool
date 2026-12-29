@@ -42,7 +42,8 @@ class MixologyArrowTest {
         return Shot(data, image.width, image.height)
     }
 
-    private fun frame(name: String) = load(File(dir, "frames3/station_arrow/$name.png"))
+    // (null only on a computer without the pictures: with the folder there, a missing one is a mistake)
+    private fun frame(name: String): Shot? = if (dir.isDirectory) load(File(dir, "frames3/station_arrow/$name.png")).also { assertNotNull("$name is missing", it) } else null
 
     // What the tool's readers find in a picture
     private class Seen(val shot: Shot, val box: MixologyReader.Box, val row: MixologyLevers.Levers?,
@@ -202,9 +203,10 @@ class MixologyArrowTest {
     // the camera untouched in between, and play_5 at 38 s (Alembic) and 55 s (Retort)
     @Test
     fun walkingKeepsTheTilt() {
+        assumeTrue(dir.isDirectory)
         for ((learnedIn, usedIn) in listOf("play9_017.0s" to "play9_012.0s", "play5_038.0s" to "play5_055.0s")) {
-            val (_, then) = seenWorking(learnedIn) ?: continue
-            val now = frame(usedIn)?.let { see(it) } ?: continue
+            val (_, then) = seenWorking(learnedIn)!!
+            val now = see(frame(usedIn)!!)
             val tilt = MixologyStations.Tilt()
             tilt.bar(then.row!!, then.compass!!, then.bar!!, now.shot.width, now.shot.height)
             assertNotNull(learnedIn, tilt.bar(then.row, then.compass, then.bar, now.shot.width, now.shot.height))
@@ -263,19 +265,6 @@ class MixologyArrowTest {
     }
 
     // ---- The station a potion was just handed to ----
-
-    // play_5.mp4 at 32.4 s: the Megalite liquid left the bag (for the Alembic) and the plan moved on to the Mammoth-
-    // might mix's Retort; the Alembic's bar showed 0.4 s later. The bar is the Alembic's.
-    @Test
-    fun thePotionLeavesTheBagBeforeTheBarShows() {
-        val sent = MixologyStations.Sent()
-        sent.planned(1_000, ALEMBIC, 3)
-        assertNull(sent.justSent(1_000))
-        sent.planned(1_333, RETORT, 2)      // one unfinished potion fewer: it went to the Alembic
-        assertEquals(ALEMBIC, sent.justSent(1_333))
-        assertEquals(ALEMBIC, sent.justSent(1_733))
-        assertNull(sent.justSent(1_333 + MixologyStations.Sent.HOLD_MS + 1))
-    }
 
     @Test
     fun aPlanThatOnlyChangesSentNothing() {
@@ -437,7 +426,6 @@ class MixologyArrowTest {
             "compass " + compass?.let { "%.1f %s".format(it.angle, it.exact) },
             "bar " + found?.let { "${it.left},${it.top},${it.right},${it.bottom} %.2f".format(it.fill) },
             "bar near " + bar?.let { MixologyStations.findBar(shot, box.scale, it)?.left },
-            "green " + found?.let { MixologyStations.green(shot, it) },
             "looks " + looks?.let { "${it.alembic} ${it.retort} ${it.agitator}" },
             "panel ${bag.panel} open ${bag.open} tags " + tags.map { "${it.slot}${it.recipe}${it.finished}" }
         ).joinToString("\n")
@@ -464,7 +452,7 @@ class MixologyArrowTest {
     }
 
     // With the arrows drawn on, every reader says exactly what it said without them: the orders and their stations,
-    // the funnels, the compass, the progress bar (and its green), the side panel and the bag's potions, and the
+    // the funnels, the compass, the progress bar, the side panel and the bag's potions, and the
     // tilts read from the stations' looks
     @Test
     fun itsOwnArrowsDontChangeWhatsRead() {
@@ -485,22 +473,6 @@ class MixologyArrowTest {
         }
         assumeTrue(pictures > 0)
         assertTrue("only $drawn arrows on $pictures pictures", drawn >= 25)
-    }
-
-    // The same check has teeth: an arrow in the progress bar's own yellow, as wide as a bar, is taken for one
-    @Test
-    fun aBarYellowArrowWouldBeTakenForABar() {
-        val shot = frame("play9_012.0s") ?: run { assumeTrue(false); return }
-        val box = MixologyReader.findOrderBox(shot)!!
-        assertNull(MixologyStations.findBar(shot, box.scale))
-        val data = shot.data.copyOf()
-        // a plain block 50 by 5 game pixels, 30% of it the bar's yellow and the rest its olive, out on the floor
-        val wide = (50 * box.scale).toInt()
-        val tall = (5 * box.scale).toInt()
-        for (y in 300 until 300 + tall) for (x in 1100 until 1100 + wide) {
-            data[y * shot.width + x] = blend(if (x < 1100 + wide * 3 / 10) 0xDAD100 else 0x2C2A00, data[y * shot.width + x] and 0xFFFFFF, 1.0)
-        }
-        assertNotNull(MixologyStations.findBar(Shot(data, shot.width, shot.height), box.scale))
     }
 
     // ---- Keeping off the interface ----

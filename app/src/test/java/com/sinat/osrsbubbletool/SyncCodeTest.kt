@@ -42,8 +42,6 @@ class SyncCodeTest {
         assertEquals("Zezima", a.name)
         assertEquals(1_700_000_000_000L, a.readAt)
         assertEquals(337, a.questPoints)
-        // the game's own total is what counts, not the few quests in this made-up code
-        assertEquals(337, QuestBook.questPoints(a))
         assertEquals(99, a.level("Attack"))
         assertEquals(70, a.level("hunter"))
         assertEquals(1, a.level("Sailing"))

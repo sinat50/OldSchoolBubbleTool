@@ -1,5 +1,27 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): how the grid works, the traps and rocks on the way back, the railing, Othainian's bridge, rewards; checked against the OSRS Wiki, December 2026",
+ "data": {
+  "n": "Underground Pass",
+  "t": "P",
+  "d": "Experienced",
+  "qp": 5,
+  "r": [
+   {
+    "q": "Biohazard"
+   },
+   {
+    "s": "Ranged",
+    "l": 25,
+    "b": 1
+   }
+  ],
+  "e": [
+   "3 Demons (level 91, safespottable)",
+   "3 Paladins (level 62, safespottable)",
+   "Kalrag (level 89)",
+   "Disciple of Iban (level 13)"
+  ]
+ },
  "guide": {
   "n": "Underground Pass",
   "items": [
@@ -29,7 +51,9 @@
    "5 Quest points",
    "3,000 Agility XP",
    "3,000 Attack XP",
-   "Iban's Staff"
+   "Iban's Staff",
+   "Klank's gauntlets",
+   "Ability to cast Iban Blast"
   ],
   "sec": [
    {
@@ -65,19 +89,19 @@
       ]
      },
      {
-      "t": "Continue until you reach the water and a pit. Use your rope on the rock above the pit to swing across. If you fail, you lose the rope.",
+      "t": "Continue until you reach the water and a pit. Use your rope on the rock above the pit to swing across. If you fall, you lose the rope: follow the path west over the rockslides and out by the pile of mud, then start again.",
       "i": [
        "Rope"
       ]
      },
      {
-      "t": "Climb over the rockslides to reach the large grid. Cross it by trial and error, keeping your health above 15, and remember the path for Regicide. Then pull the lever next to the gate."
+      "t": "Climb over the rockslides to reach the large grid. Cross it from east to west to the lever, by trial and error. The grid is 5 by 5 squares, each 2 by 2 tiles, and the safe path is different for every player. A wrong square always drops you for 15 damage, so keep your health above 15, then climb the rocks out of the pit and try another. Only go west, north or south, never diagonally, and go straight west over the middle column. Mark each square as you go under Solution: The grid, as you need the same path in Regicide. Then pull the lever next to the gate."
      },
      {
       "t": "Go west along the corridor past the five wall traps. For each one, either disable it or walk past it."
      },
      {
-      "t": "From the well, take the north path, using a plank on each flat rock to cross it, and take the first orb of light.",
+      "t": "From the well, take the north path, using a plank on each flat rock to cross it, and take the first orb of light. Use the plank again on the way back.",
       "i": [
        "Plank"
       ]
@@ -86,7 +110,7 @@
       "t": "Take the second orb of light north west of the well."
      },
      {
-      "t": "Take the third orb of light west of the well. Remember to use a plank on the flat rocks to cross them."
+      "t": "Take the third orb of light west of the well. Use a plank on each of the five flat rocks to cross them, and again on the way back."
      },
      {
       "t": "Search the flat rock to remove the trap and take the fourth orb to the south west of the well.",
@@ -95,10 +119,10 @@
       ]
      },
      {
-      "t": "Return to the furnace to the east, and use the orbs on it."
+      "t": "Go back east past the same five wall traps to the furnace, and use all four orbs on it."
      },
      {
-      "t": "Climb down the well."
+      "t": "Pass the wall traps once more, then climb down the well."
      }
     ],
     "i": [
@@ -117,7 +141,7 @@
     "n": "Descending Deeper",
     "st": [
      {
-      "t": "Head west to the cages and pick the lock of the first cage on the left, in the south-east. Inside, use a spade on the loose mud at the back to dig through.",
+      "t": "For some food, search the crates near where you land. Head west to the cages and pick the lock of the first cage on the left, in the south-east. Inside, use a spade on the loose mud at the back to dig through.",
       "i": [
        "Spade"
       ]
@@ -126,7 +150,7 @@
       "t": "Cross the narrow ledge, then get through the maze of raised beams: take the first right, then left, then left again. With 50 Thieving you can skip the maze by picking the lock of the gate a little further south. Then go south and enter the pipe to the next section."
      },
      {
-      "t": "Search the unicorn cage."
+      "t": "Search the unicorn cage for a piece of railing. If you have one in your bank from before, use that: you can't get another."
      },
      {
       "t": "Use the railing on the boulder.",
@@ -200,7 +224,7 @@
       ]
      },
      {
-      "t": "Search the chest in the witch's house. You'll need 4 empty inventory slots."
+      "t": "While she's distracted, open the door and search the chest inside. You'll need 4 empty inventory slots."
      }
     ]
    },
@@ -208,7 +232,7 @@
     "n": "Imbuing the Doll",
     "st": [
      {
-      "t": "From the witch's house, head north, then west, then take the first path left (south) all the way down to the three demons. Kill Holthion and pick up his amulet.",
+      "t": "Leave the witch's house by the door, head north, then west, then take the first path left (south) all the way down to the three demons. Kill Holthion and pick up his amulet.",
       "i": [
        "Amulet of Holthion"
       ]
@@ -220,7 +244,7 @@
       ]
      },
      {
-      "t": "Kill Othainian and pick up his amulet.",
+      "t": "Kill Othainian and pick up his amulet. Unless you can cast Telekinetic Grab, cross the bridge to his island before you kill him, so you don't have to do it again if you fall.",
       "i": [
        "Amulet of Othanian"
       ]
@@ -310,7 +334,7 @@
       "t": "Talk to Koftik."
      },
      {
-      "t": "Return to King Lathas to finish the quest."
+      "t": "Return to King Lathas, on the first floor of East Ardougne Castle, to finish the quest."
      }
     ]
    }

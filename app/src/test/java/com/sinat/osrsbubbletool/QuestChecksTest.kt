@@ -9,8 +9,8 @@ import org.junit.Test
 // Quest Helper's requirement checks on the PC, against made-up accounts.
 class QuestChecksTest {
 
-    private fun account(levels: Map<String, Int> = emptyMap(), quests: Map<String, Int> = emptyMap()) =
-        Account(quests, levels, emptyMap(), readAt = 0L)
+    private fun account(levels: Map<String, Int> = emptyMap(), quests: Map<String, Int> = emptyMap(), questPoints: Int = 0) =
+        Account(quests, levels, emptyMap(), readAt = 0L, questPoints = questPoints)
 
     private fun quest(name: String, vararg reqs: Req) =
         QuestBook.QuestInfo(name, members = true, miniquest = false, difficulty = "Novice", questPoints = 1,
@@ -98,28 +98,11 @@ class QuestChecksTest {
     }
 
     @Test
-    fun questPointsAddUpFromFinishedQuests() {
-        // Cook's Assistant gives 1, Dragon Slayer II gives 5; a started quest gives none
-        val you = account(quests = mapOf("Cook's Assistant" to Account.FINISHED, "Dragon Slayer II" to Account.FINISHED,
-            "Regicide" to Account.IN_PROGRESS))
-        assertEquals(6, QuestBook.questPoints(you))
+    fun questPointsAreMetOrShort() {
+        val you = account(questPoints = 6)
+        assertEquals(Met.YES, QuestBook.check(Req.QuestPoints(6), you).met)
         assertEquals("200 Quest points (you: 6)", QuestBook.check(Req.QuestPoints(200), you).text)
         assertEquals(Met.NO, QuestBook.check(Req.QuestPoints(200), you).met)
-    }
-
-    @Test
-    fun recipeForDisasterPartsGiveAPointEach() {
-        // 3 parts finished, 1 started: 3 points while the whole quest isn't done
-        val partway = account(quests = mapOf("Recipe for Disaster" to Account.IN_PROGRESS,
-            "Recipe for Disaster - Another Cook's Quest" to Account.FINISHED,
-            "Recipe for Disaster - Mountain Dwarf" to Account.FINISHED,
-            "Recipe for Disaster - Evil Dave" to Account.FINISHED,
-            "Recipe for Disaster - Pirate Pete" to Account.IN_PROGRESS))
-        assertEquals(3, QuestBook.questPoints(partway))
-        // all done: the quest's own 10, not 10 more for the parts
-        val done = account(quests = mapOf("Recipe for Disaster" to Account.FINISHED) +
-            (1..10).associate { "Recipe for Disaster - part $it" to Account.FINISHED })
-        assertEquals(10, QuestBook.questPoints(done))
     }
 
     @Test

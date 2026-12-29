@@ -33,7 +33,8 @@ class MixologyStationsTest {
     private val dir = File(System.getenv("MIXOLOGY_SHOTS") ?: "C:\\Users\\Tanis\\Documents\\Androiddev\\mixology_shots")
     private val shapes by lazy { MixologyReader.readShapes(File("src/main/assets/mixology/names.tsv").readText()) }
 
-    private fun shot(name: String): Shot? = File(dir, name).takeIf { it.isFile }?.let { Shot(it) }
+    // (null only on a computer without the pictures: with the folder there, a missing one is a mistake)
+    private fun shot(name: String): Shot? = if (dir.isDirectory) Shot(File(dir, name).also { assertTrue("$it is missing", it.isFile) }) else null
 
     // The owner's phone: screen pixels per game pixel (the order box's title is 200 pixels wide there)
     private val scale = 2.115
@@ -156,49 +157,54 @@ class MixologyStationsTest {
             listOf("orders_1", "orders_chat_open", "brightness_min", "brightness_max").map { File(dir, "$it.png") } +
             (File(dir, "frames").listFiles { f -> f.name.endsWith(".png") }?.toList() ?: emptyList()) +
             (File(dir, "frames3").listFiles { f -> f.name.endsWith(".png") && !f.name.startsWith("play2_") }?.toList() ?: emptyList())
-        for (file in files.filter { it.isFile }) assertNull(file.name, MixologyStations.findBar(Shot(file), scale))
+        for (file in files) {
+            assertTrue("$file is missing", file.isFile)
+            assertNull(file.name, MixologyStations.findBar(Shot(file), scale))
+        }
     }
 
     // ---- 2. The quick-time moment's green ----
 
-    private fun greenAt(time: String): Int? {
-        val shot = shot("frames3/play2_${time}s.png") ?: return null
-        return MixologyStations.green(shot, MixologyStations.findBar(shot, scale)!!)
+    // Whether the tool sees a quick-time moment start: the station as in one picture for a little over a second (the tool
+    // needs that long to learn the potion's own green), then one look at another picture
+    private fun momentStarts(before: String, then: String): Boolean {
+        val watch = MixologyStations.Watch(scale)
+        val glow = MixologyStations.Glow()
+        fun look(p: Shot, now: Long): Boolean {
+            val bar = MixologyStations.findBar(p, scale)!!
+            return watch.look(now, bar, glow.look(p, bar, now)).started
+        }
+        val first = shot("frames3/play2_${before}s.png")!!
+        for (now in 0L..1_162L step 83) assertFalse("a moment in $before s alone", look(first, now))
+        return look(shot("frames3/play2_${then}s.png")!!, 1_245)
     }
 
     // The Alembic's sparkle is a small square beside the still: green for 0.3 s (about 20 x 23 pixels zoomed in,
     // 12 x 13 further out), then pink, then turquoise. Only the green counts.
     @Test
-    fun theSparkleIsGreenAtFirst() {
-        assumeTrue(shot("frames3/play2_037.70s.png") != null)
-        assertTrue("before the sparkle", greenAt("037.40")!! < 12)
-        assertTrue("the sparkle, green, zoomed in", greenAt("037.70")!! >= 200)
-        assertTrue("the sparkle turned pink", greenAt("038.00")!! < 12)
-        assertTrue("the sparkle turned turquoise", greenAt("038.30")!! < 12)
-        assertTrue("further away, before", greenAt("224.50")!! < 12)
-        assertTrue("further away, green", greenAt("224.85")!! >= 80)
+    fun theSparkleStartsTheMomentWhileItsGreen() {
+        assumeTrue(dir.isDirectory)
+        assertTrue("green, zoomed in", momentStarts("037.40", "037.70"))
+        assertTrue("green, further away", momentStarts("224.50", "224.85"))
+        assertFalse("turned pink", momentStarts("037.40", "038.00"))
+        assertFalse("turned turquoise", momentStarts("037.40", "038.30"))
     }
 
     // The Agitator's bubbles: green, pink and turquoise specks rising from the jug for about a second
     @Test
-    fun theBubblesHaveGreenInThem() {
-        assumeTrue(shot("frames3/play2_120.00s.png") != null)
-        assertTrue("before the bubbles", greenAt("119.30")!! < 12)
-        assertTrue("the bubbles", greenAt("120.00")!! >= 60)
-        assertTrue("further away: only the jug's turquoise potion", greenAt("130.50")!! < 12)
-        assertTrue("further away: the bubbles (the faintest in the recording)", greenAt("131.50")!! >= 25)
+    fun theBubblesStartTheMoment() {
+        assumeTrue(dir.isDirectory)
+        assertTrue("zoomed in", momentStarts("119.30", "120.00"))
+        assertTrue("further away (the faintest in the recording)", momentStarts("130.50", "131.50"))
     }
 
     // The Retort has no moment, but its potion glows: green Alco-augmentator at its brightest (51.65 s) and pink
     // Megalite liquid (293.9 s) must not count
     @Test
     fun theRetortsGlowingPotionIsNotAMoment() {
-        assumeTrue(shot("frames3/play2_051.65s.png") != null)
-        val watch = MixologyStations.Watch(scale)
-        val bar = MixologyStations.Bar(1225, 461, 1332, 472, 0.37)
-        assertFalse(watch.look(0, bar, 0).tapNow)
-        assertFalse("green potion in the Retort", watch.look(83, bar, greenAt("051.65")!!).tapNow)
-        assertTrue("pink potion in the Retort", greenAt("293.90")!! < 12)
+        assumeTrue(dir.isDirectory)
+        assertFalse("the green potion glows", momentStarts("293.90", "051.65"))
+        assertFalse("the pink potion glows", momentStarts("051.65", "293.90"))
     }
 
     // ---- 2. Following a station's work (made-up looks with the measured timings) ----
@@ -471,15 +477,19 @@ class MixologyStationsTest {
         assertNull(MixologyStations.plan(orders, listOf(Carried("Mixalot", false)), byOrder = true).nextStation)
     }
 
-    // Sent remembers the potion handed over, not only the station
+    // play_5.mp4 at 32.4 s: the Megalite liquid left the bag (for the Alembic) and the plan moved on to the Mammoth-might
+    // mix's Retort; the Alembic's bar showed 0.4 s later. The bar is the Alembic's, and the potion in it the Megalite. A
+    // bar that shows long after (3 s) belongs to something else.
     @Test
-    fun sentRemembersThePotion() {
+    fun aPotionThatLeftTheBagIsRememberedUntilTheBarShows() {
         val sent = MixologyStations.Sent()
-        sent.planned(0, ALEMBIC, 2, megalite)
-        sent.planned(100, RETORT, 1, alco)       // the Megalite left the bag
-        assertEquals(ALEMBIC, sent.justSent(200))
-        assertEquals(megalite, sent.justSentPotion(200))
-        assertNull(sent.justSentPotion(100 + MixologyStations.Sent.HOLD_MS + 1))
+        sent.planned(1_000, ALEMBIC, 3, megalite)
+        assertNull(sent.justSent(1_000))
+        sent.planned(1_333, RETORT, 2, alco)      // one unfinished potion fewer: it went to the Alembic
+        assertEquals(ALEMBIC, sent.justSent(1_733))
+        assertEquals(megalite, sent.justSentPotion(1_733))
+        assertNull(sent.justSent(4_333))
+        assertNull(sent.justSentPotion(4_333))
     }
 
     // One bad look isn't new orders: a line not read (null: the game's menu or a tooltip over it) keeps the order
@@ -647,10 +657,11 @@ class MixologyStationsTest {
         }
     }
 
-    // The Alembic's countdown, from how full its bar is, against the recordings' own clocks: the sparkle's first green
-    // was timed at 60 frames a second, and these pictures are the bar then and 1 and 2 seconds before (9 first
-    // sparkles in play_2, play_3 and play_5; frames3/alembic_bars, described in notes.md). It must be right to about
-    // a game tick either way (0.35 s), and say nothing more once the sparkle is due.
+    // The Alembic's countdown, from how full its bar is read off the screen, against the recordings' own clocks: the
+    // sparkle's first green was timed at 60 frames a second, and these pictures are the bar then and 1 and 2 seconds
+    // before (9 first sparkles in play_2, play_3 and play_5; frames3/alembic_bars, described in notes.md). The cue is
+    // meant to come 0.9 s before the sparkle, so 2 seconds before it's 1.1 s away and 1 second before it's 0.1 s away,
+    // right to about half a game tick either way (0.35 s); with the sparkle there, nothing more is counted down.
     @Test
     fun theAlembicCountdownMatchesTheRecordings() {
         val folder = File(dir, "frames3/alembic_bars")
@@ -659,11 +670,13 @@ class MixologyStationsTest {
         for (f in folder.listFiles { x -> x.name.endsWith(".png") }!!.sortedBy { it.name }) {
             val bar = MixologyStations.findBar(Shot(f), scale)
             assertNotNull(f.name, bar)
-            val left = MixologyStations.alembicCountdown(bar!!.fill)
+            val clock = MixologyStations.AlembicClock()
+            clock.look(0, bar!!.fill)
+            val left = clock.secondsLeft
             when {
-                f.name.endsWith("_at.png") -> assertTrue("${f.name}: $left", left == null || left < 0.35)
-                f.name.endsWith("_1s_before.png") -> assertEquals(f.name, 1.0, left!!, 0.35)
-                f.name.endsWith("_2s_before.png") -> assertEquals(f.name, 2.0, left!!, 0.35)
+                f.name.endsWith("_at.png") -> { assertNull(f.name, left); assertFalse(f.name, clock.buzzNow) }
+                f.name.endsWith("_1s_before.png") -> assertEquals(f.name, 0.1, left ?: 0.0, 0.35)
+                f.name.endsWith("_2s_before.png") -> assertEquals(f.name, 1.1, left ?: 0.0, 0.35)
             }
             checked++
         }

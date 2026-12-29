@@ -183,7 +183,7 @@ object MixologyLevers {
     fun stepFor(width: Int, height: Int): Int = if (minOf(width, height) < SMALL_SCREEN) 1 else 2
     private const val SMALL_SCREEN = 810
 
-    // Finds the three funnels in an area of the screen (the whole screen if none is given). It looks twice: first
+    // Finds the three funnels on the screen. It looks twice: first
     // quickly, at every 4th pixel across and down (a 16th of the pixels, and most looks end here with nothing found:
     // the table isn't on screen); then, only if that finds a row, carefully at every 2nd pixel just around it, for
     // the exact places and the shapes. `step` = the careful look's spacing (2 is plenty: a funnel is at least 20
@@ -203,9 +203,8 @@ object MixologyLevers {
     // spacing apart, and so are the levers, so two neighbours seen after a step to the side could be either pair.
     // The same goes for the rings: the two outer rings are enough when they're as far apart and in the same
     // direction as `last`'s outer two.
-    fun find(p: LightBoxReader.PixelSource, left: Int = 0, top: Int = 0, right: Int = p.width, bottom: Int = p.height,
-             step: Int = 2, last: Levers? = null): Levers? {
-        val quick = look(p, left, top, right, bottom, step * 2, careful = false) ?: return null
+    fun find(p: LightBoxReader.PixelSource, step: Int = 2, last: Levers? = null): Levers? {
+        val quick = look(p, 0, 0, p.width, p.height, step * 2, careful = false) ?: return null
         val rough = bestRow(quick.funnels) ?: last?.let { outerPair(quick.funnels, it, step * 2) }
         if (rough != null) {
             val a = rough.funnels[0]

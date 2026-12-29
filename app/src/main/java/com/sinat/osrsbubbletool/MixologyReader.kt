@@ -189,7 +189,7 @@ object MixologyReader {
 
     // Squeezes (or stretches) a row of numbers to BINS numbers, each the average over its share of the row
     // (same as the build script's squeeze)
-    fun squeeze(row: DoubleArray): DoubleArray {
+    private fun squeeze(row: DoubleArray): DoubleArray {
         val n = row.size
         val total = DoubleArray(n + 1)
         for (i in 0 until n) total[i + 1] = total[i] + row[i]

@@ -278,14 +278,106 @@ class MoveFollowerTest {
         assertTrue(f.look(13, 80) is MoveFollower.Event.OffPlan)
     }
 
+    // ---- Several moves within one look (found with the practice puzzle on the emulator, November 2026) ----
+
     @Test
-    fun theLastPlannedMoveFinishes() {
-        val f = MoveFollower(settleMs = 160, lookahead = 6)
-        f.start(listOf(19), board(), keepLooks = false)
+    fun roundASquareCountsWithOneTileThatLooksTheSame() {
+        val f = started()
+        // 19, 24 and 23 moved round, but the tile now at 24 looks just like the one before it
+        f.seeLooks(looks(19, 23))
+        assertNull(f.look(18, 40))
+        assertTrue(f.look(18, 80) is MoveFollower.Event.Moved)
+        assertEquals(4, f.step)
+    }
+
+    @Test
+    fun roundASquareCountsOnlyIfNothingElseChanged() {
+        val f = started()
+        // tile 7 looks different too (the bubble dragged over the puzzle, say)
+        f.seeLooks(looks(19, 24, 23, 7))
+        for (now in 40L..400L step 40) assertNull(f.look(18, now))
+        assertEquals(0, f.step)
+    }
+
+    @Test
+    fun movesFurtherOnThanItLooksAheadAreNotCounted() {
+        // looking only 3 moves ahead, the 4 moves round the square can't be told
+        val f = MoveFollower(settleMs = 160, lookahead = 3)
+        f.start(plan, board(), keepLooks = false)
         f.seeLooks(looks())
-        f.look(18, 0)
+        assertNull(f.look(18, 0))
+        f.seeLooks(looks(19, 24, 23))
+        for (now in 40L..400L step 40) assertNull(f.look(18, now))
+        assertEquals(0, f.step)
+    }
+
+    @Test
+    fun fiveMovesRoundASquareAndOnCountAtOnce() {
+        val f = started()
+        // round 19, 24, 23 and back through 18 to 13, all in one look: the tiles on the way round changed too (a tap on
+        // 13 straight away changes only 13 and 18: steppingBackGoesNoFurtherThanTheMovesSeen)
+        f.seeLooks(looks(18, 13, 19, 24, 23))
+        assertTrue(f.look(13, 40) is MoveFollower.Event.Moved)
+        assertEquals(5, f.step)
+        assertEquals(13, f.empty)
+    }
+
+    @Test
+    fun aJumpBackWithNothingChangedOnTheWayIsReadAgain() {
+        val f = started()
         f.seeLooks(looks(18, 19))
         assertTrue(f.look(19, 40) is MoveFollower.Event.Moved)
-        assertTrue(f.done)
+        f.seeLooks(looks(18, 19, 24))
+        assertTrue(f.look(24, 400) is MoveFollower.Event.Moved)
+        // the empty space back at 18, but 19, which both moves went through, looks the same as before: not two steps back
+        f.seeLooks(looks(19))
+        assertNull(f.look(18, 1040))
+        val e = f.look(18, 1080)
+        assertTrue(e is MoveFollower.Event.Reread)
+        assertEquals(setOf(18, 24), (e as MoveFollower.Event.Reread).free)
+    }
+
+    // Theatre of Blood's dark tiles at the lowest brightness differ by as little as 13 to 16 (red, green and blue added up) at
+    // the spots compared. A change of 12 is too little to be a tile, and a spot off the screen (-1) says nothing. (Two moves
+    // at once, so the tile between them has to be seen to have changed.)
+    @Test
+    fun tilesThatDifferOnlyALittleStillCount() {
+        val f = started()
+        val now = looks()
+        for (tile in listOf(18, 19, 24)) now[tile * 8 + 2] = 0x454545      // 15 more, at one of their eight spots
+        now[7 * 8 + 1] = 0x444444           // 12 more
+        now[3 * 8 + 4] = -1
+        f.seeLooks(now)
+        assertTrue(f.look(24, 40) is MoveFollower.Event.Moved)
+        assertEquals(2, f.step)
+    }
+
+    // ---- The tiles' looks not known (none taken yet): only where the empty space is ----
+
+    @Test
+    fun withoutTheTilesLooksAPlannedPlaceCountsOnceSeenTwice() {
+        val f = MoveFollower(settleMs = 160, lookahead = 6)
+        f.start(plan, board(), keepLooks = false)
+        assertNull(f.look(18, 0))
+        assertNull(f.look(24, 40))          // two planned moves on, seen once
+        assertTrue(f.look(24, 80) is MoveFollower.Event.Moved)
+        assertEquals(2, f.step)
+        // and one step back can be told
+        assertNull(f.look(19, 1000))
+        assertTrue(f.look(19, 1040) is MoveFollower.Event.Back)
+        assertEquals(1, f.step)
+    }
+
+    @Test
+    fun withoutTheTilesLooksTwoStepsBackAreReadAgain() {
+        val f = MoveFollower(settleMs = 160, lookahead = 6)
+        f.start(listOf(19, 24), board(), keepLooks = false)
+        assertNull(f.look(18, 0))
+        assertNull(f.look(24, 40))
+        assertTrue(f.look(24, 80) is MoveFollower.Event.Moved)
+        assertNull(f.look(18, 1000))
+        val e = f.look(18, 1040)
+        assertTrue(e is MoveFollower.Event.Reread)
+        assertNull("the whole board", (e as MoveFollower.Event.Reread).free)
     }
 }

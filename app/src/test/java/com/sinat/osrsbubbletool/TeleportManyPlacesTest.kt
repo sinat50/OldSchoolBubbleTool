@@ -210,7 +210,8 @@ class TeleportManyPlacesTest {
 
     // ---------------- Reading pages ----------------
 
-    // The Bank Deposit Box page keeps a blank row, commented out, with a map at "x=0000"
+    // The Bank Deposit Box page keeps a blank row, commented out (here with a real place in it, far from the
+    // others: Castle Wars)
     @Test
     fun aCommentedOutMapIsNotAPlace() {
         val page = """
@@ -222,10 +223,10 @@ class TeleportManyPlacesTest {
             <!-- 10529 -->
             |-
             <!--  !! NOTE MISSING MAPS !!
-            |[[Clan Wars]]
+            |[[Castle Wars]]
             |{{members|no}}
             |
-            |{{Map|name=name|x=0000|y=0000|plane=0|mapID=0|mtype=pin|type=maplink}}-->
+            |{{Map|name=name|x=2443|y=3083|plane=0|mapID=0|mtype=pin|type=maplink}}-->
             |-
             |[[Draynor Village]]
             |{{Members|no}}
@@ -233,6 +234,19 @@ class TeleportManyPlacesTest {
             |{{Map|name=Bank Deposit Box|x=3094|y=3240|plane=0|mapID=0|mtype=pin|type=maplink}}
         """.trimIndent()
         assertEquals(listOf(3309, 3094), TeleportData.spotsFrom("Bank Deposit Box", page).map { it.x })
+    }
+
+    // ...and some rows have a map not filled in yet, at "x=0000"
+    @Test
+    fun aBlankMapIsNotAPlace() {
+        val page = """
+            |[[Shantay Pass]]
+            |{{Map|name=name|x=3309|y=3124|plane=0|mapID=0|mtype=pin|type=maplink}}
+            |-
+            |[[Clan Wars]]
+            |{{Map|name=name|x=0000|y=0000|plane=0|mapID=0|mtype=pin|type=maplink}}
+        """.trimIndent()
+        assertEquals(listOf(3309), TeleportData.spotsFrom("Bank Deposit Box", page).map { it.x })
     }
 
     // A quest's page has a map for every stop. It stands for where the quest starts (Fairytale II: Martin the Master

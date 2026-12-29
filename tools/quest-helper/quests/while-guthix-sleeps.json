@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder whileguthixsleeps; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder whileguthixsleeps; corrected against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): banking before Surok, and the way back; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "While Guthix Sleeps",
   "items": [
@@ -675,15 +675,17 @@
       "t": "Talk to Silif near the map until he gives you a teleorb."
      },
      {
-      "t": "Wear the dark squall robes, then climb up the ladder to the east, ready to fight Surok.",
+      "t": "Get ready for the fight with Surok (the next step says how it goes). If you need to, leave and bank first, then come back through the Black Knights' Fortress and the catacombs: the solid door just north-east of where you come down is now a shortcut. Then wear the dark squall robes and climb up the ladder to the east.",
       "i": [
        "Dark squall hood",
        "Dark squall robe top",
-       "Dark squall robe bottom"
+       "Dark squall robe bottom",
+       "Magic weapon for casting elemental spells",
+       "Runes for your elemental, Bind, Weaken, Low Level Alchemy and Telekinetic Grab spells"
       ]
      },
      {
-      "t": "Defeat Surok. You must use magic to hurt him. You cannot use powered staves. He has three special attacks: 1. A henchman appears. Cast 'Weaken' on a 'Strong' one, or 'Bind' on a 'Agile' one. If they reach you you will take 40+ damage. 2. Surok throws an explosive orb. You must telegrab it, and then alch it, or you will take 45+ damage. 3. Surok casts a surge attack. Cast the opposite elemental spell back. Cast Air for Earth, Water for Fire, Earth for Air, Fire for Water."
+      "t": "Defeat Surok. Use elemental spells from the normal spellbook to hurt him, and Protect from Magic. You cannot use powered staves. He has three special attacks: 1. A henchman appears. Cast 'Weaken' on a 'Strong' one, or 'Bind' on a 'Agile' one. If they reach you you will take 40+ damage. 2. Surok throws an explosive orb. You must telegrab it, and then alch it, or you will take 45+ damage. 3. Surok casts a surge attack. Cast the opposite elemental spell back. Cast Air for Earth, Water for Fire, Earth for Air, Fire for Water."
      },
      {
       "t": "Use the teleorb on Surok Magis.",

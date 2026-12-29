@@ -22,13 +22,18 @@ class PanelFinderTest {
     private fun check(what: String, fake: FakeGearScreen, scale: Float) {
         val screen = fake.screen()
         val found = PanelFinder.findPanel(screen)
+        checkPlace(what, fake, found, scale)
+        assertTrue("$what: the equipment tab isn't read as open", PanelFinder.tabOpen(screen, found!!, 0, PanelFinder.EQUIPMENT_TAB))
+        assertNull("$what: a rune pouch that isn't there", PanelFinder.runePouchWindow(screen))
+    }
+
+    // Found where it was drawn
+    private fun checkPlace(what: String, fake: FakeGearScreen, found: PanelFinder.Box?, scale: Float) {
         assertNotNull("$what: no panel found", found)
         val off = 1 + scale / 2   // (half a game pixel, and one for rounding)
         val want = fake.panel
         assertTrue("$what: found $found instead of $want", abs(found!!.left - want.left) <= off && abs(found.top - want.top) <= off &&
             abs(found.right - want.right) <= off && abs(found.bottom - want.bottom) <= off)
-        assertTrue("$what: the equipment tab isn't read as open", PanelFinder.tabOpen(screen, found, 0, PanelFinder.EQUIPMENT_TAB))
-        assertNull("$what: a rune pouch that isn't there", PanelFinder.runePouchWindow(screen))
     }
 
     @Test
@@ -161,8 +166,9 @@ class PanelFinderTest {
         for (before in listOf(1.2f, 2.1f, 3.5f)) for (after in listOf(1.2f, 1.4f, 2.5f)) {
             if (before == after) continue
             val old = PanelFinder.findPanel(FakeGearScreen(rgb(24, 20, 17), before).screen())
-            val screen = FakeGearScreen(rgb(24, 20, 17), after).screen()
-            assertEquals("from $before to $after", PanelFinder.findPanel(screen), PanelFinder.findPanel(screen, known = old))
+            assertNotNull("not found at $before", old)
+            val fake = FakeGearScreen(rgb(24, 20, 17), after)
+            checkPlace("from $before to $after", fake, PanelFinder.findPanel(fake.screen(), known = old), after)
         }
     }
 

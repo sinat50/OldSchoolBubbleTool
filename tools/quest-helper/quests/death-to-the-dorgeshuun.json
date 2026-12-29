@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): the way out; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Death to the Dorgeshuun",
   "items": [
@@ -246,7 +246,7 @@
       "t": "Destroy the drilling machine."
      },
      {
-      "t": "Leave the area via the exit to the south to finish the quest."
+      "t": "Leave through the tunnel at the end of the passage to the south to finish the quest. Don't teleport out: you must use the tunnel."
      }
     ],
     "i": [

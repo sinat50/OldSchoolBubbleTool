@@ -1,7 +1,6 @@
 package com.sinat.osrsbubbletool
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,7 +29,7 @@ class OverloadWatchTest {
 
     @Test
     fun theNumberFollowsTheSquareAndGoesWhenItsGone() {
-        assumeTrue(File(dir, "t_285.png").isFile)
+        assumeTrue(dir.isDirectory)
         val closed = shot("285"); val open = shot("330"); val gone = shot("200")
         val watch = OverloadWatch(looks)
         watch.look(closed, 0)
@@ -50,7 +49,7 @@ class OverloadWatchTest {
     // about one a second with none (the sip's "5m" only shows for 1.2 s)
     @Test
     fun itLooksOftenOnlyWhileAnOverloadShows() {
-        assumeTrue(File(dir, "t_285.png").isFile)
+        assumeTrue(dir.isDirectory)
         val watch = OverloadWatch(looks)
         assertTrue(watch.nextLookMs(0) in 800..1000)
         val overload = shot("285"); val gone = shot("200")
@@ -62,24 +61,27 @@ class OverloadWatchTest {
         assertEquals(500, watch.nextLookMs(6_000))
     }
 
-    // One buzz each time "drink now" starts, however many looks see it
+    // One buzz each time "drink now" starts, however many looks see it. The square says "47s", then "44s" and "41s" 3 and 6
+    // seconds on (as recorded), and "25s" 16 seconds after that. The overload refreshes with 45, 30 and 15 s left, and "drink
+    // now" starts 3 s before each: at once, with 46 to 47 s left at the start; from 13 to 14 s, with 40 to 41 s left at 6 s; from
+    // 28 to 29 s, with 24 to 25 s left at 22 s (or up to a game tick, 0.6 s, sooner).
     @Test
     fun itBuzzesOnceForEachRefresh() {
-        assumeTrue(File(dir, "t_2108.5.png").isFile)
+        assumeTrue(dir.isDirectory)
         val watch = OverloadWatch(looks)
-        val now17 = shot("2108.5")                  // "17s": 16.2 to 16.8 s left, so 1.2 to 1.8 s to the refresh at 15
-        watch.look(now17, 0)
-        watch.look(now17, 100)
-        val due = (100L..1_500L step 100).filter { watch.buzzDue(it) }
-        assertEquals("buzzes at $due", 1, due.size)
-        assertFalse(watch.buzzDue(1_600))
+        val seen = mapOf(0L to shot("1415"), 3_000L to shot("1418"), 6_000L to shot("1421"), 22_000L to shot("2100"))
+        val buzzes = (0L..31_000L step 100).filter { now -> seen[now]?.let { watch.look(it, now) }; watch.buzzDue(now) }
+        assertEquals("buzzes at $buzzes", 3, buzzes.size)
+        assertEquals("buzzes at $buzzes", 0L, buzzes[0])
+        assertTrue("buzzes at $buzzes", buzzes[1] in 12_400..14_000)
+        assertTrue("buzzes at $buzzes", buzzes[2] in 27_400..29_000)
     }
 
     // The whole buff bar moved a little (the game's interface size changed): the number goes for a moment, then it's on
     // the square again
     @Test
     fun aSquareThatMovedALittleIsFoundAgain() {
-        assumeTrue(File(dir, "t_285.png").isFile)
+        assumeTrue(dir.isDirectory)
         val here = shot("285")
         for (by in listOf(3, 6, 20, 60)) {
             val moved = object : LightBoxReader.PixelSource {
@@ -100,7 +102,7 @@ class OverloadWatchTest {
     // before, so it can't know when that was, and waits for the number to change
     @Test
     fun itDoesntGuessAfterNotSeeingTheGame() {
-        assumeTrue(File(dir, "t_285.png").isFile)
+        assumeTrue(dir.isDirectory)
         val overload = shot("285"); val none = shot("200")
         val watch = OverloadWatch(looks)
         for (t in 0L..4_500L step 900) watch.unseen(t)
@@ -116,7 +118,7 @@ class OverloadWatchTest {
     // The buzz goes with the yellow, whenever the player wants that ("17s": 1.2 to 1.8 s to the refresh)
     @Test
     fun theBuzzComesWhenThePlayersYellowStarts() {
-        assumeTrue(File(dir, "t_2108.5.png").isFile)
+        assumeTrue(dir.isDirectory)
         val picture = shot("2108.5")
         fun buzzAfter(set: OverloadWatch.() -> Unit): Long? {
             val watch = OverloadWatch(looks).apply(set)

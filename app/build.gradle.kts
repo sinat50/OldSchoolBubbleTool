@@ -15,8 +15,6 @@ android {
         versionCode = 18   // (the GitHub build gets one less, see androidComponents below)
         versionName = "1.3.2"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
         // True only in the Play build below: it has no GitHub update check (UpdateChecker) and no Ko-fi link
         // (MainActivity.mainLinks)
         buildConfigField("boolean", "PLAY_STORE", "false")
@@ -45,6 +43,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    // The PC tests run up to four test classes at the same time (fewer on a computer with few processors)
+    testOptions {
+        unitTests.all { it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4) }
+    }
 }
 
 // The GitHub build ("release") has a version code one lower than the Google Play build of the same version: Google Play
@@ -68,6 +71,4 @@ dependencies {
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)   // the real JSON reader, for PC tests only (Android's own isn't there)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
 }

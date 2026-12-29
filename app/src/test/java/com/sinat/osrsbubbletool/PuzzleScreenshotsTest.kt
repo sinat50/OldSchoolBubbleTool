@@ -54,10 +54,9 @@ class PuzzleScreenshotsTest {
     @Test
     fun findsAndReadsThePuzzleAtEveryBrightness() {
         assumeTrue(dir.isDirectory)
-        var checked = 0
         for ((name, layout, findable) in shots) {
             val file = File(dir, "$name.png")
-            if (!file.isFile) continue
+            assertTrue("$name is missing", file.isFile)
             val shot = Shot(file)
             val area = if (findable) PuzzleFinder.findBox(shot) else Box(709, 401, 1232, 924)
             assertNotNull("$name: puzzle found", area)
@@ -71,13 +70,18 @@ class PuzzleScreenshotsTest {
             assertNull("$name: sure enough (${match.numbers()})", match.doubt())
             println("$name: ${match.numbers()}")
 
-            // while guiding: the empty space is spotted, and the frame counts as still there
+            // while guiding: the empty space is spotted
             assertEquals("$name: empty space", layout.indexOf(TileMatcher.EMPTY), PuzzleFinder.emptySpace(shot, area))
-            assertTrue("$name: frame there", PuzzleFinder.frameVisible(shot, area, PuzzleFinder.frameColours(shot, area)))
-            checked++
         }
-        assumeTrue(checked > 0)
-        println("Checked $checked puzzle screenshots")
+    }
+
+    // Tiles moved, the puzzle still open: Troll_1 and Troll_2 are the same box (50% brightness) with other layouts
+    @Test
+    fun thePuzzleIsStillThereWhenTilesHaveMoved() {
+        assumeTrue(dir.isDirectory)
+        val before = Shot(File(dir, "Troll_1.png"))
+        val area = PuzzleFinder.findBox(before)!!
+        assertTrue(PuzzleFinder.frameVisible(Shot(File(dir, "Troll_2.png")), area, PuzzleFinder.frameColours(before, area)))
     }
 
     // Once the puzzle is closed, the frame's spots show something else: here, a screenshot of the Path of Het

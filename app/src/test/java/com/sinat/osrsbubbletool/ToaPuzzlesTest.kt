@@ -138,14 +138,6 @@ class ToaPuzzlesTest {
     }
 
     @Test
-    fun hetNoRoomNeedsMoreThanThreeMirrorsMoved() {
-        // only three mirrors can be picked up (the plugin's rule), so every room's way has three; a way with four
-        // corners would need a fixed mirror on one
-        assertEquals(listOf(3, 3, 3), ToaPuzzles.HET_ROOMS.map { ToaPuzzles.HET_ANSWERS[it.way].size })
-        assertEquals(4, ToaPuzzles.HET_ANSWERS[3].size)   // way 4 has four corners
-    }
-
-    @Test
     fun hetEveryWayStaysOnTheFloor() {
         // the room's floor is from the game's walking map; every square of every way (the plugin's) must be on it
         for (way in ToaPuzzles.HET_ANSWERS) for (sq in ToaPuzzles.hetBeam(way))

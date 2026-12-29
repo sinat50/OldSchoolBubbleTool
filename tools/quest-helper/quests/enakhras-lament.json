@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): all four temple doors and sigils, the granite, the bones and the wall; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Enakhra's Lament",
   "items": [
@@ -16,7 +16,7 @@
    "Coal",
    "Runes to cast Fire Bolt or stronger",
    "Runes to cast Wind Bolt or stronger",
-   "Runes for crumble undead spell"
+   "Runes for Crumble Undead"
   ],
   "rec": [],
   "enemies": [],
@@ -60,7 +60,7 @@
       ]
      },
      {
-      "t": "Use a chisel on the sandstone 32kg.",
+      "t": "Use a chisel on the sandstone (32kg).",
       "i": [
        "Chisel",
        "Sandstone 32kg"
@@ -90,7 +90,7 @@
       ]
      },
      {
-      "t": "Use a chisel on the sandstone 20kg.",
+      "t": "Use a chisel on the sandstone (20kg).",
       "i": [
        "Chisel",
        "Sandstone 20kg"
@@ -109,23 +109,23 @@
       ]
      },
      {
-      "t": "Talk to Lazim and choose the head you'd like the statue to have."
+      "t": "Talk to Lazim and choose the head you'd like the statue to have. Remember your choice: you carve the same head later."
      },
      {
-      "t": "Get 2 x granite (5kg). You can mine some nearby.",
+      "t": "Mine granite (not sandstone) in the quarry nearby until you have 2 pieces of 5kg.",
       "i": [
        "Granite (5kg) (2)"
       ]
      },
      {
-      "t": "Use a chisel on a piece of granite 5kg, and choose the head you decided on to craft.",
+      "t": "Use a chisel on a piece of granite (5kg), and choose the head you decided on to craft.",
       "i": [
        "Chisel",
        "Granite (5kg)"
       ]
      },
      {
-      "t": "Give Lazim the head.",
+      "t": "Give Lazim the head. Keep the other piece of granite and your soft clay: you need them in the temple.",
       "i": [
        "Stone head"
       ]
@@ -173,28 +173,57 @@
       "t": "Take the M sigil from the pedestal in the room."
      },
      {
-      "t": "Go north from the fallen statue and enter the right arm door, in the north-east corner of the temple.",
+      "t": "Go round the temple by the outer corridors, opening its four doors with the four limbs. First go north from the fallen statue and open the right arm door, in the north-east corner.",
       "i": [
        "Stone right arm"
       ]
      },
      {
-      "t": "Follow the corridor west and enter the left leg door, in the north-west corner of the temple.",
+      "t": "Follow the corridor west and take the Z sigil from the pedestal in the north room."
+     },
+     {
+      "t": "Go on west and open the left leg door, in the north-west corner of the temple.",
       "i": [
        "Stone left leg"
       ]
      },
      {
-      "t": "Go to the middle of the temple and enter the door with an M, on the west side of the central room.",
+      "t": "Go south and take the K sigil from the pedestal in the west room."
+     },
+     {
+      "t": "Go on south and open the left arm door, in the south-west corner.",
       "i": [
-       "M sigil"
+       "Stone left arm"
+      ]
+     },
+     {
+      "t": "Go east and take the R sigil from the pedestal in the south room."
+     },
+     {
+      "t": "Go on east and open the right leg door, in the south-east corner.",
+      "i": [
+       "Stone right leg"
+      ]
+     },
+     {
+      "t": "Go to the middle of the temple and open any door to the central room. Each side takes one of the four sigils. Finish the chat each time.",
+      "i": [
+       "M sigil",
+       "Z sigil",
+       "R sigil",
+       "K sigil"
       ]
      },
      {
       "t": "You're now in the central room. Go up the ladder here."
      }
     ],
-    "c": 0
+    "c": 0,
+    "i": [
+     "Chisel",
+     "Granite (5kg)",
+     "Soft clay"
+    ]
    },
    {
     "n": "Solve the puzzles",
@@ -206,7 +235,7 @@
       ]
      },
      {
-      "t": "Use a chisel on granite (5kg).",
+      "t": "Use a chisel on the granite (5kg). If you have none left, leave by the ladder and sand pile next to the fallen statue and mine a piece in the quarry.",
       "i": [
        "Granite (5kg)",
        "Chisel"
@@ -228,13 +257,13 @@
       ]
      },
      {
-      "t": "Take the south-west corridor and cast a fire spell on the frozen fountain.",
+      "t": "Take the south-west corridor and cast Fire Bolt or a stronger fire spell on the frozen fountain.",
       "i": [
        "Runes to cast Fire Bolt or stronger"
       ]
      },
      {
-      "t": "Take the north-east corridor and cast an air spell on the furnace.",
+      "t": "Take the north-east corridor and cast Wind Bolt or a stronger air spell on the furnace.",
       "i": [
        "Runes to cast Wind Bolt or stronger"
       ]
@@ -279,7 +308,7 @@
     "c": 0
    },
    {
-    "n": "Free Akthankos",
+    "n": "Free Akthanakos",
     "st": [
      {
       "t": "Pass through the magic barrier."
@@ -288,7 +317,7 @@
       "t": "Go up the ladder."
      },
      {
-      "t": "Cast crumble undead on the Boneguard. Make sure you take off any armour or weapons which give you a negative magic attack bonus or else you might splash.",
+      "t": "Cast Crumble Undead on the Boneguard. Make sure you take off any armour or weapons which give you a negative magic attack bonus or else you might splash.",
       "i": [
        "Earth rune (2)",
        "2 air runes",
@@ -296,7 +325,7 @@
       ]
      },
      {
-      "t": "Climb down the stone ladder past the Boneguard."
+      "t": "Climb over the pile of bones the Boneguard leaves, then climb down the stone ladder past it."
      },
      {
       "t": "Put on Protect from Melee, then talk to the Boneguard.",
@@ -306,9 +335,10 @@
       ]
      },
      {
-      "t": "Take sandstone from the nearby rubble, and use it to repair the south wall. For each piece added, use a chisel on the wall.",
+      "t": "Take 3 pieces of sandstone from the rubble next to the south wall. Use one on the wall, then use a chisel on the wall. Do this 3 times.",
       "i": [
-       "Sandstone (5kg)"
+       "Sandstone (5kg) (3)",
+       "Chisel"
       ]
      },
      {

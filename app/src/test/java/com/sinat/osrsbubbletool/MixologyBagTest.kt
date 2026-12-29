@@ -104,7 +104,7 @@ class MixologyBagTest {
 
     @Test
     fun readsThePotionsInTheBag() {
-        assumeTrue(File(dir, "frames3/play2_006.5s.png").isFile)
+        assumeTrue(dir.isDirectory)
         for ((name, row) in bags) {
             val shot = Shot(picture(name))
             assertEquals(name, row, asRow(MixologyBag.read(shot, panelOf(shot, name), potions)))
@@ -116,7 +116,7 @@ class MixologyBagTest {
     // at 286 s. "done!" and the next station depend on it.
     @Test
     fun tellsFinishedPotionsFromFreshOnes() {
-        assumeTrue(File(dir, "frames3/play2_029.5s.png").isFile)
+        assumeTrue(dir.isDirectory)
         for ((name, corked) in listOf(
             "play2_029.5s" to listOf(false, false, false),
             "play2_221.5s" to listOf(true, true, false),
@@ -131,7 +131,7 @@ class MixologyBagTest {
     // nothing: the same potions read, and each tag's "still there" pixels unchanged.
     @Test
     fun itsOwnTagsDontChangeWhatsRead() {
-        assumeTrue(File(dir, "frames3/play2_006.5s.png").isFile)
+        assumeTrue(dir.isDirectory)
         var drawn = 0
         for ((name, row) in bags) {
             val image = picture(name)
@@ -151,7 +151,7 @@ class MixologyBagTest {
     // remembered from inside it must show that at once.
     @Test
     fun aTagDoesntOutliveItsPotion() {
-        assumeTrue(File(dir, "frames3/play2_189.5s.png").isFile)
+        assumeTrue(dir.isDirectory)
         val before = Shot(picture("play2_189.5s"))            // MML, ALL, MMA
         val tags = MixologyBag.read(before, panelOf(before, "play2_189.5s"), potions)
         assertEquals(3, tags.size)
@@ -167,7 +167,7 @@ class MixologyBagTest {
     // and at once when a tagged potion changes.
     @Test
     fun theBagIsReadOnceASecondAndWhenAPotionChanges() {
-        assumeTrue(File(dir, "frames3/play2_275.5s.png").isFile)
+        assumeTrue(dir.isDirectory)
         val watch = MixologyBag.Watch()
         val full = Shot(picture("play2_275.5s"))              // MMM, LLL, MLL
         assertEquals(listOf("MMM", "LLL", "MLL"), asRow(watch.look(full, 0, potions)))
@@ -189,15 +189,21 @@ class MixologyBagTest {
     // tool's own lever dots sits on the panel's left edge.
     @Test
     fun thePanelIsFoundWithADotOnItsEdge() {
-        assumeTrue(File(dir, "frames3/play2_284.0s.png").isFile)
-        assertEquals(PanelFinder.findPanel(Shot(picture("play2_283.5s"))), PanelFinder.findPanel(Shot(picture("play2_284.0s"))))
+        assumeTrue(dir.isDirectory)
+        // (the panel's black outline, by eye on the picture: x 1697 to 2125, y 490 to 1068)
+        val panel = PanelFinder.findPanel(Shot(picture("play2_284.0s")))
+        assertNotNull("not found", panel)
+        assertEquals("left", 1697.0, panel!!.left.toDouble(), 4.0)
+        assertEquals("top", 490.0, panel.top.toDouble(), 4.0)
+        assertEquals("right", 2125.0, panel.right.toDouble(), 4.0)
+        assertEquals("bottom", 1068.0, panel.bottom.toDouble(), 4.0)
     }
 
     // With a whole side covered it isn't found in that picture alone (here, a strip painted over the left edge). The
     // tool remembers where the panel was (and checks its tab buttons), so the tags stay.
     @Test
     fun thePanelIsRememberedWhenItsOutlineIsCovered() {
-        assumeTrue(File(dir, "frames3/play2_284.0s.png").isFile)
+        assumeTrue(dir.isDirectory)
         val picture = picture("play2_284.0s")                 // nothing, LLL, MLL
         val panel = PanelFinder.findPanel(Shot(picture))!!
         picture.createGraphics().apply { color = java.awt.Color(120, 140, 60); fillRect(panel.left - 6, panel.top, 12, panel.height); dispose() }
@@ -225,29 +231,6 @@ class MixologyBagTest {
             assertEquals(file.name, emptyList<String>(), MixologyBag.read(shot, panel, potions).map { "${it.slot}:${it.recipe}" })
         }
         assertTrue("only $inventories inventories among the screenshots", inventories >= 8)
-    }
-
-    // How long the looks take on this computer (printed, not checked)
-    @Test
-    fun timings() {
-        assumeTrue(File(dir, "frames3/play2_275.5s.png").isFile)
-        val shot = Shot(picture("play2_275.5s"))
-        val panel = panelOf(shot, "play2_275.5s")
-        val tags = MixologyBag.read(shot, panel, potions)
-        fun time(times: Int, work: Runnable): Double {
-            repeat(times / 4) { work.run() }
-            val start = System.nanoTime()
-            repeat(times) { work.run() }
-            return (System.nanoTime() - start) / 1e6 / times
-        }
-        val empty = Shot(picture("play2_006.5s"))
-        val find = time(40) { PanelFinder.findPanel(shot) }
-        val read = time(2000) { MixologyBag.read(shot, panel, potions) }
-        val readEmpty = time(2000) { MixologyBag.read(empty, panel, potions) }
-        val check = time(4000) {
-            PanelFinder.stillThere(shot, panel); PanelFinder.tabOpen(shot, panel, 0, 0); tags.forEach { MixologyBag.stillThere(shot, it) }
-        }
-        println("MixologyBag timings: finding the side panel %.2f ms, reading the bag %.3f ms with 3 potions and %.3f ms empty, a look between reads %.4f ms".format(find, read, readEmpty, check))
     }
 
     // With the inventory closed for minutes (the panel's place known), hardly any of the screen is looked at. When it's

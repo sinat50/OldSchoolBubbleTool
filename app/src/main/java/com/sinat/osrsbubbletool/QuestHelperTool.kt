@@ -323,7 +323,7 @@ class QuestHelperTool(
         if (data != null) {
             val quests = QuestBook.tally(data, miniquests = false)
             val miniquests = QuestBook.tally(data, miniquests = true)
-            column.addView(label("Quest points: ${QuestBook.questPoints(data)}   ·   Quests done: ${quests.done} of ${quests.total}" +
+            column.addView(label("Quest points: ${data.questPoints}   ·   Quests done: ${quests.done} of ${quests.total}" +
                 "   ·   Miniquests: ${miniquests.done} of ${miniquests.total}", 12f, bold = true), full(8))
         }
 

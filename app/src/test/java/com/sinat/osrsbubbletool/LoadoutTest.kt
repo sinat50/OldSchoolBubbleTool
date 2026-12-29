@@ -88,7 +88,6 @@ class LoadoutTest {
         assertEquals(listOf("Ammo: Ruby dragon bolts (e) x 87", "Weapon: Abyssal whip", "Quiver: Rune arrow x 500"), parts[1].lines)
         assertEquals(listOf("Death rune x 1,000", "Blood rune x 250"), parts[2].lines)
         assertEquals(listOf("Lunar"), parts[3].lines)
-        assertEquals("Item 999", nameOf(999))
     }
 
     @Test

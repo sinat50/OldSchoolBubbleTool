@@ -81,10 +81,9 @@ class GearImportTest {
     @Test
     fun importsTheOwnersGear() {
         val root = File(System.getenv("GEAR_SHOTS") ?: "C:/Users/Tanis/Documents/Androiddev")
-        val found = expected.filterKeys { File(root, it).isFile }
-        assumeTrue(found.isNotEmpty())
-        val wrong = found.flatMap { (name, gear) -> check(File(root, name), gear) }
-        println("Checked ${found.size} equipment screenshots, ${found.size * 11} slots")
+        assumeTrue(root.isDirectory)
+        for (name in expected.keys) assertTrue("$name is missing", File(root, name).isFile)
+        val wrong = expected.entries.flatMap { (name, gear) -> check(File(root, name), gear) }
         assertEquals("", wrong.joinToString("\n"))
     }
 
@@ -92,8 +91,9 @@ class GearImportTest {
     @Test
     fun importsTheSameGearInTheDark() {
         val root = File(System.getenv("GEAR_SHOTS") ?: "C:/Users/Tanis/Documents/Androiddev")
-        val found = expected.filterKeys { File(root, it).isFile && it.endsWith(".png") }
-        assumeTrue(found.isNotEmpty())
+        assumeTrue(root.isDirectory)
+        val found = expected.filterKeys { it.endsWith(".png") }
+        for (name in found.keys) assertTrue("$name is missing", File(root, name).isFile)
         val wrong = found.flatMap { (name, gear) ->
             val shot = Shot(File(root, name))
             val panel = PanelFinder.findPanel(shot)!!

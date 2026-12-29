@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): which page makes which rune, and that both parts can fail; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "The Slug Menace",
   "items": [
@@ -170,13 +170,24 @@
       "t": "Combine the fragments."
      },
      {
-      "t": "Long-press each page and choose its shape option to turn rune or pure essence into empty runes. Take each empty rune and use it on its respective Runecrafting Altar. Bring extra essence (~10 extra) as it is possible to accidentally destroy the essence upon creation.",
+      "t": "Keep a chisel and rune or pure essence in your inventory. Long-press each page and choose its Shape options to make blank runes: page 1 earth and air, page 2 fire and water, page 3 mind. Don't use the chisel on the essence. This often fails and breaks the essence, so bring 15 to 20 and make 2 or 3 of each rune.",
       "i": [
        "Page 1",
        "Page 2",
        "Page 3",
        "Rune or Pure Essence",
        "Chisel"
+      ]
+     },
+     {
+      "t": "Use each blank rune on its own altar: air, mind, water, fire and earth, in any order. Get in with a talisman or tiara, through the Abyss or through Guardians of the Rift. This can fail and break the rune too, so keep the pages, chisel and spare essence with you.",
+      "i": [
+       "Blank air rune",
+       "Blank mind rune",
+       "Blank water rune",
+       "Blank fire rune",
+       "Blank earth rune",
+       "Access to the Air, Water, Earth, Fire, and Mind runecrafting altars"
       ]
      }
     ],

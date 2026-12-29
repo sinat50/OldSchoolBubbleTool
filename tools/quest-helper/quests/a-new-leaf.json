@@ -1,0 +1,360 @@
+{
+ "source": "quest-helper b7cd9948 (13 Dec 2026), helpers/quests/anewleaf/ANewLeaf.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; written out for playing on a phone (December 2026)",
+ "data": {
+  "n": "A New Leaf",
+  "t": "P",
+  "d": "Intermediate",
+  "qp": 2,
+  "r": [
+   {
+    "q": "Priest in Peril"
+   },
+   {
+    "s": "Farming",
+    "l": 45
+   },
+   {
+    "s": "Cooking",
+    "l": 35
+   },
+   {
+    "s": "Herblore",
+    "l": 32
+   },
+   {
+    "x": "At least one farming contract completed (Farming Guild)"
+   }
+  ],
+  "e": [
+   "Gardener of Armadyl (level 64)",
+   "Bandit cactus cultivator (level 57)",
+   "Fermenter of chaos (level 53)",
+   "Sir Loin (level 52)",
+   "Goblin meat tenderiser (level 50)"
+  ]
+ },
+ "guide": {
+  "n": "A New Leaf",
+  "items": [
+   "Spade",
+   "Vial of water",
+   "Bowl (4) (obtainable during the quest)",
+   "Cabbage (2) (obtainable during the quest, not from Draynor Manor)",
+   "Compost (given during the quest, not supercompost or ultracompost)"
+  ],
+  "rec": [
+   "Rake",
+   "Seed dibber",
+   "Combat gear",
+   "Food",
+   "Xeric's talisman",
+   "Skills necklace (Farming Guild) or fairy ring CIR",
+   "Rada's blessing 3 or 4 (Mount Karuulm)",
+   "Falador teleport",
+   "Royal seed pod or spirit tree (Gnome Stronghold)",
+   "Ectophial",
+   "Amulet of glory (Al Kharid) or ring of dueling (Emir's Arena)"
+  ],
+  "enemies": [
+   "Gardener of Armadyl (level 64)",
+   "Bandit cactus cultivator (level 57)",
+   "Fermenter of chaos (level 53)",
+   "Sir Loin (level 52)",
+   "Goblin meat tenderiser (level 50)"
+  ],
+  "rewards": [
+   "2 Quest points",
+   "10,000 Farming XP",
+   "2,000 Cooking XP",
+   "2,000 Herblore XP",
+   "Antique lamp (2,500 XP in a combat skill)",
+   "Farming Guild allotment patches are permanently protected from disease",
+   "Seed packs have a 1 in 100 chance of an extra seed of growth"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Go to the cabbage field just south of Hosidius church and pick a cabbage. You get a communication cabbage. Xeric's talisman (Xeric's Glade) or fairy ring AKR gets you close."
+     },
+     {
+      "t": "Eat the communication cabbage.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Communication cabbage"
+      ]
+     },
+     {
+      "t": "Talk to Dishop Dennis in the farmhouse just east of the Farming Guild entrance.",
+      "s": [
+       "How can I help the Church of Brassica?"
+      ]
+     }
+    ],
+    "tr": [
+     "Xeric's talisman",
+     "Skills necklace (Farming Guild) or fairy ring CIR"
+    ]
+   },
+   {
+    "n": "The stew",
+    "st": [
+     {
+      "t": "With 6 free inventory slots, ask Dishop Dennis about the stew. He gives you seeds, compost and a Prayer to Brassica. With fewer free slots you don't get everything.",
+      "s": [
+       "Can we talk about making and distributing stew?",
+       "Can we discuss the tasks you have given me?"
+      ]
+     },
+     {
+      "t": "In the Farming Guild, plant 3 potato seeds and 3 cabbage seeds in the two allotments and the rosemary seed in the flower patch. Rake the patches first if they have weeds. Don't read the prayer yet.",
+      "i": [
+       "Spade",
+       "Rake",
+       "Seed dibber",
+       "Potato seed (3)",
+       "Cabbage seed (3)",
+       "Rosemary seed"
+      ]
+     },
+     {
+      "t": "Only once all three are planted, read the Prayer to Brassica: they grow at once. It works on every allotment you have, so plant others first if you want to make the most of it.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Prayer to Brassica"
+      ]
+     },
+     {
+      "t": "Harvest the three patches. The first of each one is the perfect cabbage, perfect potato and perfect rosemary. Keep 2 normal cabbages too, for the potion.",
+      "i": [
+       "Spade"
+      ]
+     },
+     {
+      "t": "Back in the farmhouse, use the perfect cabbage on the cooking pot in the fireplace, with the perfect potato and rosemary in your inventory.",
+      "i": [
+       "Perfect cabbage",
+       "Perfect potato",
+       "Perfect rosemary"
+      ]
+     },
+     {
+      "t": "Take 4 bowls from the crates in the north of the farmhouse and use each one on the cooking pot.",
+      "i": [
+       "Bowl (4)"
+      ]
+     },
+     {
+      "t": "Ask Dishop Dennis who to give the stew to.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about making and distributing stew?"
+      ]
+     },
+     {
+      "t": "Give stew to Guildmaster Jane in the Farming Guild. If you've never done a farming contract, get an easy one from her now and finish it: you need it for the potion.",
+      "i": [
+       "Perfect cabbage stew"
+      ]
+     },
+     {
+      "t": "Give stew to a Sergeant outside the entrance of the Farming Guild.",
+      "i": [
+       "Perfect cabbage stew"
+      ]
+     },
+     {
+      "t": "Give stew to Mary in the farmhouse south of the Farming Guild.",
+      "i": [
+       "Perfect cabbage stew"
+      ]
+     },
+     {
+      "t": "Give stew to Konar quo Maten on top of Mount Karuulm, north of the Farming Guild.",
+      "i": [
+       "Perfect cabbage stew"
+      ]
+     },
+     {
+      "t": "Tell Dishop Dennis you've handed out the stew.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about making and distributing stew?"
+      ]
+     }
+    ],
+    "i": [
+     "Spade",
+     "Bowl (4)"
+    ],
+    "tr": [
+     "Rada's blessing 3 or 4 (Mount Karuulm)"
+    ],
+    "r": [
+     "Rake",
+     "Seed dibber"
+    ]
+   },
+   {
+    "n": "The potion",
+    "st": [
+     {
+      "t": "With a normal cabbage in your inventory, ask Dishop Dennis about Brassica Prime.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about communicating with Brassica Prime?"
+      ],
+      "i": [
+       "Cabbage"
+      ]
+     },
+     {
+      "t": "Talk to Allanna in the Farming Guild, near the first fountain, and read the book she gives you. She only hands it over once you've finished a farming contract for Guildmaster Jane.",
+      "s": [
+       "I'm told you might have a book on brewing potions from cabbages?"
+      ]
+     },
+     {
+      "t": "Bring Dishop Dennis a bucket of normal compost and he blesses it. Supercompost and ultracompost don't work.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about communicating with Brassica Prime?"
+      ],
+      "i": [
+       "Compost"
+      ]
+     },
+     {
+      "t": "Use a cabbage on a vial of water. Careful: a plain tap eats the cabbage.",
+      "i": [
+       "Cabbage",
+       "Vial of water"
+      ]
+     },
+     {
+      "t": "Use the blessed compost on the cabbage water to make the Brassican sentience potion.",
+      "i": [
+       "Blessed compost",
+       "Cabbage water"
+      ]
+     },
+     {
+      "t": "Give the potion to Dishop Dennis. He gives you the sprout spies. If you don't get them, talk to him again.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about communicating with Brassica Prime?"
+      ],
+      "i": [
+       "Brassican sentience potion"
+      ]
+     }
+    ],
+    "i": [
+     "Cabbage (2)",
+     "Vial of water",
+     "Compost"
+    ]
+   },
+   {
+    "n": "Sprout spies",
+    "st": [
+     {
+      "t": "Do these five in any order. Falador: use a sprout spy on the range in the White Knights' Castle.",
+      "i": [
+       "Sprout spy"
+      ]
+     },
+     {
+      "t": "Hosidius: use a sprout spy on the clay oven in the mess hall, south of Kourend Castle.",
+      "i": [
+       "Sprout spy"
+      ]
+     },
+     {
+      "t": "Gnome Stronghold: use a sprout spy on the gnome cooker in the Gnome Restaurant area, one floor up in the Grand Tree.",
+      "i": [
+       "Sprout spy"
+      ]
+     },
+     {
+      "t": "Port Phasmatys: use a sprout spy on the range in Sarah's house, in the south of the town.",
+      "i": [
+       "Sprout spy"
+      ]
+     },
+     {
+      "t": "Al Kharid: use a sprout spy on the range in the kebab shop, just north of the bank.",
+      "i": [
+       "Sprout spy"
+      ]
+     },
+     {
+      "t": "Tell Dishop Dennis all five are placed. The seed of growth, if you have it, teleports you to the Farming Guild.",
+      "s": [
+       "Can we discuss the tasks you have given me?",
+       "Can we talk about sprout spies?"
+      ]
+     }
+    ],
+    "i": [
+     "Sprout spy (5)"
+    ],
+    "tr": [
+     "Falador teleport",
+     "Xeric's talisman (Xeric's Heart)",
+     "Royal seed pod or spirit tree (Gnome Stronghold)",
+     "Ectophial",
+     "Amulet of glory (Al Kharid) or ring of dueling (Emir's Arena)"
+    ]
+   },
+   {
+    "n": "The fight",
+    "st": [
+     {
+      "t": "When you're ready for five enemies at once, tell Dishop Dennis. He takes you straight to the fight. If you left him earlier to get ready, choose \"I'm ready to fight the attacking chefs and farmers.\"",
+      "s": [
+       "Is there anything else you need help with?",
+       "I can do that. Let's get to it."
+      ],
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "Kill all five chefs and farmers. They only use melee, so Protect from Melee blocks all their damage. Without it, stand in the corner by the hay bales to the west, where only two can reach you. Leaving early resets the fight.",
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "Talk to Dishop Dennis to finish the quest.",
+      "s": [
+       "I've defeated the chefs and farmers."
+      ]
+     }
+    ],
+    "i": [
+     "Combat gear"
+    ],
+    "r": [
+     "Food"
+    ],
+    "c": 1,
+    "e": [
+     "Gardener of Armadyl (level 64)",
+     "Bandit cactus cultivator (level 57)",
+     "Fermenter of chaos (level 53)",
+     "Sir Loin (level 52)",
+     "Goblin meat tenderiser (level 50)"
+    ]
+   }
+  ]
+ }
+}

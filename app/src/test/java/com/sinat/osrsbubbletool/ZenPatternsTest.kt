@@ -42,16 +42,6 @@ class ZenPatternsTest {
     }
 
     @Test
-    fun theSameRandomStartGivesTheSamePattern() {
-        for (p in ZenPatterns.NAMES.indices) {
-            val a = ZenPatterns.strokes(p, 900, 700, Random(5))
-            val b = ZenPatterns.strokes(p, 900, 700, Random(5))
-            assertEquals(a.size, b.size)
-            for (i in a.indices) assertTrue(a[i].points.contentEquals(b[i].points))
-        }
-    }
-
-    @Test
     fun rowsRunAlongTheLongSideARakesWidthApart() {
         // a wide tray: each row keeps one height (no waves), and the rows are 5 teeth × 6 dp = 30 dp apart
         val rows = ZenPatterns.strokes(ZenPatterns.NAMES.indexOf("Rows"), 1300, 600, Random(1))

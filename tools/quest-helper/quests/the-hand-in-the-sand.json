@@ -1,0 +1,255 @@
+{
+ "source": "Quest guide as shipped in the app (Quest Helper plugin, github.com/Zoinkwiz/quest-helper); changes from quest-helper b7cd9948 (13 Dec 2026): item names, beer and clearer steps; checked against the OSRS Wiki, December 2026",
+ "guide": {
+  "n": "The Hand in the Sand",
+  "items": [
+   "Beer (2 coins at the pub in Yanille)",
+   "Coins or more for boat travel (150)",
+   "Vial (2)",
+   "Redberries",
+   "White berries",
+   "Lantern lens",
+   "Earth runes (5)",
+   "Bucket of sand"
+  ],
+  "rec": [
+   "Teleports to Yanille, such as dueling ring or minigame teleport (3)",
+   "Teleports to Brimhaven, or to near a boat to Brimhaven (2)",
+   "Teleport to Port Sarim"
+  ],
+  "enemies": [],
+  "rewards": [
+   "1 Quest point",
+   "1,000 Thieving XP",
+   "9,000 Crafting XP",
+   "Daily sand from Bert in Yanille.",
+   "Access to the Wizards Guild rune store."
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Talk to Bert in west Yanille.",
+      "s": [
+       "Eww a hand, in the sand! Why haven't you told the authorities?",
+       "Sure, I'll give you a hand.",
+       "Yes."
+      ]
+     }
+    ],
+    "c": 0
+   },
+   {
+    "n": "Investigating",
+    "st": [
+     {
+      "t": "Give the Guard Captain in the pub south of Bert a beer. You can buy one for 2 coins from the bartender there.",
+      "i": [
+       "Beer"
+      ]
+     },
+     {
+      "t": "Ring the bell outside the Wizards' Guild in Yanille. Talk to Zavistic Rarve when he appears.",
+      "s": [
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "Beer soaked hand"
+      ]
+     },
+     {
+      "t": "Return to Bert in west Yanille."
+     },
+     {
+      "t": "Search Sandy's desk in his office in the centre of Brimhaven, south of the restaurant, for Sandy's rota."
+     },
+     {
+      "t": "Pickpocket Sandy for some sand. It may take a few tries. Keep the sand for later."
+     }
+    ],
+    "i": [
+     "Beer (2 coins at the pub in Yanille)"
+    ],
+    "c": 0
+   },
+   {
+    "n": "Making a truth serum",
+    "st": [
+     {
+      "t": "Return to Bert in west Yanille with both rotas.",
+      "i": [
+       "Bert's rota",
+       "Sandy's rota"
+      ]
+     },
+     {
+      "t": "Ring the bell outside the Wizards' Guild in Yanille. Talk to Zavistic Rarve when he appears.",
+      "s": [
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "A magic scroll"
+      ]
+     },
+     {
+      "t": "Talk to Zavistic Rarve again to get teleported to Port Sarim.",
+      "s": [
+       "Can you help me more?",
+       "Yes, that would be great!",
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "Vial"
+      ]
+     },
+     {
+      "t": "Travel to Port Sarim, and talk to Betty in the magic shop.",
+      "s": [
+       "Talk to Betty about the Hand in the Sand."
+      ],
+      "i": [
+       "Vial"
+      ]
+     },
+     {
+      "t": "Use redberries on the bottled water to make redberry juice.",
+      "i": [
+       "Bottled water",
+       "Redberries"
+      ]
+     },
+     {
+      "t": "Use white berries on the redberry juice to make pink dye.",
+      "i": [
+       "Redberry juice",
+       "White berries"
+      ]
+     },
+     {
+      "t": "Use the pink dye on a lantern lens.",
+      "i": [
+       "Pink dye",
+       "Lantern lens"
+      ]
+     },
+     {
+      "t": "Talk to Betty with the rose-tinted lens.",
+      "s": [
+       "Talk to Betty about the Hand in the Sand."
+      ]
+     },
+     {
+      "t": "Stand in Betty's doorway and use the rose-tinted lens on the counter.",
+      "i": [
+       "Rose-tinted lens"
+      ]
+     },
+     {
+      "t": "Talk to Betty again.",
+      "s": [
+       "Talk to Betty about the Hand in the Sand."
+      ],
+      "i": [
+       "Truth serum",
+       "Sand"
+      ]
+     }
+    ],
+    "i": [
+     "Vial (2)",
+     "Lantern lens",
+     "Redberries",
+     "White berries",
+     "Sand"
+    ],
+    "c": 0
+   },
+   {
+    "n": "Uncover the truth",
+    "st": [
+     {
+      "t": "Talk to Sandy in Brimhaven with the truth serum. Try his distractions one by one until he looks away.",
+      "i": [
+       "Truth serum"
+      ]
+     },
+     {
+      "t": "Use the truth serum on Sandy's coffee mug.",
+      "i": [
+       "Truth serum"
+      ]
+     },
+     {
+      "t": "Activate the magical orb next to Sandy.",
+      "i": [
+       "Magical orb"
+      ]
+     },
+     {
+      "t": "Ask Sandy all questions available with the Magical orb (a) in your inventory.",
+      "s": [
+       "Why is Bert's rota different from the original?",
+       "Why doesn't Bert remember the change in his hours?",
+       "What happened to the wizard?"
+      ],
+      "i": [
+       "Magical orb"
+      ]
+     }
+    ],
+    "i": [
+     "Truth serum",
+     "Magical orb"
+    ],
+    "c": 0
+   },
+   {
+    "n": "Finishing off",
+    "st": [
+     {
+      "t": "Return to the Wizards' Guild in Yanille and ring the bell outside. Talk to Zavistic Rarve when he appears.",
+      "s": [
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "Magical orb",
+       "Earth runes (5)",
+       "Bucket of sand"
+      ]
+     },
+     {
+      "t": "Give Zavistic Rarve 5 earth runes and a bucket of sand.",
+      "s": [
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "Earth runes (5)",
+       "Bucket of sand"
+      ]
+     },
+     {
+      "t": "Travel to Entrana (bank all combat gear), and talk to Mazion at the sand pit."
+     },
+     {
+      "t": "Return to the Wizards' Guild in Yanille and ring the bell outside. Talk to Zavistic Rarve when he appears to finish the quest.",
+      "s": [
+       "I have a rather sandy problem that I'd like to palm off on you."
+      ],
+      "i": [
+       "Wizard's head"
+      ]
+     }
+    ],
+    "i": [
+     "Earth runes (5)",
+     "Bucket of sand"
+    ],
+    "tr": [
+     "Teleport to Port Sarim"
+    ],
+    "c": 0
+   }
+  ]
+ }
+}

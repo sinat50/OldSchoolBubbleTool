@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): ferry price, ammo mould, and the mining and Avatar tips; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Between a Rock...",
   "items": [
@@ -30,7 +30,7 @@
     "n": "Starting off",
     "st": [
      {
-      "t": "Bring 5 coins to the Keldagrim tunnel entrance east of Rellekka, just south of the Polar Hunter area (fairy ring DKS). Go in and through the tunnel in the cave wall. Pay the Dwarven Ferryman, not the Dwarven Boatman, to cross the water. Run north and east across the bridge, then west past the second wooden bridge, and talk to Dondakan in the north of the mine.",
+      "t": "Bring about 20 coins: the ferry costs 2 each way. Go to the Keldagrim tunnel entrance east of Rellekka, just south of the Polar Hunter area (fairy ring DKS). Go in and through the tunnel in the cave wall. Pay the Dwarven Ferryman, not the Dwarven Boatman, to cross the water. Run north and east across the bridge, then west past the second wooden bridge, and talk to Dondakan in the north of the mine.",
       "s": [
        "Yes please.",
        "Why are you firing a cannon at a wall?",
@@ -45,10 +45,14 @@
     "n": "Research",
     "st": [
      {
-      "t": "Take the Dwarven Ferryman back across the water, then travel to Keldagrim with the Dwarven Boatman nearby. Talk to the Dwarven Engineer in the Trading Consortium's palace smithing shop in west Keldagrim."
+      "t": "Pay the Dwarven Ferryman 2 coins to go back across the water, then travel to Keldagrim with the Dwarven Boatman nearby. Talk to the Dwarven Engineer in the Trading Consortium's palace smithing shop in west Keldagrim.",
+      "s": [
+       "Yes please.",
+       "Yes, please take me."
+      ]
      },
      {
-      "t": "Talk to Rolad at the Ice Mountain entrance to the Dwarven Mine. If you don't have an ammo mould, buy one from Nulodion whilst you're here.",
+      "t": "Talk to Rolad at the Ice Mountain entrance to the Dwarven Mine. If you don't have an ammo mould, buy one for 5 coins from Nulodion in the house next door: you need it later.",
       "s": [
        "I'll be back later."
       ],
@@ -66,7 +70,7 @@
       "t": "Search the mine carts for a page."
      },
      {
-      "t": "Kill scorpions for a page."
+      "t": "Kill scorpions (level 14) for a page."
      },
      {
       "t": "Mine low level rocks for a page.",
@@ -91,7 +95,7 @@
      }
     ],
     "i": [
-     "Coins (5)",
+     "Coins (20)",
      "Any pickaxe"
     ],
     "tr": [
@@ -120,6 +124,9 @@
      },
      {
       "t": "Use a gold bar on a furnace to make a gold cannonball.",
+      "s": [
+       "Yes."
+      ],
       "i": [
        "Gold bar",
        "Ammo mould"
@@ -144,7 +151,8 @@
     ],
     "i": [
      "Ammo mould",
-     "Gold bar"
+     "Gold bar",
+     "Coins (20)"
     ]
    },
    {
@@ -189,7 +197,8 @@
     ],
     "i": [
      "Gold bars (3)",
-     "Hammer"
+     "Hammer",
+     "Coins (20)"
     ]
    },
    {
@@ -201,7 +210,7 @@
        "You may fire when ready!"
       ],
       "i": [
-       "Coins (5)",
+       "Coins (20)",
        "Gold helmet",
        "Schematic",
        "Any pickaxe",
@@ -210,20 +219,20 @@
       ]
      },
      {
-      "t": "Mine at least 6 gold ores. Mine 15 if you want the Avatar to be level 75 instead of level 125. Keep the ores in your inventory for the boss fight. Do not remove your gold helmet.",
+      "t": "Mine at least 6 gold ores and keep them in your inventory. With 15, the Avatar is level 75 instead of 125. You have about 8 minutes for the mining and the fight together. Taking off the gold helmet teleports you out, so only do that to escape.",
       "i": [
        "Any pickaxe",
        "Gold helmet"
       ]
      },
      {
-      "t": "Go to the centre of the area. Walk through the first wall of flames, then long-press the second wall of flame and choose Talk-to.",
+      "t": "Go to the centre of the area. Walk through the first wall of flames, then long-press the second wall of flame and choose Talk-to. The Avatar attacks while you talk, so be ready.",
       "i": [
        "Gold helmet"
       ]
      },
      {
-      "t": "Kill the avatar. Make sure to keep the gold ores in your inventory.",
+      "t": "Kill the Avatar. It can use magic, ranged or melee, so use the protection prayer for the style it attacks with. Keep the gold ores in your inventory. If you're about to die, take off the gold helmet to escape.",
       "i": [
        "Gold helmet"
       ]
@@ -235,7 +244,7 @@
     "i": [
      "Gold helmet",
      "Schematic",
-     "Coins (5)",
+     "Coins (20)",
      "Any pickaxe",
      "Combat gear",
      "Food"

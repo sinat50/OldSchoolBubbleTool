@@ -87,7 +87,7 @@ class SyncTool(
             val tiers = QuestBook.diaries.flatMap { d -> d.tiers.map { t -> data.diaryTasks(d.region, t.tier) } }
             table.addView(stat("Quests done", "${quests.done} / ${quests.total}"))
             table.addView(stat("Miniquests done", "${miniquests.done} / ${miniquests.total}"))
-            table.addView(stat("Quest points", "${QuestBook.questPoints(data)}"))
+            table.addView(stat("Quest points", "${data.questPoints}"))
             QuestBook.combatLevel(data)?.let { table.addView(stat("Combat level", "$it")) }
             table.addView(stat("Total level", "${data.levels.values.sum()}"))
             table.addView(stat("Diaries complete", "${tiers.count { it != null && it.all { done -> done } }} / ${tiers.size}"))

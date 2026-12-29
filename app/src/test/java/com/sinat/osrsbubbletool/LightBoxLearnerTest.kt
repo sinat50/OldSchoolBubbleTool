@@ -71,8 +71,13 @@ class LightBoxLearnerTest {
         val l = LightBoxLearner()
         l.askNext()
         l.pressed(x, learning = true)
+        l.askNext()
+        l.pressed(y, learning = true)
+        l.askNext()                            // waiting for C
         l.reset()
         assertNull(l.effects[0])
-        assertEquals(0, l.expecting)
+        assertNull(l.effects[1])
+        l.pressed(x, learning = true)          // the new box's first press is A's again
+        assertEquals(x, l.effects[0])
     }
 }
