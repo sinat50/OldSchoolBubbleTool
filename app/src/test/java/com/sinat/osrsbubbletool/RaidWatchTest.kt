@@ -215,6 +215,21 @@ class RaidWatchTest {
         assertEquals(false, (1..10).map { memory.stillAtPuzzle(found = false) }.last())
     }
 
+    // The app's window opened over the puzzle, to correct the tablet's number: that it can't be seen then doesn't mean you've left. Closed again, there's
+    // the usual while to find it. But a window left open doesn't keep you at a puzzle for good.
+    @Test
+    fun theAppsWindowOverAPuzzleIsntLeavingIt() {
+        val memory = RaidWatch.Memory()
+        repeat(40) { assertEquals(true, memory.stillAtPuzzle(found = false, covered = true)) }
+        repeat(3) { assertEquals(true, memory.stillAtPuzzle(found = false)) }
+        assertEquals(true, memory.stillAtPuzzle(found = true))
+        assertEquals(false, (1..120).map { memory.stillAtPuzzle(found = false, covered = true) }.last())
+
+        val het = RaidWatch.Memory()
+        repeat(40) { assertEquals(true, het.stillAtHet(found = false, seal = null, covered = true)) }
+        repeat(3) { assertEquals(true, het.stillAtHet(found = false, seal = null)) }
+    }
+
     // Leaving the Path of Het unseen: the room is gone, and the bar too, or a boss's bar is there instead
     @Test
     fun knowsWhenYouveLeftThePathOfHet() {
@@ -227,6 +242,25 @@ class RaidWatchTest {
         assertEquals(false, (1..20).map { memory.stillAtHet(found = false, seal = null) }.last())
         assertEquals(true, memory.stillAtHet(found = true, seal = 0.5f))
         assertEquals(false, (1..60).map { memory.stillAtHet(found = false, seal = 0.5f) }.last())
+    }
+
+    // Close up at the addition puzzle's tablet with the chat open, hardly any of the floor shows (the owner's screenshots): once the raid's looks have found you
+    // there, the path's own Watch must go on from that place. Looking everywhere afresh, with the app's own map over the floor too, it lost you again.
+    @Test
+    fun goesOnFromWhereTheRaidsLooksFoundYou() {
+        for (name in listOf("add_1", "add_4", "add_5", "add_6")) {
+            val file = File(recordings, "screenshots/$name.png")
+            assumeTrue(file.isFile)
+            val shot = Shot(file)
+            val found = (0..2).map { tries -> RaidWatch.look(shot, { _, _ -> false }, RaidWatch.From(null, tries, 0, null)) }.first { it.place != null }
+            assertEquals(name, ScabarasReader.Puzzle.ADDITION, found.puzzle)
+            val path = ScabarasReader.Memory()
+            path.startWatch(1000, found.seen)
+            // (the app's map and the line above it, and the bubble)
+            fun own(line: Boolean) = ToaReader.Skip { x, y -> x in 1105..1370 && y in 800..1070 || x in 36..130 && y in 307..401 || line && x in 943..1532 && y in 742..793 }
+            // (the line goes once the tablet's number has been read: a little more of the floor shows, and you're still there)
+            repeat(6) { i -> assertEquals("$name, look $i", ScabarasReader.Puzzle.ADDITION, path.look(shot, own(line = i < 3), 1000L + 500 * i)?.puzzle) }
+        }
     }
 
     private val recordings = File(System.getenv("TOA_RECORDINGS") ?: "C:/Users/Tanis/Documents/Androiddev/toa_recordings")

@@ -41,7 +41,7 @@ class ToaReaderTest {
     @Test
     fun ignoresTheLastRaidsNumber() {
         val numbers = ToaReader.NumberMemory()
-        numbers.arrive()
+        numbers.arrive(0)
         assertEquals(null, numbers.add(line(30), 0))
         assertEquals(null, numbers.add(line(30, bottom = 180), 2000))       // (another message has pushed it up)
         assertEquals(22, numbers.add(line(22, lines = 2), 4000))
@@ -50,12 +50,12 @@ class ToaReaderTest {
     @Test
     fun takesTheSameNumberOnceItsReadAgain() {
         val numbers = ToaReader.NumberMemory()
-        numbers.arrive()
+        numbers.arrive(0)
         assertEquals(null, numbers.add(line(30), 0))
         assertEquals(30, numbers.add(line(30, lines = 2), 2000))
         assertEquals(null, numbers.add(line(30, lines = 2), 4000))          // (nothing new)
         // away from the puzzle for a moment and back: it's still this raid's
-        numbers.arrive()
+        numbers.arrive(0)
         assertEquals(30, numbers.add(line(30, lines = 2), 20_000))
     }
 
@@ -63,7 +63,7 @@ class ToaReaderTest {
     @Test
     fun offersTheNumberThatWasAlreadyThere() {
         val numbers = ToaReader.NumberMemory()
-        numbers.arrive()
+        numbers.arrive(0)
         numbers.add(line(30), 0)
         assertEquals(30, numbers.already)
         numbers.add(line(30, bottom = 180), 2000)
@@ -77,9 +77,41 @@ class ToaReaderTest {
     fun takesTheNumberWhenTheChatWasntOpenOnArrival() {
         assertEquals(30, ToaReader.NumberMemory().add(line(30), 0))
         val numbers = ToaReader.NumberMemory()
-        numbers.arrive()
+        numbers.arrive(0)
         assertEquals(null, numbers.add(null, 0))
         assertEquals(30, numbers.add(line(30), 2000))
+    }
+
+    // Close up at the tablet with the chat open the floor can't always be made out, and a moment later it can again (the owner, 28 December 2026: the
+    // chat was closed at first, and reading the tablet with it open didn't help). That's not coming to the puzzle afresh: the number is this raid's.
+    @Test
+    fun losingSightOfTheFloorAtTheTabletDoesntMakeItsNumberOld() {
+        val numbers = ToaReader.NumberMemory()
+        numbers.arrive(0)
+        assertEquals(null, numbers.add(null, 0))
+        numbers.arrive(10_000)
+        assertEquals(30, numbers.add(line(30), 10_000))
+        // ...nor does it forget which one was there from the last raid
+        val second = ToaReader.NumberMemory()
+        second.arrive(0)
+        assertEquals(null, second.add(line(30), 0))
+        second.arrive(10_000)
+        assertEquals(22, second.add(line(22, lines = 2), 10_000))
+        // (but minutes later it can be another raid)
+        val later = ToaReader.NumberMemory()
+        later.arrive(0)
+        assertEquals(null, later.add(null, 0))
+        later.arrive(300_000)
+        assertEquals(null, later.add(line(30), 300_000))
+    }
+
+    // Read over and over, the tablet's lines fill the chat (it shows seven), and one more looks the same. So many can't be the last raid's: leaving
+    // that one and entering this one added lines of their own.
+    @Test
+    fun aChatFullOfTheNumberCounts() {
+        val numbers = ToaReader.NumberMemory()
+        numbers.arrive(0)
+        assertEquals(30, numbers.add(line(30, lines = 7), 0))
     }
 
     private class Shot(file: File) : LightBoxReader.PixelSource {

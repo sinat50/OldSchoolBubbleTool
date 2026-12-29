@@ -1241,7 +1241,7 @@ class BubbleService : Service() {
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, heightFor = t::heightFor) }
-        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setWindowCompact, ::bubbleArea).let { t ->
+        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setWindowCompact, ::bubbleArea) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching, canGoBack = t::canGoBack)
         }
@@ -1857,7 +1857,7 @@ class BubbleService : Service() {
     // A tool still reading the screen with its window closed (a puzzle guide, the Idle Notifier, Mastering Mixology,
     // Better GE) gets a line in a small tag at the top of the screen (RunningTag), so you can see it's still on. Checked when a
     // window opens or closes, and once a second while the tag shows, since a tool can stop by itself (a puzzle
-    // solved, the phone turned). The ToA Puzzle Helper stops watching one when its window closes, but not the whole raid.
+    // solved, the phone turned). The ToA Puzzle Helper stops watching one when its window closes, but not with automatic detection on.
     private lateinit var runningTag: RunningTag   // (no window until it has something to show)
     private var runningNow = emptyList<Tool>()   // the tools the tag shows now
 

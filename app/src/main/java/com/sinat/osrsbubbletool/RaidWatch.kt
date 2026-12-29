@@ -51,8 +51,10 @@ object RaidWatch {
         private val awake get() = barred < BAR_LOOKS || barred % BAR_EVERY == 0
     }
 
-    // What one look made out: the place, if any (and which puzzle, on the Path of Scabaras), and the game's health bar
-    class Spot(val place: Place?, val bar: Bar, val dial: HetReader.Dial?, val puzzle: ScabarasReader.Puzzle? = null)
+    // What one look made out: the place, if any (and what it saw there, on the Path of Scabaras), and the game's health bar
+    class Spot(val place: Place?, val bar: Bar, val dial: HetReader.Dial?, val seen: ScabarasReader.Seen? = null) {
+        val puzzle get() = seen?.look?.puzzle
+    }
 
     // One look at a picture, on any thread (`skip`: the app's own windows; `turn`: see ScabarasReader.look).
     // The game's health bar says what to look for: with a teal one the Path of Het, else the Path of Scabaras. A boss fight has one too, so then it
@@ -67,8 +69,7 @@ object RaidWatch {
         if (!from.looksForPath(bar)) return Spot(null, bar, from.dial)
         // (`tries` goes through the camera angles, one each look)
         val seen = ScabarasReader.look(px, skip, ScabarasReader.From(from.dial, null, 0f, emptyList(), from.tries), turn)
-        val puzzle = seen.look?.puzzle
-        return Spot(if (puzzle != null) Place.SCABARAS else null, bar, seen.dial, puzzle)
+        return Spot(if (seen.look?.puzzle != null) Place.SCABARAS else null, bar, seen.dial, seen)
     }
     private const val BAR_LEAST = 0.02f     // (a dark patch of the scene can pass for an empty teal bar)
     private const val BAR_LOOKS = 6
@@ -84,12 +85,13 @@ object RaidWatch {
         private var sighted: Place? = null      // what the last look saw: it counts once the next one sees it too
         private val done = HashMap<Place, Long>()   // the paths whose puzzles are all solved, and when that was
         private var away = 0                    // looks in a row, while at a place, that didn't see it
+        private var covered = 0                 // ...and those with the app's window open over the game, counted apart
 
         // Watch is starting: a new raid
         fun start() { dial = null; done.clear(); again() }
 
         // Between the puzzles (again): where you are isn't known
-        fun again() { tries = 0; barred = 0; sighted = null; away = 0 }
+        fun again() { tries = 0; barred = 0; sighted = null; away = 0; covered = 0 }
 
         fun lookFrom(now: Long = 0L) = From(dial, tries, barred, sighted, done.filterValues { now - it < DONE_MS }.keys)
 
@@ -103,7 +105,7 @@ object RaidWatch {
             val sure = spot.place != null && spot.place == sighted
             sighted = spot.place
             if (!sure) return null
-            away = 0
+            away = 0; covered = 0
             if (spot.place in done) done.clear()    // (there again, long after it was done: it's another raid, and everything is still to do)
             return spot.place
         }
@@ -112,16 +114,21 @@ object RaidWatch {
         fun done(place: Place, now: Long = 0L) { done[place] = now }
         val finished get() = done.size == Place.entries.size
 
-        // While at the Path of Scabaras: did this look of its own Watch see a puzzle? False once you've left.
-        fun stillAtPuzzle(found: Boolean) = still(found, PUZZLE_AWAY)
+        // While at the Path of Scabaras: did this look of its own Watch see a puzzle? False once you've left. (`covered`: the app's window is open, so
+        // it may only be hiding the puzzle: that takes much longer to count as left)
+        fun stillAtPuzzle(found: Boolean, covered: Boolean = false) = still(found, covered, PUZZLE_AWAY)
 
         // The same for the Path of Het (`found`: the room was seen, with its walls up or down). With the health bar on screen it waits longer: you
         // may be mining Het's seal, or it's a boss's. (`seal`: what HetReader.sealHealth read)
-        fun stillAtHet(found: Boolean, seal: Float?) = still(found, if (seal != null) HET_MINING else HET_AWAY)
+        fun stillAtHet(found: Boolean, seal: Float?, covered: Boolean = false) = still(found, covered, if (seal != null) HET_MINING else HET_AWAY)
 
-        private fun still(found: Boolean, most: Int): Boolean { away = if (found) 0 else away + 1; return away < most }
+        private fun still(found: Boolean, hidden: Boolean, most: Int): Boolean {
+            if (found) { away = 0; covered = 0 } else if (hidden) covered++ else away++
+            return away < most && covered < COVERED_MOST
+        }
     }
     private const val PUZZLE_AWAY = 6
+    private const val COVERED_MOST = 60
     private const val HET_AWAY = 15
     private const val DONE_MS = 5 * 60_000L
     private const val HET_MINING = 45

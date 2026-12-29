@@ -111,7 +111,9 @@ object ToaReader {
     // Which number in the chat is this raid's. The last raid's can still be there when you get to the puzzle, before you've read the tablet: a
     // number that shows on arriving doesn't count until another line has been added below it (reading the tablet always adds one).
     class NumberMemory {
-        private var arrived = false             // just come to the puzzle, and the chat not looked at yet
+        private var arrived = false             // just come to the puzzle (or it's in sight again), and the chat not looked at yet
+        private var unseen = false              // ...and what was in the chat before isn't known
+        private var lookedAt = Long.MIN_VALUE / 2   // when the chat was last looked at
         private var old: ChatNumber? = null     // the line that was there already, where it was last
         private var taken = 0                   // the last number that counted, and when it was last seen
         private var takenAt = 0L
@@ -119,19 +121,25 @@ object ToaReader {
         // The number that was there already, as long as there's no new one: perhaps you read the tablet before Watch saw where you are
         val already: Int? get() = old?.number
 
-        // You've come to the puzzle while Watch was on
-        fun arrive() { arrived = true; old = null }
+        // You've come to the puzzle while Watch was on. (Or it was only out of sight for a moment, as close up at the tablet: then what was in the chat is
+        // still known, and a number that has come since is this raid's.)
+        fun arrive(now: Long) {
+            arrived = true
+            if (now - lookedAt >= SAME_VISIT_MS) { unseen = true; old = null }
+        }
 
         // Adds a look at the chat (`read`: null if no number shows). The number to use, or null if there's nothing new.
         fun add(read: ChatNumber?, now: Long): Int? {
-            val first = arrived
-            arrived = false
+            val first = arrived; val before = !unseen
+            arrived = false; unseen = false; lookedAt = now
             if (read == null) return null
+            // (a chat full of them: one more would look the same, and so many can't be the last raid's)
+            val full = read.lines >= MANY_LINES
             // (away from the puzzle for a moment and back: it's still this raid's)
             val known = read.number == taken && now - takenAt < NEW_RAID_MS
-            if (first && !known) { old = read; return null }
+            if (!before && !known && !full) { old = read; return null }
             old?.let { o ->
-                val same = read.number == o.number && read.lines <= o.lines && read.bottom <= o.bottom + o.tall / 2
+                val same = !full && read.number == o.number && read.lines <= o.lines && read.bottom <= o.bottom + o.tall / 2
                 old = if (same) read else null
                 if (same) return null
             }
@@ -141,6 +149,9 @@ object ToaReader {
             return taken
         }
     }
+
+    private const val SAME_VISIT_MS = 60_000L
+    private const val MANY_LINES = 5            // (the chat shows seven, and the last raid's end and this one's start take three)
 
     // Which digit a red shape is, or null if it isn't much like any of them
     private fun readDigit(labels: IntArray, w: Int, g: Glyph): Int? {

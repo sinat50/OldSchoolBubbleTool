@@ -53,7 +53,8 @@ class ToaPuzzleTool(
     private val context: Context,
     private val capture: CaptureManager,
     private val setWindowCompact: (Int) -> Unit,  // shrink the window into a corner, or back (BubbleService.COMPACT_…)
-    private val bubbleArea: () -> IntArray?       // where the bubble itself is on screen: left, top, right, bottom
+    private val bubbleArea: () -> IntArray?,      // where the bubble itself is on screen: left, top, right, bottom
+    private val hideWindow: () -> Unit            // closes this tool's window
 ) {
 
     companion object {
@@ -70,6 +71,8 @@ class ToaPuzzleTool(
         private const val ICON_H_DP = 44
         private const val HET_MAP_DP = 147        // the Path of Het map drawn at the bottom of the screen (7 dp a square)
         private const val HET_MAP_LEFT_DP = 150   // where that map starts, until it's moved beside the small window
+        private const val HOTKEYS_WIDTH = 250f / 1080   // ...and with automatic detection on, when there's no small window: just right of the game's hotkeys
+                                                         // (the bottom left corner's buttons reach this far, as a part of the screen's shorter side)
         private const val HET_NOTE_MAX_DP = 170   // the small window's note wraps at this width, so it stays narrow
         private const val HET_NO_WAY_NOTE = "No way misses every fixed mirror, so this is the room's usual way."
         // How often the Path of Scabaras' Watch looks:
@@ -84,7 +87,7 @@ class ToaPuzzleTool(
         private const val PATH_WATCH_MAX_MS = 600_000L    // Watch stops by itself after 10 minutes
         private const val PATH_NUMBER_MS = 2000L          // how often it looks for the addition puzzle's number in the chat
         private const val QUARTER_SLACK = 55.0            // the maps turn once the camera is this many degrees off them
-        private const val RAID_MS = 2500L                 // watching the whole raid, at none of the puzzles: a look this often...
+        private const val RAID_MS = 2500L                 // automatic detection, at none of the puzzles: a look this often...
         private const val RAID_SURE_MS = 600L             // ...and this soon after one that saw a puzzle, to be sure of it
         private const val RAID_MAX_MS = 3_600_000L        // ...for an hour at most
         private const val HET_INTERVAL_MS = 1000L         // how often the Path of Het's Watch looks (once a second)
@@ -144,7 +147,7 @@ class ToaPuzzleTool(
     private var additionManual = false
     private var sequenceManual = false
     private var obeliskManual = false
-    private var raidWatching = false                  // the whole raid's Watch is on (with the path's or the Path of Het's, while you're at one)
+    private var raidWatching = false                  // automatic detection is on (with the path's or the Path of Het's Watch, while you're at one)
     private val raid = RaidWatch.Memory()             // where its looks say you are
     private var raidStarted = 0L
     private var raidNote: String? = null              // why it stopped, or what it's waiting for
@@ -213,10 +216,10 @@ class ToaPuzzleTool(
         if (canGoBack()) { stopPathWatch(null); stopHetWatch(null); cancelReading(); leaveOnScreen(); page = Page.MENU; helpOpen = false; show(keepScroll = false) }
     }
 
-    // The window was closed: stop watching (nothing can be seen to update) and take the map off the screen. Only the whole raid's Watch goes on:
+    // The window was closed: stop watching (nothing can be seen to update) and take the map off the screen. Only automatic detection goes on:
     // the bubble's tag says it's running, and the map shows when you get to a puzzle.
     fun onWindowClosed() {
-        if (raidWatching) { onScreen = false; show(); return }
+        if (raidWatching) return
         stopPathWatch(null)
         stopHetWatch(null)
         cancelReading()
@@ -262,11 +265,11 @@ class ToaPuzzleTool(
         val s = scrolling {
             // the puzzle's name at the top of its page, so it's clear the right one was picked (not on the few
             // buttons the window shrinks to)
-            // (the window opened again while the whole raid is watched: always the first page, with its Stop button)
-            val page = if (raidWatching && !onScreen) Page.MENU else page
+            // (automatic detection: always the first page, with the button that turns it off, whichever puzzle you're at)
+            val page = if (raidWatching) Page.MENU else page
             if (page != Page.MENU && !onScreen) addView(label(page.title, 15f, bold = true), full(4))
             when (page) {
-                Page.MENU -> if (onScreen) raidSmall() else menu()
+                Page.MENU -> menu()
                 Page.HET -> if (onScreen) hetSmall() else het()
                 Page.LIGHT -> if (onScreen) pathSmall() else light()
                 Page.ADDITION -> if (onScreen) pathSmall() else addition()
@@ -283,23 +286,22 @@ class ToaPuzzleTool(
     // ---------------- The list ----------------
 
     private fun LinearLayout.menu() {
-        if (raidWatching) {
-            addView(button("Stop watching the raid", Ui.ButtonStyle.DANGER) { stopRaid(null) }, full(4))
-            pageNote("Watching. The map shows at the bottom of the screen when you get to a puzzle.")
-            return
-        }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(button("Watch the whole raid", Ui.ButtonStyle.GOLD) { watchRaid() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // (solid red while it's on, like the main screen's Close Bubble)
+            addView(if (raidWatching) button("Disable automatic detection") { stopRaid(null) }.apply { setTextColor(Palette.ON_HEAD); ui.press(this, Palette.TAG_RED, Ui.CORNER) }
+                else button("Enable automatic detection", Ui.ButtonStyle.GOLD) { watchRaid() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(helpButton(), LinearLayout.LayoutParams(dp(HELP_SIZE_DP), dp(HELP_SIZE_DP)).apply { leftMargin = dp(4) })
         }, full(4))
-        help("Watch the whole raid: tap it once at the start. It waits until you get to a puzzle, shows its map at the bottom of the screen, and " +
-            "takes it away again when you leave. You can close this window meanwhile. It stops once the Path of Scabaras and the Path of Het " +
-            "are both done, after an hour, or when you tap Stop. For the Path of Het, look down at the room from the doorway, zoomed out.\n\n" +
+        help("Automatic detection: turn it on once at the start of the raid. This window closes, and a green tag at the top of the screen shows it's on. " +
+            "When you get to a puzzle its map shows at the bottom of the screen, and goes away again when you leave. To turn it off, tap the bubble, then " +
+            "Disable automatic detection. It turns itself off once the Path of Scabaras and the Path of Het are both done, or after an hour. For the Path " +
+            "of Het, look down at the room from the doorway, zoomed out.\n\n" +
             "Or pick the puzzle you're in: the first five are on the Path of Scabaras, the mirrors on the Path of Het. Each has a Watch of its own; you " +
             "can also tap in what you see yourself, and the answer is marked on the map.")
         raidNote?.let { pageNote(it) }
+        if (raidWatching) { raidPage(); return }
         addView(label("Or pick the puzzle you're in", 13f, bold = true), full(8))
         // (the puzzles as one ruled table)
         val table = ui.table()
@@ -429,14 +431,7 @@ class ToaPuzzleTool(
         // By hand: − and + set the number, and tiles you've lit can be tapped on the map
         manualButton(additionManual) { additionManual = !additionManual }
         if (additionManual) {
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(label("Number:", 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ui.iconButton("minus", "Lower the number", fill = Palette.RAISED) { changeTarget(-1) })
-                addView(ui.iconButton("plus", "Raise the number", fill = Palette.RAISED) { changeTarget(1) },
-                    LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { leftMargin = dp(4) })
-            }, full(4))
+            addView(numberRow("Number:"), full(4))
             if (additionTarget != 0) addView(label("Went another way? Tap the tiles you lit on the map.", 12f), full(4))
         }
         if (additionTarget == 0) return
@@ -489,6 +484,16 @@ class ToaPuzzleTool(
             painter.text(canvas, values[sym.ordinal], r.left + r.width() * 0.17f, r.top + r.height() * 0.2f, r.height() * 0.22f, if (lit) INK else Color.WHITE)
             if (answer != null && i in answer) painter.stepHere(canvas, r)
         }
+    }
+
+    // The addition puzzle's number, with − and + to correct it
+    private fun numberRow(text: String) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(label(text, 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ui.iconButton("minus", "Lower the number", fill = Palette.RAISED) { changeTarget(-1) })
+        addView(ui.iconButton("plus", "Raise the number", fill = Palette.RAISED) { changeTarget(1) },
+            LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { leftMargin = dp(4) })
     }
 
     // − and + next to the number: from nothing, − starts at the top and + at the bottom
@@ -612,8 +617,7 @@ class ToaPuzzleTool(
     // The window while the map is at the bottom of the screen: Rescan starts Watch afresh (on or stopped), Done
     // stops it and brings the full window back. Kept narrow, so the map sits close beside it (placeHetMap).
     private fun LinearLayout.hetSmall() {
-        if (raidWatching) addView(smallRow(smallButton("Rescan", Ui.ButtonStyle.GOLD) { startHet() }, smallButton("Stop", Ui.ButtonStyle.DANGER) { stopRaid(null) }))
-        else addView(smallRow(smallButton("Rescan", Ui.ButtonStyle.GOLD) { stopHetWatch(null); watchHet() },
+        addView(smallRow(smallButton("Rescan", Ui.ButtonStyle.GOLD) { stopHetWatch(null); watchHet() },
             smallButton("Done") { leaveOnScreen() }))
         // Only once Watch has stopped: why (so it's clear when Rescan is needed), wrapped to the buttons' width. While
         // it watches, the map says it all (the owner found the room and mirror count clutter).
@@ -710,7 +714,7 @@ class ToaPuzzleTool(
                     // the seal broken: the room is done
                     if (raidWatching) {
                         if (hetMemory.broken) raid.done(RaidWatch.Place.HET, SystemClock.uptimeMillis())
-                        if (hetMemory.broken || !raid.stillAtHet(outcome != HetReader.Memory.Outcome.LOST, look.seal)) { backToRaid(); return@post }
+                        if (hetMemory.broken || !raid.stillAtHet(outcome != HetReader.Memory.Outcome.LOST, look.seal, raidWindowOpen())) { backToRaid(); return@post }
                     }
                     if (hetMemory.broken) { stopHetWatch("Het's seal is broken: on to Akkha!"); return@post }
                     hetTracking = outcome == HetReader.Memory.Outcome.SAME || outcome == HetReader.Memory.Outcome.CHANGED
@@ -840,10 +844,11 @@ class ToaPuzzleTool(
         }
     }
 
-    // ---------------- Watching the whole raid ----------------
-    // Tapped once at the start of the raid. While you're at none of the puzzles it takes a look now and then to tell where you are (RaidWatch.look);
-    // at one, the Watch of its own path takes over (the next part, or the Path of Het's above), and when you've left it's back to that. Its small
-    // window stays bottom left: the game's health bar is at the top left, and it needs to see that.
+    // ---------------- Automatic detection: watching the whole raid ----------------
+    // Turned on once at the start of the raid. While you're at none of the puzzles it takes a look now and then to tell where you are (RaidWatch.look);
+    // at one, the Watch of its own path takes over (the next part, or the Path of Het's above), and when you've left it's back to that. The window
+    // closes meanwhile (no small one in a corner, which took too much room in a raid: the owner's choice, December 2026), and the green tag says it's on. The
+    // maps say what that window would have (refreshMapOverlay), and its other buttons are in the window opened again (raidPage).
 
     private fun watchRaid() {
         if (!captureReady({ raidNote = it }) { watchRaid() }) return
@@ -855,8 +860,8 @@ class ToaPuzzleTool(
         raid.start()
         path.forget()
         for (p in Page.entries) clearPage(p)
-        onScreen = true
         backToRaid()
+        hideWindow()   // out of the way; tap the bubble to turn it off
     }
 
     // None of the puzzles is in sight (yet, or any more)
@@ -864,10 +869,9 @@ class ToaPuzzleTool(
         stopLooks()
         hideMapOverlay()
         page = Page.MENU
-        if (raid.finished) { stopRaid("Both puzzle paths are done!"); return }
+        if (raid.finished) { stopRaid("Both puzzle paths are done, so automatic detection turned itself off."); return }
         raid.again()
         show()
-        shrinkWindow()
         handler.postDelayed(raidTick, RAID_SURE_MS)
     }
 
@@ -879,9 +883,8 @@ class ToaPuzzleTool(
         hideMapOverlay()
         page = Page.MENU
         raidNote = note
-        if (destroyed || !::holder.isInitialized) return
-        if (onScreen) { onScreen = false; setWindowCompact(BubbleService.COMPACT_OFF) }
-        show()
+        pathNote = null; hetNote = null   // (or the Path of Het's page would still say it's watching)
+        if (!destroyed && ::holder.isInitialized) show()
     }
 
     // Ends whichever Watch is on (a look still being read is ignored when it's done: watchRun)
@@ -897,8 +900,8 @@ class ToaPuzzleTool(
     private fun raidPauses(): Boolean {
         if (!raidWatching) return false
         when {
-            !capture.isActive -> stopRaid("Screen capture stopped, so watching did too.")
-            SystemClock.uptimeMillis() - raidStarted > RAID_MAX_MS -> stopRaid("Stopped watching after an hour.")
+            !capture.isActive -> stopRaid("Screen capture stopped, so automatic detection did too.")
+            SystemClock.uptimeMillis() - raidStarted > RAID_MAX_MS -> stopRaid("Automatic detection turned itself off after an hour.")
             capture.gameHidden || !screenOn() -> if (page != Page.MENU) backToRaid() else handler.postDelayed(raidTick, RAID_MS)
             else -> return false
         }
@@ -941,9 +944,9 @@ class ToaPuzzleTool(
                         RaidWatch.Place.SCABARAS -> {
                             page = pageOf(spot.puzzle ?: return@post)
                             // (a number in the chat from before you got here isn't this puzzle's)
-                            if (page == Page.ADDITION) additionNumbers.arrive()
+                            if (page == Page.ADDITION) additionNumbers.arrive(SystemClock.uptimeMillis())
                             handler.removeCallbacks(raidTick); handler.removeCallbacks(raidWake)
-                            startPath()
+                            startPath(spot.seen)
                         }
                         RaidWatch.Place.HET -> {
                             page = Page.HET
@@ -965,10 +968,20 @@ class ToaPuzzleTool(
     }
     private val raidWake = Runnable { if (raidWatching && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this) }
 
-    // The small window meanwhile
-    private fun LinearLayout.raidSmall() {
-        addView(smallButton("Stop", Ui.ButtonStyle.DANGER) { stopRaid(null) }.apply { setPadding(dp(11), dp(6), dp(11), dp(6)) })
-        addView(smallNote("Waiting for a puzzle"), full(2))
+    // The window is open over the game with automatic detection on: a puzzle that can't be seen may only be behind it
+    private fun raidWindowOpen() = raidWatching && holder.isShown
+
+    // The window opened again while it's on, under the button that turns it off: where you are, and what can be put right there
+    private fun LinearLayout.raidPage() {
+        pageNote(if (page == Page.MENU) "It's on: waiting for you to get to a puzzle." else "It's on. You're at the ${page.title.substringBefore(':')}.")
+        when (page) {
+            Page.ADDITION -> {
+                addView(numberRow(if (additionTarget == 0) "The tablet's number: not read yet" else "The tablet's number: $additionTarget"), full(6))
+                if (additionTarget == 0) alreadyRead { addView(button(it) { useAlreadyRead() }, full(6)) }
+            }
+            Page.HET -> addView(button("Rescan the room") { startHet(); hideWindow() }, full(6))
+            else -> {}
+        }
     }
 
     // ---------------- Watching the Path of Scabaras ----------------
@@ -1003,24 +1016,25 @@ class ToaPuzzleTool(
         startPath()
     }
 
-    private fun startPath() {
+    // (`found`: the raid's look that has just found you at a puzzle)
+    private fun startPath(found: ScabarasReader.Seen? = null) {
         pathWatching = true
         watchRun++
         pathNote = null
         retries = 0; quickLooks = 0; lostLooks = 0; lastNumberLook = 0L
         watchStarted = SystemClock.uptimeMillis()
-        path.startWatch(watchStarted)
+        path.startWatch(watchStarted, found)
         shrinkWindow()
         showMapOverlay()
         show()
         handler.postDelayed(pathTick, 300L)
     }
 
-    // The window shrinks to a few buttons in a corner: bottom left for the addition puzzle (its number is read from the chat, top left), the Path of
-    // Het (the top left corner is where the game shows Het's seal and its health while you mine it) and the whole raid
+    // The window shrinks to a few buttons in a corner: bottom left for the addition puzzle (its number is read from the chat, top left) and the Path
+    // of Het (the top left corner is where the game shows Het's seal and its health while you mine it)
     private fun shrinkWindow() {
-        if (!onScreen) return   // (closed, while the whole raid is watched)
-        setWindowCompact(if (raidWatching || page == Page.ADDITION || page == Page.HET) BubbleService.COMPACT_BOTTOM_LEFT else BubbleService.COMPACT_TOP_LEFT)
+        if (!onScreen) return   // (automatic detection: there's no small window)
+        setWindowCompact(if (page == Page.ADDITION || page == Page.HET) BubbleService.COMPACT_BOTTOM_LEFT else BubbleService.COMPACT_TOP_LEFT)
     }
 
     private fun stopPathWatch(note: String?) {
@@ -1067,7 +1081,8 @@ class ToaPuzzleTool(
             // what's under this window, the map and the bubble is the app, not the game
             val skip = skipAppAreas()
             val from = path.lookFrom()
-            val number = page == Page.ADDITION && path.puzzle == ScabarasReader.Puzzle.ADDITION && lostLooks == 0 && now - lastNumberLook > PATH_NUMBER_MS
+            // (the chat, whether or not the floor is in sight: close up at the tablet, just where you read it, it often isn't)
+            val number = page == Page.ADDITION && (raidWatching || path.puzzle == ScabarasReader.Puzzle.ADDITION) && now - lastNumberLook > PATH_NUMBER_MS
             if (number) lastNumberLook = now
             val run = watchRun
             watchBusy = true
@@ -1103,12 +1118,12 @@ class ToaPuzzleTool(
         seen?.let { path.add(it, SystemClock.uptimeMillis()) }
         val look = seen?.look
         val wasLost = lostLooks >= PATH_LOST_LOOKS
-        lostLooks = if (look?.puzzle == null) lostLooks + 1 else 0
+        if (look?.puzzle != null) lostLooks = 0 else if (!raidWindowOpen()) lostLooks++
         if (look?.puzzle != null) {
             val from = page
             path.puzzle?.let { pageOf(it) }?.takeIf { it != page }?.let { page = it; shrinkWindow() }
             // (a number in the chat from before you got here isn't this puzzle's)
-            if (page == Page.ADDITION && (from != page || wasLost)) additionNumbers.arrive()
+            if (page == Page.ADDITION && (from != page || wasLost)) additionNumbers.arrive(SystemClock.uptimeMillis())
             turnMaps(look.camera.turn)
         }
         // another puzzle, or another raid: what the page shows of this one is old
@@ -1136,7 +1151,7 @@ class ToaPuzzleTool(
             if (raidWatching) { raid.done(RaidWatch.Place.SCABARAS, SystemClock.uptimeMillis()); backToRaid() } else stopPathWatch("All nine pairs matched: done!")
             return
         }
-        if (raidWatching && !raid.stillAtPuzzle(look?.puzzle != null)) { backToRaid(); return }
+        if (raidWatching && !raid.stillAtPuzzle(look?.puzzle != null, raidWindowOpen())) { backToRaid(); return }
         // a matching symbol not settled yet: look again now instead of at the next regular look, before you step off it
         if (page == Page.MATCHING && matchMemory.unsure && lostLooks == 0 && quickLooks < PATH_QUICK_LOOKS) {
             quickLooks++
@@ -1193,10 +1208,14 @@ class ToaPuzzleTool(
             smallButton("Stop", Ui.ButtonStyle.DANGER) { stopPathWatch(null) }))
         if (additionTarget != 0) return
         addView(smallNote("Read the tablet, with the chat open to the Game tab."), full(2))
-        // (it could be the last raid's, so it's only used if you say so)
-        additionNumbers.already?.let { n ->
-            addView(smallButton("Already read it? Use $n") { additionTarget = n; show(); refreshMapOverlay(); shrinkWindow() }, full(2))
-        }
+        alreadyRead { addView(smallButton(it) { useAlreadyRead() }, full(2)) }
+    }
+
+    // A number was in the chat before the puzzle was recognised. It could be the last raid's, so it's only used if you say so: with this button.
+    private fun alreadyRead(button: (String) -> Unit) { additionNumbers.already?.let { button("Already read it? Use $it") } }
+    private fun useAlreadyRead() {
+        additionTarget = additionNumbers.already ?: return
+        show(); refreshMapOverlay(); shrinkWindow()
     }
 
     // One background thread for Watch's looks, kept while watching (rather than a new one for each of the
@@ -1228,12 +1247,12 @@ class ToaPuzzleTool(
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = dp(4)
         }
-        // the Path of Het's map goes to the left, beside the small window, keeping the middle of the screen clear for
+        // the Path of Het's map goes to the left, beside the small window if there is one, keeping the middle of the screen clear for
         // the game's menus (the mirrors' Rotate and Push). It's measured from the screen's very edge (even beside the
         // camera cut-out), so where the window is on screen is where the map goes: placeHetMap.
         if (page == Page.HET) {
             params.gravity = Gravity.BOTTOM or Gravity.LEFT
-            params.x = dp(HET_MAP_LEFT_DP)
+            params.x = if (raidWatching) fullScreenSize(windowManager).let { (w, h) -> (minOf(w, h) * HOTKEYS_WIDTH).toInt() } else dp(HET_MAP_LEFT_DP)
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -1266,7 +1285,20 @@ class ToaPuzzleTool(
         try { windowManager.removeView(frame) } catch (_: Exception) {}
     }
 
-    // Redraws it with what's known now (and a short line when no puzzle has been in sight for a while, or a plate is hidden)
+    // A short line above the map: no puzzle in sight for a while, or a plate hidden. With automatic detection on also what the small window says when
+    // a puzzle is watched by itself.
+    private fun mapNote() = when {
+        // (first of all, as at the tablet the floor is often out of sight)
+        raidWatching && page == Page.ADDITION && additionTarget == 0 -> additionNumbers.already?.let { "Read the tablet again, or tap the bubble to use $it" }
+            ?: "Read the tablet with your Game chat open"
+        pathWatching && lostLooks >= PATH_LOST_LOOKS -> "Looking for the puzzle…"
+        plateHidden() -> "Turn the camera: a plate is hidden"
+        !raidWatching -> null
+        page == Page.HET && hetNoWay && hetAnswer >= 0 -> HET_NO_WAY_NOTE
+        else -> null
+    }
+
+    // Redraws it with what's known now
     private fun refreshMapOverlay() {
         val frame = mapOverlay ?: return
         frame.removeAllViews()
@@ -1274,9 +1306,9 @@ class ToaPuzzleTool(
         frame.addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val note = if (pathWatching && lostLooks >= PATH_LOST_LOOKS) "Looking for the puzzle…" else if (plateHidden()) "Turn the camera: a plate is hidden" else null
-            if (note != null) {
+            mapNote()?.let { note ->
                 addView(label(note, 12f, bold = true).apply {
+                    if (page == Page.HET) maxWidth = dp(HET_MAP_DP)   // (no wider than its map, which is in the corner)
                     setTextColor(Color.WHITE)
                     setPadding(dp(6), dp(2), dp(6), dp(2))
                     background = GradientDrawable().apply { setColor("#99000000".toColorInt()); cornerRadius = dp(Ui.CORNER).toFloat() }
@@ -1296,11 +1328,15 @@ class ToaPuzzleTool(
         })
     }
 
-    // Where the boards are drawn on screen (left, top, right, bottom), or null
-    private fun mapBounds(): IntArray? {
-        val frame = mapOverlay ?: return null
-        if (!frame.isShown) return null
-        return frame.screenBox()
+    // Where the map is drawn on screen, and the line above it: each its own box (left, top, right, bottom). One box round both would hide much more of
+    // the game from the readers, as the line is wider than the map: puzzles were missed because of it.
+    private fun mapAreas(): List<IntArray> {
+        val frame = mapOverlay?.takeIf { it.isShown } ?: return emptyList()
+        val drawn = frame.getChildAt(0) as? ViewGroup ?: return emptyList()
+        val pieces = (0 until drawn.childCount).map { drawn.getChildAt(it) }
+        // (only just drawn afresh, and not measured yet: the box round both, as it was a moment ago)
+        if (pieces.any { it.width == 0 }) return listOf(frame.screenBox())
+        return pieces.map { it.screenBox() }
     }
 
     // Where a view is on screen: left, top, right, bottom
@@ -1314,9 +1350,9 @@ class ToaPuzzleTool(
     // left, top, right, bottom: it isn't the game, so the readers leave it out. (The bubble too: gold and brown, it was
     // read as a mirror when it lay over the Path of Het)
     private fun appAreas(): List<IntArray> {
-        val out = ArrayList<IntArray>(3)
+        val out = ArrayList<IntArray>(4)
         if (holder.isShown) out.add(holder.screenBox())
-        mapBounds()?.let { out.add(it) }
+        out.addAll(mapAreas())
         bubbleArea()?.let { out.add(it) }
         return out
     }
@@ -1324,10 +1360,11 @@ class ToaPuzzleTool(
     // The same, for the readers that look pixel by pixel (ToaReader.Skip)
     private fun skipAppAreas(): ToaReader.Skip {
         val areas = appAreas()
-        val a = areas.getOrNull(0) ?: NO_AREA; val b = areas.getOrNull(1) ?: NO_AREA; val c = areas.getOrNull(2) ?: NO_AREA
+        val a = areas.getOrNull(0) ?: NO_AREA; val b = areas.getOrNull(1) ?: NO_AREA
+        val c = areas.getOrNull(2) ?: NO_AREA; val d = areas.getOrNull(3) ?: NO_AREA   // (at most four: the window, the map, its line and the bubble)
         return ToaReader.Skip { x, y ->
             (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) || (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) ||
-                (x >= c[0] && x < c[2] && y >= c[1] && y < c[3])
+                (x >= c[0] && x < c[2] && y >= c[1] && y < c[3]) || (x >= d[0] && x < d[2] && y >= d[1] && y < d[3])
         }
     }
 

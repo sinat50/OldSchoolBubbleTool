@@ -106,8 +106,12 @@ object ScabarasReader {
         val stepped = HashSet<Int>()
 
         // Watch is starting: where you were last is no help any more. What's known of the puzzle stays (Watch can be stopped and started half way),
-        // but the matching boards tell for themselves when it's a new raid.
-        fun startWatch(now: Long) { lastLook = null; lost = 0; next = null; starting = true; flashing = -1; matching.startWatch(now) }
+        // but the matching boards tell for themselves when it's a new raid. (`found`: the raid's look that has just found you at a puzzle, if that's how
+        // it starts: then the first look goes on from there. Its marks don't count: they're read again.)
+        fun startWatch(now: Long, found: Seen? = null) {
+            lastLook = found?.look; lastFacing = found?.facing ?: 0f; dial = found?.dial ?: dial
+            lost = 0; next = null; starting = true; flashing = -1; matching.startWatch(now)
+        }
 
         fun lookFrom() = From(dial, lastLook, lastFacing, matching.allowed, lost)
 
