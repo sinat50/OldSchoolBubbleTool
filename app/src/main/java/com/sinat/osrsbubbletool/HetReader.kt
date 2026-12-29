@@ -534,6 +534,22 @@ object HetReader {
         return Picture(kind, shade, w, h, k, px, tone, power ?: 1.0)
     }
 
+    // Could this picture be of the Path of Het's room at all? A glance at its colours, for the raid's Watch, before it searches: the room is mostly sand with
+    // some of its walls' stone in sight. (In about 500 pictures of it, on two phones: stone 0.028 to 0.204 of the picture, sand 0.065 to 0.434. It rules out
+    // about a third of the pictures from the rest of a raid, most of those with another teal health bar among them.)
+    fun worthALook(px: LightBoxReader.PixelSource): Boolean {
+        val tone = brightnessCurve(brightnessPower(px))
+        var all = 0; var stone = 0; var sand = 0
+        for (y in 0 until px.height step GLANCE) for (x in 0 until px.width step GLANCE) {
+            val c = px.rgb(x, y)
+            if (c == 0) continue            // (pure black: the app's own windows, painted over, or what's round a smaller game window)
+            all++
+            when (kindOf(tone[c shr 16 and 0xFF], tone[c shr 8 and 0xFF], tone[c and 0xFF])) { STONE -> stone++; SAND -> sand++ }
+        }
+        return stone >= all * 0.014f && stone <= all * 0.28f && sand >= all * 0.045f && sand <= all * 0.55f
+    }
+    private const val GLANCE = 24           // (every so many pixels each way)
+
     // `room`: only this room is looked for (Watch, once it knows the room, after a quick look lost it: the camera turned
     // too fast to follow). Null if no room fits.
     // `turn`: the way the camera faces, from the compass (Dial.turn), if it could be read: then only that way is tried.

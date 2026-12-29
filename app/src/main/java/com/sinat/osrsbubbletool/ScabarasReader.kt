@@ -49,7 +49,7 @@ object ScabarasReader {
         val pic = Picture(px, skip)
         // Mostly nothing has moved since the last look, or you've only taken a few steps: both much quicker than looking everywhere
         val look = from.last?.let { l -> if (stillThere(pic, l, facing - from.facing)) l else find(pic, facing, l.camera.tilt, l.camera)?.takeIf { it.puzzle != null } }
-            ?: find(pic, facing, TILTS[from.lost % TILTS.size], null)
+            ?: if (worthALook(pic)) find(pic, facing, TILTS[from.lost % TILTS.size], null) else null
         fun seen(marks: IntArray? = null) = Seen(dial, look, facing, marks)
         return when (look?.puzzle) {
             Puzzle.LIGHT -> seen(plates(pic, look.camera, LIGHT_SQUARES))
@@ -298,23 +298,45 @@ object ScabarasReader {
         val skip = ToaReader.Skip { x, y -> x > px.width * 0.75f && y < px.height * 0.38f || windows.at(x, y) }
         val w = px.width / STEP; val h = px.height / STEP
         val scale = BASE_SCALE * px.height / 1080f
-        val view = View()       // (one, used again for every guess)
         private val tone = tone(px, skip)
-        val shows = IntArray(SQUARES * CLOSELY * CLOSELY)   // (quickMarks' working memory)
-        val light = IntArray(256)
-        // (only sorted when you have to be looked for)
-        val kind by lazy(LazyThreadSafetyMode.NONE) { ByteArray(w * h) { i ->
-            val x = i % w * STEP; val y = i / w * STEP
-            if (skip.at(x, y) || y < px.height * 0.05f || x > px.width * 0.93f) 0 else kindOf(toned(px.rgb(x, y))).toByte()
-        } }
-        // what's shown at a point of the screen: YELLOW, or how light it is (0-255), or UNSEEN (off the screen, or under the app's windows)
-        // (`purple`: the stone behind plates and symbols is YELLOW too)
-        fun show(x: Float, y: Float, purple: Boolean = false): Int {
-            val c = colour(x, y)
-            if (c < 0) return UNSEEN
+        private val memory = working.get()!!
+        val marked = memory.marked
+        val light = memory.light
+        val worthDark = memory.worthDark
+        private val top = px.height * 0.05f; private val right = px.width * 0.93f
+        private val kinds by lazy(LazyThreadSafetyMode.NONE) { memory.kinds(w * h) }
+
+        // what kind of thing this one is (row * w + column). Sorted when it's first asked about: near where you were last, only a small part is.
+        fun kind(at: Int): Int {
+            val known = kinds[at].toInt()
+            if (known != UNSORTED) return known
+            val x = at % w * STEP; val y = at / w * STEP
+            val kind = if (y < top || x > right || skip.at(x, y)) 0 else kindOf(toned(px.rgb(x, y)))
+            kinds[at] = kind.toByte()
+            return kind
+        }
+
+        // What a point of the screen shows: AS_YELLOW, how light it is (AS_LIGHT and up), purple stone (AS_STONE and up), or AS_UNSEEN (off the screen, or
+        // under the app's windows)
+        fun show(x: Float, y: Float): Int {
+            val ix = x.toInt(); val iy = y.toInt()
+            if (x < 0 || y < 0 || ix >= width || iy >= height) return AS_UNSEEN
+            val at = iy * width + ix
+            val known = shown[at].toInt() and 0xFF
+            return if (known != 0) known else sort(ix, iy).also { shown[at] = it.toByte() }
+        }
+        // What each pixel of the screen turned out to be, once it's been asked about (0: not yet). Lining the camera up asks about the same ones
+        // dozens of times, and this is far quicker than sorting their colours again.
+        private val width = px.width; private val height = px.height
+        private val shown = memory.shown(width * height)
+        private fun sort(x: Int, y: Int): Int {
+            if (skip.at(x, y)) return AS_UNSEEN
+            val c = toned(px.rgb(x, y))
             val r = c shr 16 and 0xFF; val g = c shr 8 and 0xFF; val b = c and 0xFF
-            return if (r > 90 && g * 100 > r * 62 && g * 100 < r * 94 && b * 100 < r * 60) YELLOW
-                else if (purple && r in 40..110 && g * 100 in r * 68..r * 86 && b * 100 >= g * 88) YELLOW else (3 * r + 6 * g + b) / 10
+            val light = (3 * r + 6 * g + b) / 10
+            return if (r > 90 && g * 100 > r * 62 && g * 100 < r * 94 && b * 100 < r * 60) AS_YELLOW
+                else if (r in 40..110 && g * 100 in r * 68..r * 86 && b * 100 >= g * 88) AS_STONE + (light - STONE_LEAST).coerceIn(0, 255 - AS_STONE)
+                else AS_LIGHT + minOf(light, LIGHTEST)
         }
 
         // the whole picture as at the middle brightness setting
@@ -341,6 +363,40 @@ object ScabarasReader {
             }
         }
     }
+
+    private const val UNSORTED = -1
+
+    // What Picture.show says of a pixel, in one byte: it can't be seen, it's yellow, how light it is (nothing cares how much lighter than LIGHTEST: the
+    // floors are about 90), or it's the purple stone behind plates and symbols, and how light that is
+    private const val AS_UNSEEN = 1
+    private const val AS_YELLOW = 2
+    private const val AS_LIGHT = 3
+    private const val LIGHTEST = 160
+    private const val AS_STONE = AS_LIGHT + LIGHTEST + 1
+    private const val STONE_LEAST = 24
+    private fun lightOf(show: Int) = if (show >= AS_STONE) show - AS_STONE + STONE_LEAST else show - AS_LIGHT
+
+    // How much each of those counts as a mark, 0 to 1: yellow does, and nothing else...
+    private val WORTH_YELLOW = FloatArray(256) { if (it == AS_YELLOW) 1f else 0f }
+    // ...or the purple stone too (it fills the marks' squares, so it lines the camera up sharply)...
+    private val WORTH_PURPLE = FloatArray(256) { if (it == AS_YELLOW || it >= AS_STONE) 1f else 0f }
+    // ...or, for the matching boards, whatever is darker than the floor usually is
+    private fun worthDark(usual: Int, into: FloatArray) {
+        for (show in into.indices) into[show] = if (show == AS_YELLOW) 1f else if (show < AS_LIGHT) 0f else ((usual - lightOf(show)) * 4f / usual).coerceIn(0f, 1f)
+    }
+
+    // The memory a look works in, used again for the next one (about 3 MB, so a new one for every look would be a lot to clear away). Each thread has
+    // its own, and Watch's thread is gone once it stops.
+    private class Working {
+        val marked = FloatArray(SQUARES)
+        val light = IntArray(256)
+        val worthDark = Array(2) { FloatArray(256) }        // (one for each matching board)
+        private var kinds = ByteArray(0)
+        private var shown = ByteArray(0)
+        fun kinds(size: Int): ByteArray { if (kinds.size != size) kinds = ByteArray(size); kinds.fill(UNSORTED.toByte()); return kinds }
+        fun shown(size: Int): ByteArray { if (shown.size != size) shown = ByteArray(size) else shown.fill(0); return shown }
+    }
+    private val working = ThreadLocal.withInitial { Working() }
 
     // The game's brightness setting bends every colour along one curve (see HetReader.brightnessCurve). Here it's found from the ground: sandy or
     // tiled, in the light or in the shade, its blue is always 0.755 of its red at the middle setting (0.74-0.77 in the owner's screenshots). A
@@ -391,8 +447,6 @@ object ScabarasReader {
     private const val MARGIN = 1
     private const val ACROSS = (FLOOR_SIZE + 2 * MARGIN) * FINE
     private const val SQUARES = FLOOR_SIZE * FLOOR_SIZE
-    private const val YELLOW = 1000             // a point of a floor: YELLOW, or else how light it is (0-255), or
-    private const val UNSEEN = -1
 
     // The squares (from the floor's south-west one, x * 7 + y) where each puzzle has something yellow
     private val MARKS = mapOf(
@@ -416,7 +470,7 @@ object ScabarasReader {
     private fun contents(pic: Picture, g: Camera): Contents? {
         val room = roomAt(g.x, g.y)
         if (room < 0) return null
-        val points = (if (room < 4) listOf(room) else listOf(4, 5)).map { floorPoints(pic, g, it) }
+        val floors = if (room < 4) listOf(FloorPoints(pic, g, room, WORTH_YELLOW)) else listOf(4, 5).map { FloorPoints(pic, g, it, darkOn(pic, g, it, FINE, MARGIN)) }
         var best: Contents? = null
         val marked = FloatArray(SQUARES)
         for (mx in -FINE..FINE step 2) for (my in -FINE..FINE step 2) {
@@ -424,12 +478,11 @@ object ScabarasReader {
             fun offer(puzzle: Puzzle, sure: Float) {
                 if (sure > (best?.sure ?: 0f)) best = Contents(puzzle, sure, mx / FINE.toFloat(), my / FINE.toFloat())
             }
-            if (room >= 4) {
-                // (the clearer of its two boards: the game's side panel may be over the other)
-                for (p in points) { p.marked(mx, my, marked, dark = true); alike(marked, BOARD, all = false)?.let { offer(Puzzle.MATCHING, it - cost) } }
-            } else {
-                points[0].marked(mx, my, marked, dark = false)
-                for ((puzzle, marks) in MARKS) alike(marked, marks, all = puzzle != Puzzle.OBELISK)?.let { offer(puzzle, it - cost) }
+            // (at the matching boards the clearer of the two: the game's side panel may be over the other)
+            for (floor in floors) {
+                floor.marked(mx, my, marked)
+                if (room >= 4) alike(marked, BOARD, all = false)?.let { offer(Puzzle.MATCHING, it - cost) }
+                else for ((puzzle, marks) in MARKS) alike(marked, marks, all = puzzle != Puzzle.OBELISK)?.let { offer(puzzle, it - cost) }
             }
         }
         if (room < 4 && (best?.sure ?: 0f) < BY_STONE && stones(pic, g) >= ENOUGH_STONES) return Contents(Puzzle.OBELISK, BY_STONE, 0f, 0f)
@@ -447,49 +500,65 @@ object ScabarasReader {
     private fun sureOf(pic: Picture, g: Camera, puzzle: Puzzle): Float {
         val room = roomAt(g.x, g.y)
         if (room < 0 || (room >= 4) != (puzzle == Puzzle.MATCHING)) return 0f
-        if (room >= 4) return (4..5).maxOf { alike(quickMarks(pic, g, it, dark = true), BOARD, all = false) ?: 0f }
-        val sure = alike(quickMarks(pic, g, room, dark = false), MARKS.getValue(puzzle), all = puzzle != Puzzle.OBELISK) ?: 0f
+        if (room >= 4) return (4..5).maxOf { alike(quickMarks(pic, g, it, darkOn(pic, g, it)), BOARD, all = false) ?: 0f }
+        val sure = alike(quickMarks(pic, g, room, WORTH_YELLOW), MARKS.getValue(puzzle), all = puzzle != Puzzle.OBELISK) ?: 0f
         if (puzzle == Puzzle.OBELISK) return if (sure < BY_STONE && stones(pic, g) >= ENOUGH_STONES) BY_STONE else sure
         // (the purple stone behind the marks says it as well as the marks do, as long as they're there too)
         return if (sure < HALF_SURE) sure else maxOf(sure, linedUp(pic, g, puzzle))
     }
     private const val HALF_SURE = 0.45f
 
-    // How much of each square is marked (as FloorPoints.marked), from QUICK x QUICK points a square (or CLOSELY x CLOSELY)
-    // (`purple`: the purple-brown stone behind plates and symbols counts too. It fills their squares, so it lines the camera up sharply.)
-    private fun quickMarks(pic: Picture, g: Camera, floor: Int, dark: Boolean, purple: Boolean = false, fine: Boolean = false): FloatArray {
+    // How much of each square of a floor is marked, 0 to 1, or -1 where too little of it is in sight (`worth`: what counts as marked). From
+    // QUICK x QUICK points a square, or CLOSELY x CLOSELY. The answer is only good until the next time it's asked.
+    private fun quickMarks(pic: Picture, g: Camera, floor: Int, worth: FloatArray, fine: Boolean = false): FloatArray {
         val (x0, y0) = FLOORS[floor]
         val each = if (fine) CLOSELY else QUICK         // so many points across a square
-        val shows = pic.shows
-        val light = pic.light; light.fill(0); var n = 0
-        // (Projection's sums, written out: a floor is level, and this runs about a hundred times while a look lines the camera up)
+        val marked = pic.marked
+        // (Projection's sums, written out: a floor is level, so along a row of points everything goes up by the same amount each time. This runs about
+        // a hundred times while a look lines the camera up.)
         val fx = cos(g.turn); val fy = sin(g.turn)
         val flat = sqrt(1 - g.tilt * g.tilt)
         val z = ground(x0 + FLOOR_SIZE / 2f) - ground(g.x)
         val size = pic.scale * g.zoom
         val cx = pic.px.width / 2f; val cy = pic.px.height / 2f
-        val across = FLOOR_SIZE * each
-        for (a in 0 until across) for (b in 0 until across) {
-            val dx = x0 + (a + 0.5f) / each - g.x; val dy = y0 + (b + 0.5f) / each - g.y
-            val f = dx * fx + dy * fy
-            val d = maxOf(1 + (flat * f - g.tilt * z) / AWAY, 0.05f)
-            val v = pic.show(cx + size * (dx * fy - dy * fx) / d, cy - size * (g.tilt * f + flat * z) / d, purple)
-            shows[(a / each * FLOOR_SIZE + b / each) * each * each + a % each * each + b % each] = v
-            if (v in 1..255) { light[v]++; n++ }
-        }
-        var usual = 0; var below = 0
-        if (dark) while (usual < 255 && below + light[usual] <= n / 2) { below += light[usual]; usual++ }
-        return FloatArray(SQUARES) { s ->
+        val step = 1f / each
+        val f0 = (x0 + step / 2 - g.x) * fx + (y0 + step / 2 - g.y) * fy; val r0 = (x0 + step / 2 - g.x) * fy - (y0 + step / 2 - g.y) * fx
+        val d0 = 1 - g.tilt * z / AWAY
+        for (s in 0 until SQUARES) {
             var sum = 0f; var all = 0
-            for (k in s * each * each until (s + 1) * each * each) {
-                val v = shows[k]
-                if (v == UNSEEN) continue
-                all++
-                if (v == YELLOW) sum += 1f else if (dark && usual > 0) sum += ((usual - v) * 4f / usual).coerceIn(0f, 1f)
+            val a0 = s / FLOOR_SIZE * each; val b0 = s % FLOOR_SIZE * each
+            for (a in a0 until a0 + each) {
+                var f = f0 + (a * fx + b0 * fy) * step; var r = r0 + (a * fy - b0 * fx) * step
+                for (b in 0 until each) {
+                    val near = size / maxOf(d0 + flat * f / AWAY, 0.05f)
+                    val show = pic.show(cx + r * near, cy - (g.tilt * f + flat * z) * near)
+                    if (show != AS_UNSEEN) { all++; sum += worth[show] }
+                    f += fy * step; r -= fx * step
+                }
             }
-            if (all < each * each / 2) -1f else sum / all
+            marked[s] = if (all < each * each / 2) -1f else sum / all
         }
+        return marked
     }
+
+    // What counts as marked on a matching board (its floor number, 4 or 5): what's darker than the floor usually is, as this camera shows it. Half of its
+    // points are darker than that (`each` x `each` points a square, reaching `margin` squares past it). Kept, as it's as good as the same while the camera
+    // is being lined up: lastDark.
+    private fun darkOn(pic: Picture, g: Camera, floor: Int, each: Int = QUICK, margin: Int = 0): FloatArray {
+        val (x0, y0) = FLOORS[floor]
+        val on = Projection(g, pic.scale, pic.px.width, pic.px.height)
+        val light = pic.light; light.fill(0); var n = 0
+        val across = (FLOOR_SIZE + 2 * margin) * each
+        for (a in 0 until across) for (b in 0 until across) {
+            on.at(x0 - margin + (a + 0.5f) / each, y0 - margin + (b + 0.5f) / each)
+            val show = pic.show(on.x, on.y)
+            if (show >= AS_LIGHT) { val v = lightOf(show); if (v > 0) { light[v]++; n++ } }
+        }
+        var usual = 1; var below = if (n == 0) 1 else light[1]
+        while (below <= n / 2) below += light[++usual]
+        return pic.worthDark[floor - 4].also { worthDark(usual, it) }
+    }
+    private fun lastDark(pic: Picture, floor: Int) = pic.worthDark[floor - 4]
     private const val QUICK = 5
     private const val CLOSELY = 9
 
@@ -528,16 +597,27 @@ object ScabarasReader {
     private fun plates(pic: Picture, g: Camera, squares: IntArray, least: Int = PLATE_PALE): IntArray {
         val (x0, y0) = FLOORS[roomAt(g.x, g.y)]
         val on = Projection(g, pic.scale, pic.px.width, pic.px.height)
-        return IntArray(squares.size) { i ->
-            var deep = 0; var pale = 0
-            for (a in 1..7) for (b in 1..7) {
-                on.at(x0 + squares[i] / FLOOR_SIZE + a / 8f, y0 + squares[i] % FLOOR_SIZE + b / 8f)
-                when (yellowness(pic.colour(on.x, on.y))) { DEEP -> deep++; PALE -> pale++ }
+        var best = IntArray(0); var most = -1
+        for (move in NUDGES) {
+            var all = 0
+            val shown = IntArray(squares.size) { i ->
+                var deep = 0; var pale = 0
+                for (a in 1..7) for (b in 1..7) {
+                    on.at(x0 + squares[i] / FLOOR_SIZE + a / 8f + move.first, y0 + squares[i] % FLOOR_SIZE + b / 8f + move.second)
+                    when (yellowness(pic.colour(on.x, on.y))) { DEEP -> deep++; PALE -> pale++ }
+                }
+                all += deep + pale
+                // (of 49 points: a glowing one has 9 to 19 pale and no deep ones at all, in 107 pictures; half and half is something in front of it)
+                if (pale >= least && deep * (if (least == PLATE_PALE) 6 else 3) <= pale) 1 else if (deep * 10 >= least * 6 && deep > pale) 0 else -1
             }
-            // (of 49 points: a glowing one has 9 to 19 pale and no deep ones at all, in 107 pictures; half and half is something in front of it)
-            if (pale >= least && deep * (if (least == PLATE_PALE) 6 else 3) <= pale) 1 else if (deep * 10 >= least * 6 && deep > pale) 0 else -1
+            if (all > most) { most = all; best = shown }
+            // One that can't be told may only be missed: the camera can be a fifth of a square out, which is enough for a thin symbol. So then they're
+            // all moved over a little each way, and where the most of their yellow shows is where they are.
+            if (best.none { it < 0 }) break
         }
+        return best
     }
+    private val NUDGES = listOf(0f, -0.15f, 0.15f).let { all -> all.flatMap { x -> all.map { y -> x to y } } }     // (none at all first)
     private const val PLATE_PALE = 6
     private const val SYMBOL_PALE = 4           // (the addition puzzle's symbols are thinner than a plate)
     private const val ALL_RISEN = 12            // this many of the addition puzzle's symbols risen, and none flat: they all have
@@ -614,11 +694,13 @@ object ScabarasReader {
             val c = on.at(x0 + s / FLOOR_SIZE + a / 4f, y0 + s % FLOOR_SIZE + b / 4f).let { pic.colour(it.x, it.y) }
             if (c < 0) continue
             all++
-            // (Kephri's pink floor has a tile's red and green, but more blue)
-            if (pic.kindOf(c) == TILES && (c and 0xFF) * 100 < (c shr 8 and 0xFF) * TILE_BLUE) tiles++
+            if (pic.kindOf(c) == TILES && isTiled(c)) tiles++
         }
         return if (all == 0) 0f else tiles.toFloat() / all
     }
+
+    // (Kephri's pink floor has a tile's red and green, but more blue)
+    private fun isTiled(c: Int) = (c and 0xFF) * 100 < (c shr 8 and 0xFF) * TILE_BLUE
 
     private const val TILED = 0.3f          // (real floors: 0.37 or more, 163 pictures)
     private const val TILED_BOARD = 0.6f    // (and the matching boards 0.7)
@@ -632,10 +714,9 @@ object ScabarasReader {
             // (Kephri's floor is the colour of the obelisks' stone, so they'd be anywhere on it: the floor between them has to be the puzzles' own)
             if (stones(pic, g) >= ENOUGH_STONES) return tiled(pic, g, roomAt(g.x, g.y), MARKS.getValue(puzzle)) >= TILED
         }
-        val marked = FloatArray(SQUARES)
         val marks = if (puzzle == Puzzle.MATCHING) BOARD else MARKS.getValue(puzzle)
         return (if (puzzle == Puzzle.MATCHING) 4..5 else roomAt(g.x, g.y).let { it..it }).any { floor ->
-            floorPoints(pic, g, floor).marked(0, 0, marked, dark = false)
+            val marked = pic.marked.also { FloorPoints(pic, g, floor, WORTH_YELLOW).marked(0, 0, it) }
             var on = 0f; var ons = 0; var off = 0f; var offs = 0; var clear = 0
             for (s in marked.indices) if (marked[s] >= 0) {
                 if (marks[s]) { on += marked[s]; ons++; if (marked[s] > 0.05f) clear++ } else { off += marked[s]; offs++ }
@@ -647,37 +728,37 @@ object ScabarasReader {
         }
     }
 
-    // What shows at every point of a floor (YELLOW, how light it is, or UNSEEN)
-    private class FloorPoints(private val points: IntArray) {
-        val usual: Int              // how light the floor usually is
+    // How much of a floor is marked (`worth`: what counts), kept so that it can be asked for every way the floor could be off its place. (Every other
+    // point is plenty for that. `sums` and `seen`: added up from the floor's corner to each point, so any square's sum takes four of them.)
+    private class FloorPoints(pic: Picture, g: Camera, floor: Int, worth: FloatArray) {
+        private val sums = FloatArray((HALF + 1) * (HALF + 1))
+        private val seen = IntArray(sums.size)
         init {
-            val light = points.filter { it in 1..255 }.sorted()
-            usual = if (light.isEmpty()) 1 else light[light.size / 2]
-        }
-
-        // How much of each square is yellow, 0 to 1 (`dark`: or darker than the floor usually is), with the floor moved by so many
-        // points; -1 where too little of it is in sight
-        fun marked(mx: Int, my: Int, into: FloatArray, dark: Boolean) {
-            for (s in 0 until SQUARES) {
-                var sum = 0f; var all = 0
-                // (every other point is plenty, as this is asked for every way the floor could be off its place)
-                for (a in 0 until FINE step 2) for (b in 0 until FINE step 2) {
-                    val v = points[((s / FLOOR_SIZE + MARGIN) * FINE + mx + a) * ACROSS + (s % FLOOR_SIZE + MARGIN) * FINE + my + b]
-                    if (v == UNSEEN) continue
-                    all++
-                    if (v == YELLOW) sum += 1f else if (dark) sum += ((usual - v) * 4f / usual).coerceIn(0f, 1f)
+            val (x0, y0) = FLOORS[floor]
+            val on = Projection(g, pic.scale, pic.px.width, pic.px.height)
+            for (a in 0 until HALF) {
+                var sum = 0f; var n = 0
+                for (b in 0 until HALF) {
+                    on.at(x0 - MARGIN + (2 * a + 0.5f) / FINE, y0 - MARGIN + (2 * b + 0.5f) / FINE)
+                    val show = pic.show(on.x, on.y)
+                    if (show != AS_UNSEEN) { sum += worth[show]; n++ }
+                    val i = (a + 1) * (HALF + 1) + b + 1
+                    sums[i] = sums[i - HALF - 1] + sum; seen[i] = seen[i - HALF - 1] + n
                 }
-                into[s] = if (all < FINE * FINE / 8) -1f else sum / all
             }
         }
-    }
-    private fun floorPoints(pic: Picture, g: Camera, floor: Int): FloorPoints {
-        val (x0, y0) = FLOORS[floor]
-        val on = Projection(g, pic.scale, pic.px.width, pic.px.height)
-        return FloorPoints(IntArray(ACROSS * ACROSS) { i ->
-            on.at(x0 - MARGIN + (i / ACROSS + 0.5f) / FINE, y0 - MARGIN + (i % ACROSS + 0.5f) / FINE)
-            pic.show(on.x, on.y)
-        })
+
+        // How much of each square is marked, 0 to 1, with the floor moved by so many points (even numbers); -1 where too little of it is in sight
+        fun marked(mx: Int, my: Int, into: FloatArray) {
+            for (s in 0 until SQUARES) {
+                val from = ((s / FLOOR_SIZE + MARGIN) * FINE + mx) / 2 * (HALF + 1) + ((s % FLOOR_SIZE + MARGIN) * FINE + my) / 2
+                val to = from + FINE / 2 * (HALF + 1)
+                val all = seen[to + FINE / 2] - seen[to] - seen[from + FINE / 2] + seen[from]
+                into[s] = if (all < FINE * FINE / 8) -1f else ((sums[to + FINE / 2] - sums[to] - sums[from + FINE / 2] + sums[from]) / all).coerceIn(0f, 1f)
+            }
+        }
+
+        private companion object { const val HALF = ACROSS / 2 }
     }
 
     // How alike what's marked and what should be are (the correlation: 1 = just there and evenly so). `all`: every one of them in sight
@@ -755,6 +836,34 @@ object ScabarasReader {
             east = x; north = y; up = z; want = k; n = i
         }
 
+        // How well it fits for a camera at this spot, at each of these zooms (`into`), as `fit` does one by one: zooming only makes what's on screen bigger
+        // from the middle, so where each point is is worked out once
+        fun fits(pic: Picture, x: Float, y: Float, turn: Float, tilt: Float, zooms: FloatArray, into: FloatArray) {
+            val fx = cos(turn); val fy = sin(turn)
+            val flat = sqrt(1 - tilt * tilt)
+            val here = ground(x)
+            val cx = pic.px.width / 2f / STEP; val cy = pic.px.height / 2f / STEP
+            val w = pic.w; val h = pic.h
+            for (i in 0 until n) {
+                val dx = east[i] - x; val dy = north[i] - y
+                val f = dx * fx + dy * fy; val z = up[i] - here
+                val d = maxOf(1 + (flat * f - tilt * z) / AWAY, 0.05f)
+                atX[i] = (dx * fy - dy * fx) / d; atY[i] = (tilt * f + flat * z) / d
+            }
+            for (k in zooms.indices) {
+                val size = pic.scale * zooms[k] / STEP
+                var all = 0L
+                for (i in 0 until n) {
+                    val sx = cx + size * atX[i]; val sy = cy - size * atY[i]
+                    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue
+                    all += LIKE[want[i] * KINDS + pic.kind(sy.toInt() * w + sx.toInt())]
+                }
+                into[k] = fitOf(all, step)
+            }
+        }
+        private val atX by lazy(LazyThreadSafetyMode.NONE) { FloatArray(n) }
+        private val atY by lazy(LazyThreadSafetyMode.NONE) { FloatArray(n) }
+
         // How well the plan fits the picture for this camera, -1 to 1
         fun fit(pic: Picture, g: Camera): Float {
             val fx = cos(g.turn); val fy = sin(g.turn)
@@ -762,95 +871,145 @@ object ScabarasReader {
             val here = ground(g.x)
             val size = pic.scale * g.zoom / STEP
             val cx = pic.px.width / 2f / STEP; val cy = pic.px.height / 2f / STEP
-            val kinds = pic.kind; val w = pic.w; val h = pic.h
-            var sum = 0f; var seen = 0; var onFloor = 0
+            val w = pic.w; val h = pic.h
+            var all = 0L
             for (i in 0 until n) {
                 val dx = east[i] - g.x; val dy = north[i] - g.y
                 val f = dx * fx + dy * fy; val z = up[i] - here
                 val d = maxOf(1 + (flat * f - g.tilt * z) / AWAY, 0.05f)
                 val sx = cx + size * (dx * fy - dy * fx) / d; val sy = cy - size * (g.tilt * f + flat * z) / d
                 if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue
-                val got = kinds[sy.toInt() * w + sx.toInt()].toInt()
-                if (got == 0) continue
-                seen++
-                sum += LIKE[want[i] * KINDS + got]
-                if ((got == FLOOR || got == TILES) && (want[i].toInt() == FLOOR || want[i].toInt() == TILES)) onFloor++
+                all += LIKE[want[i] * KINDS + pic.kind(sy.toInt() * w + sx.toInt())]
             }
-            return if (seen * step * step < MIN_SQUARES || onFloor * step * step < MIN_FLOOR) -1f else sum / seen
+            return fitOf(all, step)
         }
     }
 
-    // For the first search, over the whole path: the plan round one spot as a camera there sees it, where every point is on screen at zoom 1 (from
-    // the middle, in squares) and what it should look like. Zooming only makes that bigger, so one View does for every zoom. Every other point is
-    // looked at, like a chessboard, and it doesn't ask what's behind a wall.
-    private class View {
-        private val x = FloatArray(MOST); private val y = FloatArray(MOST)
-        private val want = ByteArray(MOST)
-        private var n = 0
-        private var step = 1f
+    // For the first search, over the whole path: the plan round each spot, held against the picture at each of these zooms. Seen from any spot, a
+    // point so far east and north of it is at the same place on the screen, as long as it's level with you or on top of a wall, which nearly all are:
+    // so what the picture shows there is looked up once for all the spots. Every other point is looked at, like a chessboard (`step`: how far apart they
+    // are, in squares), and it doesn't ask what's behind a wall.
+    private class View(private val pic: Picture, private val turn: Float, private val tilt: Float, step: Float, private val zooms: FloatArray) {
+        private val fx = cos(turn); private val fy = sin(turn)
+        private val flat = sqrt(1 - tilt * tilt)
+        private val far = step * 1.4142f
+        private val mostX = pic.px.width / 2f / (pic.scale * zooms[0]); private val mostY = pic.px.height / 2f / (pic.scale * zooms[0])   // (the widest zoom)
+        private val cx = pic.px.width / 2f / STEP; private val cy = pic.px.height / 2f / STEP
+        // the points, from the middle of the square you stand on: in squares, whole squares, and quarters of one (for GROUND)
+        private val east = FloatArray(MOST); private val north = FloatArray(MOST)
+        private val squaresEast = IntArray(MOST); private val squaresNorth = IntArray(MOST); private val quarters = IntArray(MOST)
+        private var points = 0
+        // what shows there at each zoom: for each point, level with you and then on a wall (0: nothing to go by)
+        private val shows: Array<ByteArray>
+        // for the spot asked about: the points in sight and what they should look like...
+        private val at = IntArray(MOST); private val want = ByteArray(MOST); private var n = 0
+        // ...and the ones at another height than those two, on the floors before and after yours: where they are on the screen at zoom 1
+        private val otherX = FloatArray(MOST); private val otherY = FloatArray(MOST); private val otherWant = ByteArray(MOST); private var others = 0
+        private var x = 0f; private var y = 0f
 
-        // (`step`: how far apart the points are, in squares. Only points that show at this zoom or closer are kept.)
-        fun from(g: Camera, step: Float, pic: Picture): View {
-            this.step = step * 1.4142f; n = 0
-            val fx = cos(g.turn); val fy = sin(g.turn)
-            val flat = sqrt(1 - g.tilt * g.tilt)
-            val here = ground(g.x)
-            val size = pic.scale * g.zoom
-            val mostX = pic.px.width / 2f / size; val mostY = pic.px.height / 2f / size
-            val x0 = floor(g.x) - REACH + step / 2; val y0 = floor(g.y) - REACH + step / 2
+        init {
             val across = (2 * REACH / step).toInt()
             for (a in 0 until across) for (b in a % 2 until across step 2) {
-                val px = x0 + a * step; val py = y0 + b * step
-                val dx = px - g.x; val dy = py - g.y
-                val f = dx * fx + dy * fy
+                val dx = step / 2 + a * step - REACH - 0.5f; val dy = step / 2 + b * step - REACH - 0.5f
                 // (well off the screen: not worth looking up)
-                if (abs(g.tilt * f) > mostY * 2.2f + 2) continue
-                val k = planAt(floor(px).toInt(), floor(py).toInt())
+                if (abs(tilt * (dx * fx + dy * fy)) > mostY * 2.2f + 2) continue
+                east[points] = dx; north[points] = dy
+                squaresEast[points] = floor(dx + 0.5f).toInt(); squaresNorth[points] = floor(dy + 0.5f).toInt(); quarters[points] = ((dx + 0.5f) * 4).roundToInt()
+                points++
+            }
+            shows = Array(zooms.size) { ByteArray(2 * points) }
+            for (i in 0 until 2 * points) {
+                place(east[i / 2], north[i / 2], if (i % 2 == 0) 0f else WALL_UP)
+                if (abs(x) < mostX && abs(y) < mostY) for (k in zooms.indices) shows[k][i] = kindAt(x, y, zooms[k]).toByte()
+            }
+        }
+
+        // Where a point is on the screen (x, y), from the middle, in squares at zoom 1
+        private fun place(dx: Float, dy: Float, z: Float) {
+            val f = dx * fx + dy * fy
+            val d = maxOf(1 + (flat * f - tilt * z) / AWAY, 0.05f)
+            x = (dx * fy - dy * fx) / d; y = -(tilt * f + flat * z) / d
+        }
+        private fun kindAt(x: Float, y: Float, zoom: Float): Int {
+            val size = pic.scale * zoom / STEP
+            val sx = cx + x * size; val sy = cy + y * size
+            return if (sx < 0 || sy < 0 || sx >= pic.w || sy >= pic.h) 0 else pic.kind(sy.toInt() * pic.w + sx.toInt())
+        }
+
+        // Goes to the spot in the middle of this square
+        fun from(square: Int): View {
+            val sx = square / SIZE; val sy = square % SIZE
+            val here = ground(sx + 0.5f)
+            n = 0; others = 0
+            for (i in 0 until points) {
+                val k = planAt(sx + squaresEast[i], sy + squaresNorth[i])
                 if (k == STAIRS) continue
-                val z = ground(px) - here + if (isWall(k)) WALL_UP else 0f
-                val d = maxOf(1 + (flat * f - g.tilt * z) / AWAY, 0.05f)
-                val sx = (dx * fy - dy * fx) / d; val sy = -(g.tilt * f + flat * z) / d
-                if (abs(sx) >= mostX || abs(sy) >= mostY) continue
-                x[n] = sx; y[n] = sy; want[n] = k.toByte(); n++
+                val wall = isWall(k)
+                val up = GROUND[sx * 4 + quarters[i] + BEFORE] - here
+                if (up == 0f) { at[n] = if (wall) 2 * i + 1 else 2 * i; want[n] = k.toByte(); n++; continue }
+                place(east[i], north[i], if (wall) up + WALL_UP else up)
+                if (abs(x) >= mostX || abs(y) >= mostY) continue
+                otherX[others] = x; otherY[others] = y; otherWant[others] = k.toByte(); others++
             }
             return this
         }
 
-        // How well the plan fits the picture at this zoom, -1 to 1
-        fun fit(pic: Picture, zoom: Float): Float {
-            val size = pic.scale * zoom / STEP
-            val cx = pic.px.width / 2f / STEP; val cy = pic.px.height / 2f / STEP
-            val kinds = pic.kind; val w = pic.w; val h = pic.h
-            var sum = 0f; var seen = 0; var onFloor = 0
-            for (i in 0 until n) {
-                val sx = cx + x[i] * size; val sy = cy + y[i] * size
-                if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue
-                val got = kinds[sy.toInt() * w + sx.toInt()].toInt()
-                if (got == 0) continue
-                seen++
-                sum += LIKE[want[i] * KINDS + got]
-                if ((got == FLOOR || got == TILES) && (want[i].toInt() == FLOOR || want[i].toInt() == TILES)) onFloor++
-            }
-            return if (seen * step * step < MIN_SQUARES || onFloor * step * step < MIN_FLOOR) -1f else sum / seen
+        // How well the plan fits the picture there at one of the zooms, -1 to 1
+        fun fit(zoom: Int): Float {
+            val shows = shows[zoom]
+            var all = 0L
+            for (i in 0 until n) all += LIKE[want[i] * KINDS + shows[at[i]]]
+            for (i in 0 until others) all += LIKE[otherWant[i] * KINDS + kindAt(otherX[i], otherY[i], zooms[zoom])]
+            return fitOf(all, far)
         }
 
-        private companion object { const val MOST = (4 * REACH) * (4 * REACH) }
+        private companion object {
+            const val MOST = (4 * REACH) * (4 * REACH) / 2
+            // the ground's height, for every quarter of a square from BEFORE quarters west of the plan
+            const val BEFORE = 4 * REACH + 4
+            val GROUND = FloatArray(4 * SIZE + 2 * BEFORE) { ground((it - BEFORE) / 4f) }
+        }
     }
-    // What a point showing one kind of thing is worth where the plan has another
+    // What a point showing one kind of thing is worth where the plan has another, in tenths, plus ten (so it's never below 0); and beside it in the same
+    // number, a 1 for a point that shows anything, and a 1 if it's ground on both. That way one addition a point counts all three: fitOf takes them
+    // apart again.
     private const val KINDS = 8
-    private val LIKE = FloatArray(KINDS * KINDS) { i ->
+    private val LIKE = LongArray(KINDS * KINDS) { i ->
         val want = i / KINDS; val got = i % KINDS
         val ground = got == FLOOR || got == TILES; val wantGround = want == FLOOR || want == TILES
-        when {
-            got == want || want == FAR_WALL && !ground || want == SLAB && got == WALL -> 1f
-            ground && wantGround -> -0.3f               // (tiles for sand)
-            !ground && !wantGround -> 0.3f              // (a dark gap can show a wall's blue side, and a wall its dark joints)
-            else -> -1f
+        val like = when {
+            got == want || want == FAR_WALL && !ground || want == SLAB && got == WALL -> 10
+            ground && wantGround -> -3                  // (tiles for sand)
+            !ground && !wantGround -> 3                 // (a dark gap can show a wall's blue side, and a wall its dark joints)
+            else -> -10
         }
+        if (got == 0) 0L else (like + 10L) or (1L shl 20) or (if (ground && wantGround) 1L shl 40 else 0L)
+    }
+
+    // How well the plan fits, -1 to 1, from all the points' LIKE added up (`apart`: how far apart they are, in squares)
+    private fun fitOf(all: Long, apart: Float): Float {
+        val seen = (all shr 20 and 0xFFFFF).toInt(); val onFloor = (all shr 40).toInt()
+        return if (seen * apart * apart < MIN_SQUARES || onFloor * apart * apart < MIN_FLOOR) -1f else ((all and 0xFFFFF).toInt() - 10 * seen) / 10f / seen
     }
 
     // How well the plan fits the picture for this camera, looking at points this far apart (squares)
     private fun fit(pic: Picture, g: Camera, step: Float): Float = Near(g, step, REACH, pic).fit(pic, g)
+
+    // Could this picture be at a puzzle at all? A glance at its colours, before the long search: it takes the path's blue walls, sandy ground, and some of
+    // the puzzles' own floor. (At 251 real puzzles: walls 0.11 or more of the picture, ground and floor 0.24, floor alone 0.07. In a whole raid it rules
+    // out nearly half of the pictures from anywhere else.)
+    fun worthALook(px: LightBoxReader.PixelSource, skip: ToaReader.Skip): Boolean = worthALook(Picture(px, skip))
+    private fun worthALook(pic: Picture): Boolean {
+        var all = 0; var walls = 0; var ground = 0; var tiles = 0
+        for (y in 0 until pic.px.height step GLANCE) for (x in 0 until pic.px.width step GLANCE) {
+            val c = pic.colour(x.toFloat(), y.toFloat())
+            if (c < 0) continue
+            all++
+            when (pic.kindOf(c)) { WALL -> walls++; FLOOR -> ground++; TILES -> { ground++; if (isTiled(c)) tiles++ } }
+        }
+        return walls >= all * 0.07f && ground >= all * 0.12f && tiles >= all * 0.03f
+    }
+    private const val GLANCE = 24           // (every so many pixels each way)
 
     // Looking for you on the whole path takes a while, so each look tries one camera angle: as steep as it goes (as nearly everyone plays), and
     // lower ones on the next looks if that finds nothing (the angles' sines)
@@ -862,21 +1021,22 @@ object ScabarasReader {
     // Finds you with the camera at this angle, on the whole path or `near` where you were last
     private fun find(pic: Picture, turn: Float, tilt: Float, near: Camera?): Look? {
         val guesses = ArrayList<Pair<Float, Camera>>()
-        // (near where you were, the same points of the plan do for every spot)
+        // (near where you were, the same points of the plan do for every spot, and a few zooms round the last one)
         val round = near?.let { Near(Camera(it.x, it.y, it.zoom, turn, tilt), 1f, REACH + 3, pic) }
-        val zooms = if (near != null) FloatArray(5) { near.zoom * ZOOMED.pow((it - 2) / 2f) } else FAR_ZOOMS
+        val zooms = FloatArray(5) { (near?.zoom ?: 1f) * ZOOMED.pow((it - 2) / 2f) }
+        val fits = FloatArray(zooms.size)
+        val wide = if (near == null) View(pic, turn, tilt, 1f, FAR_ZOOMS) else null
+        val close = if (near == null) View(pic, turn, tilt, 0.5f, CLOSE_ZOOMS) else null
         for (s in plan.indices) {
             val x = s / SIZE + 0.5f; val y = s % SIZE + 0.5f
             if (!isGround(plan[s].toInt()) || near != null && hypot(x - near.x, y - near.y) > STEPS_AWAY) continue
             var best = -1f; var at = 0f
             if (round != null) {
-                for (zoom in zooms) { val f = round.fit(pic, Camera(x, y, zoom, turn, tilt)); if (f > best) { best = f; at = zoom } }
-            } else {
-                pic.view.from(Camera(x, y, zooms[0], turn, tilt), 1f, pic)
-                for (zoom in zooms) { val f = pic.view.fit(pic, zoom); if (f > best) { best = f; at = zoom } }
-                pic.view.from(Camera(x, y, CLOSE_ZOOMS[0], turn, tilt), 0.5f, pic)
-                for (zoom in CLOSE_ZOOMS) { val f = pic.view.fit(pic, zoom); if (f > best) { best = f; at = zoom } }
+                round.fits(pic, x, y, turn, tilt, zooms, fits)
+                for (i in zooms.indices) if (fits[i] > best) { best = fits[i]; at = zooms[i] }
             }
+            wide?.from(s)?.let { for (i in FAR_ZOOMS.indices) { val f = it.fit(i); if (f > best) { best = f; at = FAR_ZOOMS[i] } } }
+            close?.from(s)?.let { for (i in CLOSE_ZOOMS.indices) { val f = it.fit(i); if (f > best) { best = f; at = CLOSE_ZOOMS[i] } } }
             if (at > 0) guesses.add(best to Camera(x, y, at, turn, tilt))
         }
         guesses.sortByDescending { it.first }
@@ -891,10 +1051,10 @@ object ScabarasReader {
         if (on == null) return Look(g, fit(pic, g, 0.5f), null)
         val exact = settle(pic, g, on, if (near == null || on.puzzle == Puzzle.MATCHING) 0.5f else 1f)
         val sure = sureOf(pic, exact, on.puzzle)
-        val fits = fit(pic, exact, 0.5f)
+        val fit = fit(pic, exact, 0.5f)
         val least = if (exact.zoom > FEW_SQUARES) MIN_BOTH_CLOSE else MIN_BOTH
-        if (fits < MIN_FIT || fits + sure < least || !looksReal(pic, exact, on.puzzle)) return null
-        return Look(exact, fits, on.puzzle.takeIf { sure >= if (it == Puzzle.MATCHING) SURE_BOARD else SURE }, sure, "${on.puzzle} %.2f (was $on)".format(sure))
+        if (fit < MIN_FIT || fit + sure < least || !looksReal(pic, exact, on.puzzle)) return null
+        return Look(exact, fit, on.puzzle.takeIf { sure >= if (it == Puzzle.MATCHING) SURE_BOARD else SURE }, sure, "${on.puzzle} %.2f (was $on)".format(sure))
     }
 
     // The camera lined up with the puzzle itself: small moves that make its marks stand just where they should
@@ -905,25 +1065,34 @@ object ScabarasReader {
         val middleX = floors.map { FLOORS[it].first }.average().toFloat() + FLOOR_SIZE / 2f
         val middleY = floors.map { FLOORS[it].second }.average().toFloat() + FLOOR_SIZE / 2f
         val near = Near(start, points, REACH, pic)
-        val close = climb(start, 0.25f, 0.06f, middleX, middleY) { near.fit(pic, it) + 4 * linedUp(pic, it, on.puzzle) }.second
-        return climb(close, POLISH, POLISH / 5, middleX, middleY) { near.fit(pic, it) + POLISH_MARKS * linedUp(pic, it, on.puzzle, fine = true) }.second
+        // (at the matching boards by the clearer one of the two, so one that's far behind needn't be looked at every time)
+        fun boards(g: Camera): IntRange {
+            if (on.puzzle != Puzzle.MATCHING) return floors
+            val (north, south) = (4..5).map { alike(quickMarks(pic, g, it, darkOn(pic, g, it)), BOARD, all = false) ?: 0f }
+            return if (north > south + BEHIND) 4..4 else if (south > north + BEHIND) 5..5 else 4..5
+        }
+        val first = boards(start)
+        val close = climb(start, 0.25f, 0.06f, middleX, middleY) { near.fit(pic, it) + 4 * linedUp(pic, it, on.puzzle, first) }.second
+        val last = boards(close)
+        return climb(close, POLISH, POLISH / 5, middleX, middleY) { near.fit(pic, it) + POLISH_MARKS * linedUp(pic, it, on.puzzle, last, fine = true) }.second
     }
 
+    private const val BEHIND = 0.15f            // how much less clear a matching board must be than the other not to be looked at
     private const val POLISH = 0.06f            // the last moves, in squares...
     private const val POLISH_MARKS = 12f        // ...go nearly by the puzzle's own marks alone
 
-    // How well the puzzle's marks stand where they should (`fine`: looked at more closely)
-    private fun linedUp(pic: Picture, g: Camera, puzzle: Puzzle, fine: Boolean = false): Float {
-        if (puzzle == Puzzle.MATCHING) return if (roomAt(g.x, g.y) < 4) 0f else (4..5).maxOf { alike(quickMarks(pic, g, it, dark = true, fine = fine), BOARD, all = false) ?: 0f }
+    // How well the puzzle's marks stand where they should (`fine`: looked at more closely; `boards`: which of the matching boards to go by)
+    private fun linedUp(pic: Picture, g: Camera, puzzle: Puzzle, boards: IntRange = 4..5, fine: Boolean = false): Float {
         val room = roomAt(g.x, g.y)
+        if (puzzle == Puzzle.MATCHING) return if (room < 4) 0f else boards.maxOf { alike(quickMarks(pic, g, it, lastDark(pic, it), fine), BOARD, all = false) ?: 0f }
         if (room < 0 || room >= 4) return 0f
         if (puzzle == Puzzle.OBELISK) {
             // The obelisks: how much of their stone is where it should be, right up to its edges (or it could be a fifth of a square off and nobody
             // would notice), and their gold feet (standing in a row behind each other, the stone alone could slide along it)
-            val feet = alike(quickMarks(pic, g, room, dark = false, fine = fine), MARKS.getValue(puzzle), all = false) ?: 0f
+            val feet = alike(quickMarks(pic, g, room, WORTH_YELLOW, fine), MARKS.getValue(puzzle), all = false) ?: 0f
             return (IntArray(6).also { obelisks(pic, g, it, 0.46f) }.sum() / (6 * 63f) + feet) / 2
         }
-        return alike(quickMarks(pic, g, room, dark = false, purple = true, fine = fine), MARKS.getValue(puzzle), all = false) ?: 0f
+        return alike(quickMarks(pic, g, room, WORTH_PURPLE, fine), MARKS.getValue(puzzle), all = false) ?: 0f
     }
 
     // The best camera close to this one, found by small moves that fit better
@@ -939,9 +1108,10 @@ object ScabarasReader {
         var g = from; var best = score(g)
         var step = first
         while (step > last) {
+            // (the best of all ten: taking the first one that's better is quicker, but it lines up less sharply, and tiles were misread)
             var better: Camera? = null
-            for (way in 0 until 5) for (sign in intArrayOf(-1, 1)) {
-                val d = sign * step
+            for (way in 0 until 5) for (back in 0..1) {
+                val d = if (back == 0) -step else step
                 val c = when (way) {
                     0 -> Camera(g.x + d, g.y, g.zoom, g.turn, g.tilt)
                     1 -> Camera(g.x, g.y + d, g.zoom, g.turn, g.tilt)

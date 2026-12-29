@@ -2,6 +2,7 @@ package com.sinat.osrsbubbletool
 
 import com.sinat.osrsbubbletool.ScabarasReader.Puzzle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -119,6 +120,30 @@ class ScabarasReaderTest {
             find(Shot(file), { _, _ -> false }, turns[file.nameWithoutExtension.drop(1).toInt()]?.let { turnOf(it) })?.takeIf { it.puzzle != null }?.let { "${file.name}: $it" }
         }
         assertEquals("", wrong.joinToString("\n"))
+    }
+
+    // Before looking for you everywhere, a glance at the colours: at a puzzle it must always go on to look...
+    @Test
+    fun aGlanceNeverMissesAPuzzle() {
+        assumeTrue(File(recordings, "screenshots").isDirectory && File(recordings, "scabaras_1").isDirectory)
+        val shots = File(recordings, "screenshots").listFiles { f -> f.name.endsWith(".png") && !f.name.contains("sheet") && !f.name.contains("crop") && f.name != "digits.png" }!!
+            .filter { f -> screenshots.first { f.name.startsWith(it.first) }.second != null }
+        val seconds = video.filter { it.third != null }.flatMap { (from, to, _) -> (from..to).toList() }
+        val missed = all(shots.map { it to it.nameWithoutExtension } + seconds.map { File(recordings, "scabaras_1/all/f$it.jpg") to "" }) { (file, name) ->
+            val shot = Shot(file)
+            if (ScabarasReader.worthALook(shot, windows(name, shot.width, shot.height))) null else file.name
+        }
+        assertEquals("", missed.joinToString("\n"))
+    }
+
+    // ...and it saves the looking in much of the rest of the raid: in the lobby, the halls, the other paths and between the bosses
+    @Test
+    fun aGlanceIsEnoughInMuchOfTheRaid() {
+        val folder = File(recordings, "scabaras_1/between")
+        assumeTrue(folder.isDirectory && File(recordings, "raid_1/all").isDirectory)
+        val files = folder.listFiles { f -> f.extension == "jpg" }!!.toList() + (465..2805 step 20).map { File(recordings, "raid_1/all/f%04d.jpg".format(it)) }
+        val looked = all(files) { f -> f.name.takeIf { ScabarasReader.worthALook(Shot(f), { _, _ -> false }) } }
+        assertTrue("looked at ${looked.size} of ${files.size}", looked.size < files.size * 6 / 10)
     }
 
     // ---------------- The light puzzle ----------------

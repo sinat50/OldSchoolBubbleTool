@@ -3,6 +3,7 @@ package com.sinat.osrsbubbletool
 import com.sinat.osrsbubbletool.RaidWatch.Bar
 import com.sinat.osrsbubbletool.RaidWatch.Place
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -106,6 +107,38 @@ class RaidWatchTest {
         val rounds = listOf("room3" to 9, "room2_then_1" to 12)
         val found = rounds.map { (folder, up) -> play(RaidWatch.Memory(), het(folder, up..up + 30 step 3))?.second }
         assertEquals(rounds.map { Place.HET }, found)
+    }
+
+    // Before the Path of Het's room is searched for, a glance at the colours. In the room (from the walls rising on, in the owner's recordings and the
+    // other player's raid) it must always go on to search...
+    @Test
+    fun aGlanceNeverMissesThePathOfHet() {
+        val rounds = listOf("room3_doorway" to 14, "room3_then_2" to 14, "room3_then_2_b" to 17, "room2_then_1_zoomed" to 21, "room3" to 9, "room2_then_1" to 12)
+        val pictures = rounds.flatMap { (folder, up) -> het(folder, up..up + 30 step 3) } + raid(1200..1290 step 5) + raid(1320..1360 step 5)
+        val missed = all(pictures) { (file, _) -> if (HetReader.worthALook(Shot(file))) null else "${file.parentFile.name}/${file.name}" }
+        assertEquals("", missed.joinToString("\n"))
+    }
+
+    // ...also with the app's own window open over much of the screen, which Watch paints black: here the middle 60% of it
+    @Test
+    fun theAppsOwnWindowDoesntHideThePathOfHet() {
+        val rounds = listOf("room3_doorway" to 14, "room3_then_2" to 14, "room3_then_2_b" to 17, "room2_then_1_zoomed" to 21, "room3" to 9, "room2_then_1" to 12)
+        val missed = all(rounds.flatMap { (folder, up) -> het(folder, up..up + 12 step 3) }) { (file, _) ->
+            val shot = Shot(file)
+            val covered = object : LightBoxReader.PixelSource by shot {
+                override fun rgb(x: Int, y: Int) = if (x > shot.width * 0.2f && x < shot.width * 0.8f) 0 else shot.rgb(x, y)
+            }
+            if (HetReader.worthALook(covered)) null else "${file.parentFile.name}/${file.name}"
+        }
+        assertEquals("", missed.joinToString("\n"))
+    }
+
+    // ...and it saves the searching in much of the rest of the raid
+    @Test
+    fun aGlanceSavesSearchingForThePathOfHet() {
+        val pictures = video("between", 6..479) + raid(465..1150 step 20) + raid(1425..2805 step 20)
+        val searched = all(pictures) { (file, _) -> file.name.takeIf { HetReader.worthALook(Shot(file)) } }
+        assertTrue("searched ${searched.size} of ${pictures.size}", searched.size < pictures.size * 8 / 10)
     }
 
     // Kephri has a teal bar too: almost nothing is looked at then, but it never stops looking for the Path of Het

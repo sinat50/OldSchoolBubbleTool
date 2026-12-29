@@ -450,27 +450,18 @@ object ToaReader {
     // How alike a seen symbol is to a sample (0 to 1), counting only the points that could be seen. The sample
     // is tried at each quarter turn (the camera may face any way) and nudged up to two points each way (the
     // board's tile middles are only roughly right).
-    private fun likeness(yellow: BooleanArray, seen: BooleanArray, sample: BooleanArray): Float {
+    // (`yellow` and `seen`: a number for each row, a bit for each point, so a whole row is compared at once)
+    private fun likeness(yellow: IntArray, seen: IntArray, sample: Sample): Float {
         val n = TILE_GRID
-        var seenYellow = 0
-        for (k in yellow.indices) if (yellow[k]) seenYellow++
+        val seenYellow = yellow.sumOf { it.countOneBits() }
         var best = 0f
         for (turn in 0..3) for (dy in -2..2) for (dx in -2..2) {
             var both = 0; var sampleSeen = 0
-            for (i in 0 until n) for (j in 0 until n) {
-                if (!seen[i * n + j]) continue
-                // the sample's point that lands here
-                val si = i - dy; val sj = j - dx
-                if (si !in 0 until n || sj !in 0 until n) continue
-                // (two plain numbers, not a pair: a pair here would make an object for every point, every look)
-                val ti: Int; val tj: Int
-                when (turn) {
-                    0 -> { ti = si; tj = sj }
-                    1 -> { ti = sj; tj = n - 1 - si }
-                    2 -> { ti = n - 1 - si; tj = n - 1 - sj }
-                    else -> { ti = n - 1 - sj; tj = si }
-                }
-                if (sample[ti * n + tj]) { sampleSeen++; if (yellow[i * n + j]) both++ }
+            for (i in maxOf(0, dy) until minOf(n, n + dy)) {
+                // the sample's points that land on this row
+                val row = sample.turned[turn * n + i - dy]
+                val there = (if (dx >= 0) row shl dx else row shr -dx) and seen[i]
+                sampleSeen += there.countOneBits(); both += (there and yellow[i]).countOneBits()
             }
             val score = 2f * both / (seenYellow + sampleSeen).coerceAtLeast(1)
             if (score > best) best = score
@@ -478,14 +469,37 @@ object ToaReader {
         return best
     }
 
+    // One of SYMBOL_SAMPLES: its rows at each quarter turn, a bit for each point (bit 0 = the leftmost)
+    private class Sample(val symbol: ToaPuzzles.Symbol, bits: String) {
+        val turned = IntArray(4 * TILE_GRID)
+        init {
+            val n = TILE_GRID
+            for (turn in 0..3) for (i in 0 until n) for (j in 0 until n) {
+                val from = when (turn) {
+                    0 -> i * n + j
+                    1 -> j * n + n - 1 - i
+                    2 -> (n - 1 - i) * n + n - 1 - j
+                    else -> (n - 1 - j) * n + i
+                }
+                if (bits[from] == '1') turned[turn * n + i] = turned[turn * n + i] or (1 shl j)
+            }
+        }
+    }
+    private fun rows(points: BooleanArray) = IntArray(TILE_GRID) { i ->
+        var row = 0
+        for (j in 0 until TILE_GRID) if (points[i * TILE_GRID + j]) row = row or (1 shl j)
+        row
+    }
+
     // Which symbol it is, and how sure (0 to 1); null if it isn't clearly one of `allowed`
     private fun recogniseSymbol(yellow: BooleanArray, seen: BooleanArray, allowed: Collection<ToaPuzzles.Symbol>): Pair<ToaPuzzles.Symbol, Float>? {
         if (yellow.count { it } < 8) return null   // too little of it showing
         val best = HashMap<ToaPuzzles.Symbol, Float>()
-        for ((symbol, sample) in symbolSamples) {
-            if (symbol !in allowed) continue
-            val l = likeness(yellow, seen, sample)
-            if (l > (best[symbol] ?: -1f)) best[symbol] = l
+        val yellowRows = rows(yellow); val seenRows = rows(seen)
+        for (sample in symbolSamples) {
+            if (sample.symbol !in allowed) continue
+            val l = likeness(yellowRows, seenRows, sample)
+            if (l > (best[sample.symbol] ?: -1f)) best[sample.symbol] = l
         }
         val ranked = best.entries.sortedByDescending { it.value }
         val top = ranked.firstOrNull() ?: return null
@@ -496,11 +510,8 @@ object ToaReader {
 
     // Each symbol as seen on the owner's phone (matching and addition rooms, several camera angles): which of
     // a tile's 12×12 points are symbol (1)
-    private val symbolSamples: List<Pair<ToaPuzzles.Symbol, BooleanArray>> by lazy {
-        SYMBOL_SAMPLES.map { line ->
-            val (name, bits) = line.split(":")
-            ToaPuzzles.Symbol.valueOf(name) to BooleanArray(TILE_GRID * TILE_GRID) { bits[it] == '1' }
-        }
+    private val symbolSamples: List<Sample> by lazy {
+        SYMBOL_SAMPLES.map { line -> line.split(":").let { (name, bits) -> Sample(ToaPuzzles.Symbol.valueOf(name), bits) } }
     }
 
     private val SYMBOL_SAMPLES = arrayOf(

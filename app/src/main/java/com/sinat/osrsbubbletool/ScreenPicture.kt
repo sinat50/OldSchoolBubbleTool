@@ -9,7 +9,10 @@ import java.nio.ByteOrder
 // used again for look after look (PicturePool), and a tool hands it back as soon as it has read it (CaptureManager.done).
 // No Android parts, so it's tested on the PC (ScreenPictureTest).
 class ScreenPicture : LightBoxReader.PixelSource {
-    // each pixel as the capture has it: red, green, blue, alpha, a byte each (turned round to 0xRRGGBB in rgb)
+    // Each pixel just as the capture has it: red, green, blue, alpha, a byte each, which read as one number is 0xAABBGGRR.
+    // It's turned round to 0xRRGGBB only when a pixel is looked up (rgb). Turning them all round while copying is far
+    // slower: 15 to 45 ms a look instead of 5 to 15 on a Galaxy S24 (December 2026), as Android then goes pixel by pixel
+    // instead of copying whole rows. The emulator doesn't show it: there both take the same.
     private var data = IntArray(0)
     override var width = 0
         private set
@@ -23,7 +26,7 @@ class ScreenPicture : LightBoxReader.PixelSource {
     private var lastH = 0
 
     // (kept this short on purpose: Android's compiler then puts it right inside the readers' loops)
-    override fun rgb(x: Int, y: Int) = data[y * width + x] ushr 8
+    override fun rgb(x: Int, y: Int) = Integer.reverseBytes(data[y * width + x]) ushr 8
 
     // Takes a picture from the screen capture's memory: imageW x imageH pixels of 4 bytes, each row starting `rowStride`
     // bytes after the one before (some phones leave a gap after each row). With only the game shared, in a window smaller
@@ -37,7 +40,7 @@ class ScreenPicture : LightBoxReader.PixelSource {
         // the phone has turned or the window has moved: nothing of the last look may be left where it was
         else if (turned || left != lastLeft || top != lastTop || imageW != lastW || imageH != lastH) data.fill(0)
         lastLeft = left; lastTop = top; lastW = imageW; lastH = imageH
-        val pixels = buffer.duplicate().order(ByteOrder.BIG_ENDIAN).asIntBuffer()
+        val pixels = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()   // (every Android phone's own order: a plain copy)
         for (y in 0 until imageH) {
             pixels.position(y * rowStride / 4)
             pixels.get(data, (top + y) * width + left, imageW)
@@ -56,7 +59,7 @@ class ScreenPicture : LightBoxReader.PixelSource {
         val part = IntArray(w * h)
         for (y in 0 until h) {
             val from = (top + y) * width + left
-            for (x in 0 until w) part[y * w + x] = data[from + x] ushr 8
+            for (x in 0 until w) part[y * w + x] = Integer.reverseBytes(data[from + x]) ushr 8
         }
         return part
     }

@@ -59,7 +59,7 @@ object RaidWatch {
     // soon looks only now and then.
     fun look(px: LightBoxReader.PixelSource, skip: ToaReader.Skip, from: From, turn: Float? = null): Spot {
         val bar = bar(px)
-        if (from.looksForHet(bar)) {
+        if (from.looksForHet(bar) && HetReader.worthALook(px)) {
             val dial = if (turn == null) HetReader.findDial(px, from.dial) else null
             val room = HetReader.read(px, turn = turn ?: dial?.turn ?: return Spot(null, bar, from.dial))
             if (room != null && room.score >= HET_FIT) return Spot(Place.HET, bar, dial)

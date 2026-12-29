@@ -91,7 +91,8 @@ class ToaPuzzleTool(
         private const val HET_SETTLED_MS = 2000L          // ...every 2 seconds once the whole way has been seen
         private const val HET_WATCH_MAX_MS = 600_000L     // ...and stops by itself after 10 minutes
         private const val HET_BAR_WAIT_MS = 10_000L       // how long it waits for Het's seal's bar before showing a room
-        private const val WAKE_AHEAD_MS = 200L            // the capture rests between looks a second or more apart, and starts again this long before one
+        private const val REST_FROM_MS = 300L             // the capture rests between looks at least this far apart (battery: Android stops copying the screen)...
+        private const val WAKE_AHEAD_MS = 200L            // ...and starts again this long before the next one
         private const val RETRY_MS = 100L                 // no fresh picture yet: look again this soon...
         private const val RETRIES = 3                     // ...this many times at most, then wait for the next look
         private const val BRUSH_MATCHED = 9              // the matching page's brushes after the nine symbols
@@ -1049,17 +1050,16 @@ class ToaPuzzleTool(
             if (!raidWatching && now - watchStarted > PATH_WATCH_MAX_MS) { stopPathWatch("Stopped watching after 10 minutes."); return }
             val gap = pathGap()
             val shot = if (watchBusy) null else capture.take()   // (none while still working on the last look)
-            if (shot == null && !watchBusy && gap >= 1000 && retries < RETRIES) {
+            if (shot == null && !watchBusy && gap >= REST_FROM_MS && retries < RETRIES) {
                 // no fresh picture yet (the capture has only just woken): try again in a moment
                 retries++
-                handler.postDelayed(this, RETRY_MS)
+                handler.postDelayed(this, if (quickLooks > 0) PATH_QUICK_MS else RETRY_MS)
                 return
             }
             retries = 0
             handler.postDelayed(this, gap)
             if (shot == null) return
-            if (gap >= 1000) {
-                // Battery: with no puzzle in sight the capture rests between looks, as the Path of Het's does
+            if (gap >= REST_FROM_MS) {
                 capture.rest(this@ToaPuzzleTool)
                 handler.removeCallbacks(pathWake)
                 handler.postDelayed(pathWake, gap - WAKE_AHEAD_MS)
@@ -1141,6 +1141,7 @@ class ToaPuzzleTool(
         if (page == Page.MATCHING && matchMemory.unsure && lostLooks == 0 && quickLooks < PATH_QUICK_LOOKS) {
             quickLooks++
             handler.removeCallbacks(pathTick)
+            capture.wake(this)
             handler.postDelayed(pathTick, PATH_QUICK_MS)
         } else quickLooks = 0
     }
