@@ -44,7 +44,7 @@ def released(text):
 
 
 def missing_gear():
-    """(not in Gear Loadouts, newer than anything in the DPS list): each a list of (ID, name, release date text).
+    """(not in the item list, newer than anything in the DPS list): each a list of (ID, name, release date text).
     The DPS list leaves out many cosmetic and duplicate copies on purpose, so only items with a higher ID than
     any it has count as missing there."""
     worn_pages = {r['page_name'] for r in table('infobox_bonuses', ['page_name'])}
@@ -58,22 +58,22 @@ def missing_gear():
             except ValueError:
                 pass
     with open(os.path.join(ASSETS, 'items', 'items.tsv'), encoding='utf-8') as f:
-        loadouts = {int(l.split('\t')[0]) for l in f if l[:1].isdigit()}
+        listed = {int(l.split('\t')[0]) for l in f if l[:1].isdigit()}
     with open(os.path.join(ASSETS, 'dps', 'equipment.json'), encoding='utf-8') as f:
         dps = {e['id'] for e in json.load(f)}
     newest_dps = max(dps)
-    return ([(i, *ids[i]) for i in sorted(ids) if i not in loadouts],
+    return ([(i, *ids[i]) for i in sorted(ids) if i not in listed],
             [(i, *ids[i]) for i in sorted(ids) if i not in dps and i > newest_dps])
 
 
 if __name__ == '__main__':
     try:
-        loadouts, dps = missing_gear()
+        not_listed, dps = missing_gear()
     except RuntimeError as e:
         sys.exit(str(e))
-    print(f'Not in the item list, so Import my gear can not recognise them yet ({len(loadouts)}): fixed by running '
+    print(f'Not in the item list, so Import my gear can not recognise them yet ({len(not_listed)}): fixed by running '
           'build_items.py, build_icons.py, then build_gear_summaries.py')
-    for i, name, date in loadouts:
+    for i, name, date in not_listed:
         print(f'  {i}\t{name}\t{date}')
     print(f'\nNewer than anything in the DPS Calculator list ({len(dps)}): arrive when the wiki DPS calculator adds them')
     for i, name, date in dps:
