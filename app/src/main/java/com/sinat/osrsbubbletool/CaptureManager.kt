@@ -46,7 +46,7 @@ class CaptureManager(
             return
         }
         if (!ScreenChoice.canRead(game.number, Build.VERSION.SDK_INT)) {
-            lastError = "on this device, apps can only see the main screen. Play there, and set it in the bubble's Settings"
+            lastError = "on this device, apps can only see the ${Screens.mainName()}. Play there, and set it in the bubble's Settings"
             onResult(false)
             return
         }

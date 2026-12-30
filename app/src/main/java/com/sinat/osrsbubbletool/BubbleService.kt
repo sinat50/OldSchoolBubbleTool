@@ -466,7 +466,7 @@ class BubbleService : Service() {
         addBarProbes()
         startingAgain = false
         // (only when it matters: on a phone with one screen, Android would wake the app each time its refresh rate changes)
-        if (twoScreens || AppSettings.bubbleOnSecond(this) || AppSettings.gameOnOther(this))
+        if (twoScreens || AppSettings.bubbleOnSecond(this) || AppSettings.gameOnSecond(this))
             Screens.displays(this).registerDisplayListener(screenListener, android.os.Handler(mainLooper))
     }
 

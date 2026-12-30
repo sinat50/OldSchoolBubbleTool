@@ -19,10 +19,16 @@ object Screens {
     // floating window's app how big the other screen is). Settings shows its two choices only then.
     fun canChoose(context: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && numbers(context).size > 1
 
+    // Whether the second screen (or the main one) is the top one of the two
+    fun isTop(second: Boolean) = ScreenChoice.mainIsTop("${Build.MANUFACTURER} ${Build.BRAND}") != second
+
+    // What the main screen is called in a sentence
+    fun mainName() = if (isTop(second = false)) "top screen" else "bottom screen"
+
     // The screens the bubble and the game should be on now
     fun places(context: Context): ScreenChoice.Places =
         if (!canChoose(context)) ScreenChoice.Places(ScreenChoice.MAIN, ScreenChoice.MAIN)
-        else ScreenChoice.places(AppSettings.bubbleOnSecond(context), AppSettings.gameOnOther(context), numbers(context))
+        else ScreenChoice.places(AppSettings.bubbleOnSecond(context), AppSettings.gameOnSecond(context), numbers(context))
 
     // What windows on that screen are made with: its size, its dots per inch, and the way to add windows to it. (Without
     // this, Android gives the bubble the size of whichever screen the app's own page was last on.) With only one screen, or

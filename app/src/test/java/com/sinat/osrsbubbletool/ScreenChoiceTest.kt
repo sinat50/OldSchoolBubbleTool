@@ -12,23 +12,23 @@ class ScreenChoiceTest {
     // ---- which screen ----
 
     @Test
-    fun theBubbleGoesOnTheScreenYouPickAndTheGameIsThereToo() {
-        assertEquals(ScreenChoice.Places(bubble = 0, game = 0), ScreenChoice.places(bubbleOnSecond = false, gameOnOther = false, screens = thor))
-        assertEquals(ScreenChoice.Places(bubble = 4, game = 4), ScreenChoice.places(bubbleOnSecond = true, gameOnOther = false, screens = thor))
+    fun theBubbleAndTheGameAreBothOnTheScreenYouPick() {
+        assertEquals(ScreenChoice.Places(bubble = 0, game = 0), ScreenChoice.places(bubbleOnSecond = false, gameOnSecond = false, screens = thor))
+        assertEquals(ScreenChoice.Places(bubble = 4, game = 4), ScreenChoice.places(bubbleOnSecond = true, gameOnSecond = true, screens = thor))
     }
 
     @Test
-    fun theGameCanBeOnTheOtherScreenEitherWayRound() {
+    fun theyCanBeOnDifferentScreensEitherWayRound() {
         // the Wiki on top while you play on the bottom, and the reverse
-        assertEquals(ScreenChoice.Places(bubble = 0, game = 4), ScreenChoice.places(bubbleOnSecond = false, gameOnOther = true, screens = thor))
-        assertEquals(ScreenChoice.Places(bubble = 4, game = 0), ScreenChoice.places(bubbleOnSecond = true, gameOnOther = true, screens = thor))
+        assertEquals(ScreenChoice.Places(bubble = 0, game = 4), ScreenChoice.places(bubbleOnSecond = false, gameOnSecond = true, screens = thor))
+        assertEquals(ScreenChoice.Places(bubble = 4, game = 0), ScreenChoice.places(bubbleOnSecond = true, gameOnSecond = false, screens = thor))
     }
 
     @Test
     fun withTheSecondScreenGoneEverythingIsOnTheMainOne() {
         // unplugged, or a phone that never had one, whatever was picked before
-        for (bubble in listOf(false, true)) for (other in listOf(false, true))
-            assertEquals(ScreenChoice.Places(bubble = 0, game = 0), ScreenChoice.places(bubble, other, screens = listOf(0)))
+        for (bubble in listOf(false, true)) for (game in listOf(false, true))
+            assertEquals(ScreenChoice.Places(bubble = 0, game = 0), ScreenChoice.places(bubble, game, screens = listOf(0)))
     }
 
     @Test
@@ -110,5 +110,19 @@ class ScreenChoiceTest {
         // some second screens don't say how many pixels they have to the inch (0), or say something impossible
         for (nonsense in listOf(0f, 25.4f, 2000f))
             assertEquals(600, ScreenChoice.windowWidth(2f, perInch = nonsense, dpi = 300, screenW = 1600, screenH = 1200))
+    }
+
+    // ---- which one is on top ----
+
+    @Test
+    fun theMainScreenIsTheTopOneExceptOnTheDevicesMadeTheOtherWayRound() {
+        // (Retro Game Corps' guide to dual-screen handhelds, 2026)
+        assertEquals(true, ScreenChoice.mainIsTop(maker = "AYN"))
+        assertEquals(false, ScreenChoice.mainIsTop(maker = "AYANEO"))
+        assertEquals(false, ScreenChoice.mainIsTop(maker = "Retroid Pocket"))
+        // the same whatever the capitals
+        assertEquals(false, ScreenChoice.mainIsTop(maker = "ayaneo"))
+        // anything else: a phone with a second screen
+        assertEquals(true, ScreenChoice.mainIsTop(maker = "samsung"))
     }
 }

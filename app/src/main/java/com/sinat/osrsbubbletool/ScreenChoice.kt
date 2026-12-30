@@ -12,10 +12,9 @@ object ScreenChoice {
     data class Places(val bubble: Int, val game: Int)
 
     // From what's picked in Settings, and the screens there are now
-    fun places(bubbleOnSecond: Boolean, gameOnOther: Boolean, screens: List<Int>): Places {
+    fun places(bubbleOnSecond: Boolean, gameOnSecond: Boolean, screens: List<Int>): Places {
         val second = screens.firstOrNull { it != MAIN } ?: return Places(MAIN, MAIN)
-        val bubble = if (bubbleOnSecond) second else MAIN
-        return Places(bubble, if (!gameOnOther) bubble else if (bubbleOnSecond) MAIN else second)
+        return Places(if (bubbleOnSecond) second else MAIN, if (gameOnSecond) second else MAIN)
     }
 
     // A screen as Android lists it
@@ -49,4 +48,9 @@ object ScreenChoice {
         val least = screenW * 0.3f * inches / 2f   // (2 inches is the normal width)
         return maxOf(wanted, least).toInt().coerceAtMost(screenW / 2)
     }
+
+    // Whether the main screen is the top one of the two, as Settings calls them Top and Bottom. It is on the AYN Thor; on
+    // AYANEO's Pocket DS and Retroid's add-on screen the bottom one is the main one (Retro Game Corps' guide). Android
+    // doesn't say. `maker`: the device's maker and brand
+    fun mainIsTop(maker: String) = listOf("AYANEO", "Retroid").none { maker.contains(it, ignoreCase = true) }
 }

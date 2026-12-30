@@ -27,7 +27,7 @@ object AppSettings {
     const val CHECK_UPDATES = "check_updates"  // look for a newer version when the app opens
     const val WINDOWS_RESET = "windows_reset"  // changed when "Reset windows" is tapped, so the bubble hears of it
     const val BUBBLE_SCREEN = "bubble_on_second"  // two-screen devices: the bubble and its windows are on the second screen
-    const val GAME_SCREEN = "game_on_other"       // ...and the game is on the other screen than the bubble
+    const val GAME_SCREEN = "game_on_second"      // ...and so is the game
     const val OFF = 0
     const val ON = 1
     const val MATCH_PHONE = 2
@@ -57,7 +57,7 @@ object AppSettings {
     fun vibrates(context: Context) = prefs(context).getBoolean(VIBRATE, true)
     fun windowWidthInches(context: Context) = prefs(context).getInt(WINDOW_WIDTH, 200) / 100f
     fun bubbleOnSecond(context: Context) = prefs(context).getBoolean(BUBBLE_SCREEN, false)
-    fun gameOnOther(context: Context) = prefs(context).getBoolean(GAME_SCREEN, false)
+    fun gameOnSecond(context: Context) = prefs(context).getBoolean(GAME_SCREEN, false)
     fun hiddenTools(context: Context): Set<String> = prefs(context).getStringSet(HIDDEN_TOOLS, emptySet()) ?: emptySet()
     fun favourites(context: Context) = Favourites.read(prefs(context).getString(FAVOURITE_TOOLS, null))
     fun setFavourites(context: Context, names: List<String>) = prefs(context).edit { putString(FAVOURITE_TOOLS, Favourites.write(names)) }
@@ -159,15 +159,29 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         // ---- Two screens ---- (only on a device that has them, like the AYN Thor)
         if (Screens.canChoose(context)) {
             section("Two screens")
-            setting("Bubble and windows on", ui.choices(listOf(0 to "Main screen", 1 to "Second screen"), if (AppSettings.bubbleOnSecond(context)) 1 else 0) {
-                prefs.edit { putBoolean(AppSettings.BUBBLE_SCREEN, it == 1) }
-            }, "On an AYN Thor, the main screen is the top one.")
-            setting("The game is on", ui.choices(listOf(0 to "The same screen", 1 to "The other screen"), if (AppSettings.gameOnOther(context)) 1 else 0) {
-                prefs.edit { putBoolean(AppSettings.GAME_SCREEN, it == 1) }
-            }, if (ScreenChoice.canRead(1, android.os.Build.VERSION.SDK_INT))
-                "Where the tools look for the game, and draw over it. Changing either of these stops any tool that's running."
-            else "Where the tools look for the game, and draw over it. On this device they can only see the main screen, so play there to use " +
-                "the ones that read the game. Changing either of these stops any tool that's running.")
+            // (true = the second one, as it's saved; the top one always comes first)
+            val screens = listOf(true, false).sortedBy { if (Screens.isTop(second = it)) 0 else 1 }
+                .map { it to if (Screens.isTop(second = it)) "Top screen" else "Bottom screen" }
+            val gameChoice = LinearLayout(context)
+            fun showGameChoice() {
+                gameChoice.removeAllViews()
+                gameChoice.addView(ui.choices(screens, AppSettings.gameOnSecond(context)) {
+                    prefs.edit { putBoolean(AppSettings.GAME_SCREEN, it) }
+                }, full())
+            }
+            showGameChoice()
+            setting("Bubble and windows on", ui.choices(screens, AppSettings.bubbleOnSecond(context)) {
+                prefs.edit {
+                    putBoolean(AppSettings.BUBBLE_SCREEN, it)
+                    // (the first time, the game goes along, as it's most likely where you want the bubble; after that each stays where it's put)
+                    if (!prefs.contains(AppSettings.GAME_SCREEN)) putBoolean(AppSettings.GAME_SCREEN, it)
+                }
+                showGameChoice()
+            })
+            setting("The game is on", gameChoice, "Where the tools look for the game, and draw over it. " +
+                (if (ScreenChoice.canRead(1, android.os.Build.VERSION.SDK_INT)) ""
+                 else "On this device they can only see the ${Screens.mainName()}, so play there to use the ones that read the game. ") +
+                "Changing either of these stops any tool that's running.")
         }
 
         // ---- Windows ----
