@@ -30,6 +30,8 @@ class MainActivity : Activity() {
         private const val REQUEST_NOTIFICATIONS = 1
         // The app's Discord server (also in the README and at the top of every release's notes)
         const val DISCORD_INVITE = "https://discord.gg/qEg6tVsa89"   // (Quest Helper's help page uses it too)
+        // The full privacy policy (PRIVACY.md), the same page the Google Play listing links to. Google wants a link to it in the app.
+        private const val PRIVACY_POLICY = "https://github.com/sinat50/OldSchoolBubbleTool/blob/master/PRIVACY.md"
 
         // The Google Play test (GitHub version only): players join the testers' Google group, then sign up for the
         // test with the same Google account. Take this out once the app is public on Google Play.
@@ -638,20 +640,24 @@ class MainActivity : Activity() {
             "Old School Bubble Tool is free and has no ads or paid features. It is not endorsed by or affiliated with Jagex, RuneLite, the " +
             "RuneLite plugin authors credited below, or the Old School RuneScape Wiki.")
 
-        section("Privacy",
-            "The app has no analytics, no ads and no account of its own, and the developer never receives anything from it. " +
+        section("Privacy policy",
+            "The app has no analytics, no ads and no account of its own, and it sends nothing to the developer. " +
             "It talks to the internet only when you use a tool that needs it: the OSRS Wiki, the DPS and XP calculators, " +
             "GE Prices, the Shooting Star Tracker and Tears of Guthix Worlds load in the app like a browser (they see your internet address and may " +
-            "set cookies, as in any browser); the Teleport " +
-            "Finder sends your search words to the wiki; Better GE asks the OSRS Wiki's Real-time Prices " +
-            "(prices.runescape.wiki) for the prices of the item you're looking at in the Grand Exchange, one item at a time, " +
-            "saying it's Old School Bubble Tool and which version; and when the app opens it asks GitHub whether there's a newer " +
-            "version (you can turn that off in Settings). Bubble Sync uses the camera only while you scan the Bubble Tool " +
-            "Sync plugin's QR code, and the account it reads (name, levels, quests and diary tasks) stays on the phone. " +
-            "Screenshots are read on the phone and let go straight away. The only ones kept are pictures you save " +
-            "with Save picture to phone, and Gear Loadouts' screenshots of your inventory, equipment, rune pouch and " +
-            "spellbook, kept inside the app for your loadouts.\n\n" +
-            "Your settings, notes, timers, loadouts (with their screenshots), synced account and the Teleport Finder's recent searches are saved on the phone, and go into your phone's normal Android backup if you have that on. Nothing else is stored or sent.")
+            "set cookies, as in any browser); the Teleport Finder sends what you type in its search box to the wiki; and " +
+            "Better GE asks the OSRS Wiki's Real-time Prices (prices.runescape.wiki) for the prices of the item you're " +
+            "looking at in the Grand Exchange, one item at a time. Both say they're Old School Bubble Tool and which version. " +
+            // (the Google Play build has no update check)
+            (if (UpdateChecker.IN_THIS_BUILD) "When the app opens it also asks GitHub whether there's a newer version (you can turn that off in Settings). " else "") +
+            "Bubble Sync uses the camera only while you scan the Bubble Tool " +
+            "Sync plugin's QR code, and the account it reads (name, levels, quests and diary tasks) stays on the phone.\n\n" +
+            "Pictures of your screen are read on the phone and let go straight away. The only ones kept are Gear Loadouts' " +
+            "screenshots of your inventory, equipment, rune pouch and spellbook, kept inside the app for your loadouts. The Zen " +
+            "Garden's Save picture to phone puts a picture of your garden in your phone's Pictures folder.\n\n" +
+            "Your settings, notes, timers, loadouts (with their screenshots), synced account and the Teleport Finder's recent " +
+            "searches are saved on the phone, and go into your phone's normal Android backup if you have that on. Report An " +
+            "Issue's GitHub form opens with your phone's model, Android version and screen size filled in; you can remove them before posting.")
+        addView(button("Read the full privacy policy") { openPage(PRIVACY_POLICY.toUri()) }, wrap().apply { topMargin = dp(8) })
 
         section("This app's licence",
             "Old School Bubble Tool is free software: (c) 2026 sinat50, licensed under the GNU General Public License, version 3 " +

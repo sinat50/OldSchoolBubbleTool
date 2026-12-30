@@ -12,8 +12,8 @@ android {
         applicationId = "com.sinat.osrsbubbletool"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18   // (the GitHub build gets one less, see androidComponents below)
-        versionName = "1.3.2"
+        versionCode = 19   // (the GitHub build gets one less, see androidComponents below)
+        versionName = "1.3.3"
 
         // True only in the Play build below: it has no GitHub update check (UpdateChecker) and no Ko-fi link
         // (MainActivity.mainLinks)
