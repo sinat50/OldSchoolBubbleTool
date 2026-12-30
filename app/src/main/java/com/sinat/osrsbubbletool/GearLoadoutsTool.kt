@@ -211,8 +211,8 @@ class GearLoadoutsTool(
             val file = pictures[p] ?: return null
             // each screenshot under a header bar with its name, like a guide's picture box
             return column().apply {
-                addView(ui.headBar(p.label), if (p == Part.SPELLBOOK)
-                    LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), ViewGroup.LayoutParams.WRAP_CONTENT) else fullWidth())
+                // (as wide as the column, the spellbook's too: its small picture's width would split the word in two)
+                addView(ui.headBar(p.label), fullWidth())
                 addView(picture(file, small = p == Part.SPELLBOOK), if (p == Part.SPELLBOOK)
                     LinearLayout.LayoutParams(dp(SPELLBOOK_SIZE), dp(SPELLBOOK_SIZE)).apply { topMargin = dp(2) } else fullWidth(2))
             }

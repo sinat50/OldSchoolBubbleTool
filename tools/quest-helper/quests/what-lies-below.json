@@ -1,14 +1,35 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): 42 Mining is only for one way to the altar, and all four ways; checked against the OSRS Wiki, December 2026",
+ "data": {
+  "n": "What Lies Below",
+  "t": "P",
+  "d": "Intermediate",
+  "qp": 1,
+  "r": [
+   {
+    "q": "Rune Mysteries"
+   },
+   {
+    "s": "Runecraft",
+    "l": 35
+   }
+  ],
+  "e": [
+   "5 outlaws (level 32)",
+   "King Roald (level 47)"
+  ]
+ },
  "guide": {
   "n": "What Lies Below",
   "items": [
    "Bowl",
    "Chaos runes (15)",
-   "Access to the Chaos Altar"
+   "Access to the Chaos Altar",
+   "Combat gear"
   ],
   "rec": [
-   "Chronicle for teleports to south of Varrock"
+   "Chronicle for teleports to south of Varrock",
+   "42 Mining, for a way to the Chaos Altar that avoids the Wilderness"
   ],
   "enemies": [
    "5 outlaws (level 32)",
@@ -39,7 +60,7 @@
     "n": "Help Rat",
     "st": [
      {
-      "t": "Go to the outlaws' camp just west of the Grand Exchange and kill 5 outlaws for intel. Put the intel into the folder Rat gave you.",
+      "t": "Go to the outlaws' camp just west of the Grand Exchange and kill 5 outlaws. Use each Rat's paper they drop on the folder Rat gave you.",
       "i": [
        "Folder",
        "Rat's paper (5)"
@@ -66,7 +87,7 @@
       ]
      },
      {
-      "t": "Travel to the chaos altar with the wand and 15 chaos runes. You can either enter with a chaos talisman, or use the abyss.",
+      "t": "Travel to the Chaos Altar with the wand and 15 chaos runes. Four ways: the ruins in the Wilderness (level 10) with a chaos or catalytic talisman or tiara; the Abyss; Guardians of the Rift; or, with 42 Mining and a chaos talisman or tiara, the statue south-west of the Lumberyard east of Varrock. Ask Anna Jones there for a bronze pickaxe, mine the statue and go north through the tunnel. A catalytic talisman doesn't work that way.",
       "i": [
        "Wand",
        "Chaos runes (15)",
@@ -122,7 +143,8 @@
        "Bring it on!"
       ],
       "i": [
-       "Beacon ring"
+       "Beacon ring",
+       "Combat gear"
       ]
      },
      {

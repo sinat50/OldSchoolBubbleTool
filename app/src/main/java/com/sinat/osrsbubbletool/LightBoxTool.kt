@@ -7,7 +7,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
@@ -17,7 +16,7 @@ import androidx.core.content.edit
 // drawn right on the light box, and this window gets out of the way while you solve.
 class LightBoxTool(
     private val context: Context,
-    windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     setOverlaysVisible: (Boolean) -> Unit,
     private val hideWindow: () -> Unit
@@ -33,7 +32,7 @@ class LightBoxTool(
 
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
-    private val guide = LightBoxGuideOverlay(context, windowManager)
+    private val guide = LightBoxGuideOverlay(game.context, game.windowManager)
     private val prefs = context.getSharedPreferences("light_box", Context.MODE_PRIVATE)
     private var status: TextView? = null
     private var startButton: TextView? = null
@@ -96,21 +95,25 @@ class LightBoxTool(
         hider.hide()
         handler.postDelayed({
             if (destroyed) return@postDelayed
-            val shot = capture.grab()
+            val shot = capture.take()
             hider.show()
-            if (id != session) return@postDelayed
+            if (id != session) { shot?.let { capture.done(it) }; return@postDelayed }
             if (shot == null) {
                 status?.text = "Couldn't capture the screen. Try again."
                 return@postDelayed
             }
             Thread {
-                val pixels = LightBoxReader.Pixels(shot)
                 // quick check where it was last time, otherwise search the whole screen
                 var where = savedLayout()
-                var read = where?.let { LightBoxReader.read(pixels, it) }
-                if (read == null) {
-                    where = LightBoxReader.locate(pixels)
-                    read = where?.let { LightBoxReader.read(pixels, it) }
+                var read: Int? = null
+                try {
+                    read = where?.let { LightBoxReader.read(shot, it) }
+                    if (read == null) {
+                        where = LightBoxReader.locate(shot)
+                        read = where?.let { LightBoxReader.read(shot, it) }
+                    }
+                } finally {
+                    capture.done(shot)   // (handed back as soon as it's read)
                 }
                 val found = where
                 val reading = read

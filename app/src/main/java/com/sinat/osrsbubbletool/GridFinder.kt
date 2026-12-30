@@ -1,6 +1,5 @@
 package com.sinat.osrsbubbletool
 
-import android.graphics.Bitmap
 import android.graphics.Rect
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -19,7 +18,7 @@ object GridFinder {
 
     private class Fit(val offset: Int, val spacing: Float, val confidence: Float)
 
-    fun find(shot: Bitmap, rough: Rect): Result? {
+    fun find(shot: LightBoxReader.PixelSource, rough: Rect): Result? {
         val margin = (rough.width() * SEARCH_MARGIN).toInt()
         val search = Rect(rough.left - margin, rough.top - margin, rough.right + margin, rough.bottom + margin)
         if (!search.intersect(0, 0, shot.width, shot.height)) return null
@@ -28,10 +27,8 @@ object GridFinder {
         if (w < 20 || h < 20) return null
 
         // Brightness of every pixel in the search area
-        val pixels = IntArray(w * h)
-        shot.getPixels(pixels, 0, w, search.left, search.top, w, h)
         val lum = IntArray(w * h) { i ->
-            val c = pixels[i]
+            val c = shot.rgb(search.left + i % w, search.top + i / w)
             ((c shr 16 and 0xFF) * 3 + (c shr 8 and 0xFF) * 6 + (c and 0xFF)) / 10
         }
 

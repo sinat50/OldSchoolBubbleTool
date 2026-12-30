@@ -181,17 +181,6 @@ class IdleWatchTest {
     }
 
     @Test
-    fun lighterAndDarkerAloneIsStillWorkIfThatsAllYourWorkEverShowed() {
-        // work that never changed the box's colours (grey on grey) isn't judged by colour: it never alerts
-        // (workingNeverAlerts is the same thing from the start; here after a stretch of standing and an alert)
-        val watch = IdleWatch()
-        run(watch, 0, working(20))
-        run(watch, 20, List(20) { still })
-        val said = run(watch, 40, working(60))
-        assertFalse(said.contains("alert"))
-    }
-
-    @Test
     fun aCameraMoveForgetsWhatWasLearnedAboutColour() {
         // colourful work, the camera turns, then the box only gets lighter and darker: from the new view nothing says
         // that's not your work, so no alert

@@ -26,6 +26,8 @@ object AppSettings {
     const val FAVOURITE_TOOLS = "favourite_tools"  // the menu's favourites, in order (see Favourites)
     const val CHECK_UPDATES = "check_updates"  // look for a newer version when the app opens
     const val WINDOWS_RESET = "windows_reset"  // changed when "Reset windows" is tapped, so the bubble hears of it
+    const val BUBBLE_SCREEN = "bubble_on_second"  // two-screen devices: the bubble and its windows are on the second screen
+    const val GAME_SCREEN = "game_on_second"      // ...and so is the game
     const val OFF = 0
     const val ON = 1
     const val MATCH_PHONE = 2
@@ -54,6 +56,8 @@ object AppSettings {
     fun longPressMs(context: Context) = prefs(context).getInt(LONG_PRESS, 600).toLong()
     fun vibrates(context: Context) = prefs(context).getBoolean(VIBRATE, true)
     fun windowWidthInches(context: Context) = prefs(context).getInt(WINDOW_WIDTH, 200) / 100f
+    fun bubbleOnSecond(context: Context) = prefs(context).getBoolean(BUBBLE_SCREEN, false)
+    fun gameOnSecond(context: Context) = prefs(context).getBoolean(GAME_SCREEN, false)
     fun hiddenTools(context: Context): Set<String> = prefs(context).getStringSet(HIDDEN_TOOLS, emptySet()) ?: emptySet()
     fun favourites(context: Context) = Favourites.read(prefs(context).getString(FAVOURITE_TOOLS, null))
     fun setFavourites(context: Context, names: List<String>) = prefs(context).edit { putString(FAVOURITE_TOOLS, Favourites.write(names)) }
@@ -66,7 +70,9 @@ object AppSettings {
     fun resetWindows(context: Context) {
         context.getSharedPreferences("window_sizes", Context.MODE_PRIVATE).edit { clear() }
         context.getSharedPreferences("solver_place", Context.MODE_PRIVATE).edit { clear() }
-        context.getSharedPreferences("zulrah", Context.MODE_PRIVATE).edit { remove("dock_right").remove("dock_y") }   // (its other settings stay)
+        context.getSharedPreferences("zulrah", Context.MODE_PRIVATE).edit {   // (on both screens)
+            for (screen in 0..1) for (name in listOf("dock_right", "dock_y")) remove(ScreenChoice.savedName(name, screen))
+        }   // (its other settings stay)
         prefs(context).edit { putLong(WINDOWS_RESET, System.currentTimeMillis()) }
     }
 }
@@ -150,11 +156,39 @@ class SettingsTool(private val context: Context, private val wide: Boolean = fal
         })
         setting("Vibrate when the menu opens", onOff(AppSettings.vibrates(context)) { prefs.edit { putBoolean(AppSettings.VIBRATE, it) } })
 
+        // ---- Two screens ---- (only on a device that has them, like the AYN Thor)
+        if (Screens.canChoose(context)) {
+            section("Two screens")
+            // (true = the second one, as it's saved; the top one always comes first)
+            val screens = listOf(true, false).sortedBy { if (Screens.isTop(second = it)) 0 else 1 }
+                .map { it to if (Screens.isTop(second = it)) "Top screen" else "Bottom screen" }
+            val gameChoice = LinearLayout(context)
+            fun showGameChoice() {
+                gameChoice.removeAllViews()
+                gameChoice.addView(ui.choices(screens, AppSettings.gameOnSecond(context)) {
+                    prefs.edit { putBoolean(AppSettings.GAME_SCREEN, it) }
+                }, full())
+            }
+            showGameChoice()
+            setting("Bubble and windows on", ui.choices(screens, AppSettings.bubbleOnSecond(context)) {
+                prefs.edit {
+                    putBoolean(AppSettings.BUBBLE_SCREEN, it)
+                    // (the first time, the game goes along, as it's most likely where you want the bubble; after that each stays where it's put)
+                    if (!prefs.contains(AppSettings.GAME_SCREEN)) putBoolean(AppSettings.GAME_SCREEN, it)
+                }
+                showGameChoice()
+            })
+            setting("The game is on", gameChoice, "Where the tools look for the game, and draw over it. " +
+                (if (ScreenChoice.canRead(1, android.os.Build.VERSION.SDK_INT)) ""
+                 else "On this device they can only see the ${Screens.mainName()}, so play there to use the ones that read the game. ") +
+                "Changing either of these stops any tool that's running.")
+        }
+
         // ---- Windows ----
         section("Windows")
         setting("Width in landscape", ui.choices(listOf(160 to "Narrow", 200 to "Normal", 250 to "Wide"), (AppSettings.windowWidthInches(context) * 100).toInt()) {
             prefs.edit { putInt(AppSettings.WINDOW_WIDTH, it) }
-        }, "For windows you haven't resized yourself.")
+        }, "For windows you haven't resized yourself. They start no wider than half the screen.")
         val reset = ui.button("Reset all window sizes and places") {}
         reset.setOnClickListener {
             AppSettings.resetWindows(context)

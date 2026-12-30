@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): Rantz's \"General conversation.\" choice",
  "guide": {
   "n": "Big Chompy Bird Hunting",
   "items": [
@@ -35,6 +35,7 @@
      {
       "t": "Talk to Rantz in the east of Feldip Hills.",
       "s": [
+       "General conversation.",
        "Yes.",
        "Ok, I'll make you some 'stabbers'."
       ]
@@ -94,6 +95,7 @@
      {
       "t": "Ask Rantz all the available questions.",
       "s": [
+       "General conversation.",
        "How do we make the chompys come?"
       ]
      },
@@ -120,6 +122,9 @@
      },
      {
       "t": "Bring the toads to Rantz.",
+      "s": [
+       "General conversation."
+      ],
       "i": [
        "Bloated toad"
       ]
@@ -138,6 +143,7 @@
      {
       "t": "Talk to Rantz again for an ogre bow.",
       "s": [
+       "General conversation.",
        "Come on, let me have a go...",
        "I'm actually quite strong... please let me try."
       ]
@@ -158,6 +164,9 @@
      },
      {
       "t": "Talk to Rantz in the east of Feldip Hills.",
+      "s": [
+       "General conversation."
+      ],
       "i": [
        "Raw chompy"
       ]
@@ -194,6 +203,9 @@
      },
      {
       "t": "Bring Rantz the seasoned chompy to finish the quest.",
+      "s": [
+       "General conversation."
+      ],
       "i": [
        "Seasoned chompy"
       ]

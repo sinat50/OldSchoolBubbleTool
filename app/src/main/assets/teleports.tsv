@@ -110,6 +110,7 @@ Master scroll book: Chasm teleport scroll	Item	1439	10076	0
 Ardeaglais teleport	Item	2542	2216	0	Fallen From Grace	Scroll dropped by the Mad Angel
 Master scroll book: Ardeaglais teleport	Item	2542	2216	0	Fallen From Grace	
 Crafting cape: Teleport	Item	2931	3286	0	99 Crafting	
+Sailing cape: The Pandemonium	Item	3048	2972	0	99 Sailing	
 Construction cape: Rimmington	Item	2954	3224	0	99 Construction	
 Construction cape: Taverley	Item	2894	3465	0	99 Construction	
 Construction cape: Pollnivneach	Item	3340	3004	0	99 Construction	
@@ -217,10 +218,10 @@ Ring of the elements: Earth	Item	3288	3468	0
 Ring of the elements: Fire	Item	3314	3279	0		
 Hallowed crystal shard	Item	2400	5982	0		
 Ring of shadows: Ancient Vault	Item	3296	6436	0		
-Ring of shadows: Ghorrock Dungeon	Item	2912	10336	0		
-Ring of shadows: The Scar	Item	2019	6434	0		
-Ring of shadows: Lassar Undercity	Item	2588	6435	0		
-Ring of shadows: The Stranglewood	Item	1175	3424	0		
+Ring of shadows: Ghorrock Dungeon	Item	2912	10336	0		Unlock by using its tablet on the ring
+Ring of shadows: The Scar	Item	2019	6434	0		Unlock by using its tablet on the ring
+Ring of shadows: Lassar Undercity	Item	2588	6435	0		Unlock by using its tablet on the ring
+Ring of shadows: The Stranglewood	Item	1175	3424	0		Unlock by using its tablet on the ring
 Pendant of ates: 1. The Darkfrost	Item	1491	3285	0		
 Pendant of ates: 2. Twilight Temple	Item	1666	3223	0		
 Pendant of ates: 3. Ralos' Rise	Item	1459	3138	0		
@@ -454,6 +455,7 @@ Fairy ring DJR	Fairy ring	1455	3658	0		From any fairy ring
 Fairy ring DKP	Fairy ring	2900	3111	0		From any fairy ring
 Fairy ring DKR	Fairy ring	3129	3496	0		From any fairy ring
 Fairy ring DKS	Fairy ring	2744	3719	0		From any fairy ring
+Fairy ring DLP	Fairy ring	2926	10455	0		From any fairy ring, once you've visited Grimstone
 Fairy ring DLQ	Fairy ring	3423	3016	0		From any fairy ring
 Fairy ring DLR	Fairy ring	2213	3099	0		From any fairy ring
 Fairy ring DLS	Fairy ring	3447	9824	0	In Search of the Myreque	From any fairy ring
@@ -469,7 +471,7 @@ Spirit tree: Brimhaven	Spirit tree	2800	3203	0	Tree Gnome Village	From any spiri
 Spirit tree: Hosidius	Spirit tree	1693	3540	0	Tree Gnome Village	From any spirit tree
 Spirit tree: Farming Guild	Spirit tree	1251	3750	0	Tree Gnome Village	From any spirit tree
 Spirit tree: Poison Waste	Spirit tree	2339	3109	0	The Path of Glouphrie	From any spirit tree
-Spirit tree: Laguna Aurorae	Spirit tree	1202	2785	0	Pandemonium	From any spirit tree
+Spirit tree: Laguna Aurorae	Spirit tree	1202	2785	0	Pandemonium	From any spirit tree, once you've visited the island
 Gnome glider: Ta Quir Priw	Gnome glider	2465	3501	3	The Grand Tree	From any gnome glider
 Gnome glider: Gandius	Gnome glider	2971	2968	0	The Grand Tree	From any gnome glider
 Gnome glider: Kar-Hewo	Gnome glider	3284	3210	0	The Grand Tree	From any gnome glider

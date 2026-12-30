@@ -8,10 +8,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
-import android.hardware.display.DisplayManager
 import android.os.Build
-import android.util.DisplayMetrics
-import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -89,7 +86,7 @@ class PuzzleAreaOverlay(private val context: Context, private val windowManager:
     }
 
     fun hide() {
-        frame?.let { windowManager.removeView(it) }
+        frame?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }   // (a second screen it was on may be gone)
         frame = null
         params = null
     }
@@ -100,12 +97,8 @@ class PuzzleAreaOverlay(private val context: Context, private val windowManager:
             prefs.getInt("screenH", 0) == height
 
     private fun realScreenSize(): Point {
-        val display = context.getSystemService(DisplayManager::class.java)
-            .getDisplay(Display.DEFAULT_DISPLAY)
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        display.getRealMetrics(metrics)
-        return Point(metrics.widthPixels, metrics.heightPixels)
+        val (w, h) = fullScreenSize(windowManager)
+        return Point(w, h)
     }
 
     // The frame itself: drag the middle to move it, drag the corner triangle to resize it

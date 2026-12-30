@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
@@ -67,6 +68,7 @@ class BubbleService : Service() {
         const val COMPACT_TOP_LEFT = 1
         const val COMPACT_BOTTOM_LEFT = 2
         const val BUBBLE_FADED_ALPHA = 0.4f // how see-through the bubble fades to (Settings → Fade when not in use)
+        const val SCREEN_SETTLE_MS = 300L   // two-screen devices: this long after a change, the bubble's screen has caught up with it
         const val BUBBLE_FADE_MS = 3000L    // after this long without being touched
         const val BAR_HEIGHT_DP = 30        // height of the window's top bar (thin, to leave room for the tool)
         const val WINDOW_CORNER_DP = Ui.CORNER   // how rounded the windows and the menu are: nearly square, like every box
@@ -77,7 +79,7 @@ class BubbleService : Service() {
         const val NOTES_TYPING_WIDTH = 0.6f // how much of the screen's width the Notepad takes while you type (sideways)
         const val MENU_WIDTH_DP = 224       // width of the long-press menu (at the normal tool text size)
         // tools whose window starts only as tall as what's in them
-        val FIT_TO_CONTENTS = setOf(Tool.IDLE_NOTIFIER, Tool.MIXOLOGY, Tool.INVENTORY_SETUPS)
+        val FIT_TO_CONTENTS = setOf(Tool.IDLE_NOTIFIER, Tool.OVERLOAD, Tool.MIXOLOGY, Tool.INVENTORY_SETUPS)
         const val MENU_MAX_PORTRAIT_DP = 340 // tallest the long-press menu gets in portrait (it scrolls past that)
         private const val CARVED = "carved"  // a window corner carved into the Zen Garden's frame (see applyFrameless)
 
@@ -90,6 +92,13 @@ class BubbleService : Service() {
 
         // Sent by SyncScanActivity when the camera closes (scanned or not): the Bubble Sync window comes back
         const val ACTION_SYNC_SCAN_DONE = "com.sinat.osrsbubbletool.SYNC_SCAN_DONE"
+
+        // Sent by the bubble to itself when it moves to the other screen (startAgain); EXTRA_TOOL: the tool you were on, and
+        // EXTRA_OPEN: whether its window was open
+        const val ACTION_START_AGAIN = "com.sinat.osrsbubbletool.START_AGAIN"
+        const val EXTRA_TOOL = "tool"
+        const val EXTRA_OPEN = "open"
+        private var startingAgain = false   // closing only to open again on the other screen
 
         // True while the bubble is on (so you're most likely playing)
         @Volatile var isRunning = false
@@ -274,13 +283,14 @@ class BubbleService : Service() {
         SYNC("Bubble Sync", ToolGroup.UTILITIES, "sync"),   // your quests, levels and diaries, scanned from the Bubble Tool Sync plugin
         WIKI("Wiki", ToolGroup.UTILITIES, "globe"),
         INVENTORY_SETUPS("Gear Loadouts", ToolGroup.UTILITIES, "helmet"),   // (named Inventory Setups before; the name stays, it's saved in settings)
+        OVERLOAD("Overload Timer", ToolGroup.UTILITIES, "hourglass"),   // counts down to an overload's next refresh, on its square in the buff bar
         TELEPORTS("Teleport Finder", ToolGroup.UTILITIES, "pin", beta = true),
         NOTES("Notepad", ToolGroup.UTILITIES, "note"),
         GAMES("Game Room", ToolGroup.UTILITIES, "dice"),
         SETTINGS("Settings", null, "gear", inMenu = false)   // (in the menu below the tools, by Close bubble)
     }
 
-    private lateinit var windowManager: WindowManager
+    private lateinit var windowManager: WindowManager   // for the bubble's screen
     private lateinit var bubble: ImageView
     private lateinit var bubbleParams: WindowManager.LayoutParams
     private lateinit var capture: CaptureManager   // screen capture shared by all tools
@@ -322,10 +332,110 @@ class BubbleService : Service() {
     }
 
     private fun updateToolTextSize() {
-        val scale = AppSettings.toolTextSize(this) / AppSettings.TEXT_NORMAL.toFloat()
-        scaledResources = if (scale == 1f) null else createConfigurationContext(
-            Configuration(resources.configuration).apply { fontScale *= scale }).resources
+        scaledResources = scaledFor(this)
+        otherScreen?.let { it.scaled = scaledFor(it.baseContext) }
     }
+
+    // That context's resources with the writing at the Tool text size, or null when it's the normal size
+    private fun scaledFor(context: Context): android.content.res.Resources? {
+        val scale = AppSettings.toolTextSize(this) / AppSettings.TEXT_NORMAL.toFloat()
+        return if (scale == 1f) null else context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply { fontScale *= scale }).resources
+    }
+
+    // ---------------- Two screens (the AYN Thor): the rules are in ScreenChoice, the Android side in Screens ----------------
+
+    private lateinit var places: ScreenChoice.Places   // the screens the bubble and the game are on, until it closes
+    private var twoScreens = false                     // whether there were two when it opened
+    private lateinit var game: GameScreen              // the game's screen, for the tools that draw over it
+
+    // The game's screen when it's not the bubble's: like toolContext, for what's drawn there
+    private class OtherScreen(base: Context) : android.content.ContextWrapper(base) {
+        var scaled: android.content.res.Resources? = null
+        override fun getResources(): android.content.res.Resources = scaled ?: super.getResources()
+    }
+    private var otherScreen: OtherScreen? = null
+
+    // Everything the bubble makes takes its size from its own screen (Screens.contextOn). It can't change screens while
+    // it's running, so when it has to, it closes and opens again (startAgain).
+    override fun attachBaseContext(newBase: Context) {
+        places = Screens.places(newBase)
+        twoScreens = Screens.canChoose(newBase)
+        super.attachBaseContext(Screens.contextOn(places.bubble, newBase))
+    }
+
+    // The app's own pages (the Sync camera, a permission) open on the bubble's screen, where you tapped
+    override fun startActivity(intent: Intent) {
+        Screens.openOn(places.bubble, this) { super.startActivity(intent, it) }
+    }
+
+    private fun findGameScreen() {
+        game = if (places.game == places.bubble) GameScreen(places.game, toolContext, windowManager, withBubble = true)
+        else {
+            val there = OtherScreen(Screens.contextOn(places.game, applicationContext))
+            otherScreen = there
+            GameScreen(places.game, there, there.getSystemService(WINDOW_SERVICE) as WindowManager, withBubble = false)
+        }
+        gameScreenSize = gameScreenNow()
+    }
+
+    // The game's screen when it's the other one: its size, and which way round its measurements say it is (as screenNow)
+    private var gameScreenSize = Triple(0, 0, 0)
+    private fun gameScreenNow(): Triple<Int, Int, Int> {
+        val (w, h) = fullScreenSize(game.windowManager)
+        return Triple(w, h, game.context.resources.configuration.orientation)
+    }
+
+    // A screen came, went or turned. (Android's own "the phone turned" message is only about one of the screens.)
+    private val screenListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = checkPlaces()
+        override fun onDisplayRemoved(displayId: Int) = checkPlaces()
+        override fun onDisplayChanged(displayId: Int) {
+            if (destroyed || !twoScreens) return
+            if (displayId == places.bubble) { bubble.removeCallbacks(phoneChanged); bubble.postDelayed(phoneChanged, SCREEN_SETTLE_MS) }
+            if (displayId == places.game && !game.withBubble) { bubble.removeCallbacks(gameScreenTurned); bubble.postDelayed(gameScreenTurned, SCREEN_SETTLE_MS) }
+        }
+    }
+
+    // The game's screen turned, and it's not the bubble's: the tools start over there
+    private val gameScreenTurned = Runnable {
+        if (destroyed) return@Runnable
+        otherScreen?.scaled = null   // (its new measurements, not the ones the writing size was worked out from)
+        updateToolTextSize()
+        val size = gameScreenNow()
+        if (size == gameScreenSize) return@Runnable
+        gameScreenSize = size
+        toolParts.values.forEach { it.onRotated() }
+        updateRunningTag(again = true)
+    }
+
+    // Whether the bubble and the game are still where they should be: after a change in Settings, or when the second
+    // screen came or went (everything moves to the main one, and back when it returns)
+    private fun checkPlaces() {
+        if (!destroyed && !startingAgain && Screens.places(this) != places) startAgain()
+    }
+
+    // Closes the bubble and opens it again on the right screen, on the same tool, its window open if it was. (Asked to open again while
+    // it's still here: Android lets an app start this way only while it shows something.)
+    private fun startAgain() {
+        startingAgain = true
+        val again = Intent(this, BubbleService::class.java).setAction(ACTION_START_AGAIN)
+            .putExtra(EXTRA_TOOL, currentTool.name).putExtra(EXTRA_OPEN, shownWindow != null)
+        stopSelf()
+        try {
+            startForegroundService(again)
+        } catch (e: Exception) {
+            startingAgain = false   // Android won't have it: the bubble has closed, and Start Bubble opens it on the right screen
+        }
+    }
+
+    // When the bubble or a window last opened, closed, moved or changed size (AYN devices: see CaptureManager)
+    private var windowsChangedAt = 0L
+    private fun windowsChanged() { windowsChangedAt = android.os.SystemClock.uptimeMillis() }
+
+    // The name this screen's sizes and places are saved under
+    private fun savedName(name: String) = ScreenChoice.savedName(name, places.bubble)
+
     private val webZoom = mutableMapOf<WebView, Int>()   // each page's own text size, before the Settings text size
     private var destroyed = false
 
@@ -337,22 +447,27 @@ class BubbleService : Service() {
         runningChanged?.invoke()
         updateForeground(capturing = false)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        runningTag = RunningTag(this, windowManager)
         Palette.dark = AppSettings.isDark(this)
         builtDark = Palette.dark
+        findGameScreen()
         updateToolTextSize()
+        runningTag = RunningTag(game.context, game.windowManager)
         builtTextSize = AppSettings.toolTextSize(this)
         textSizeHeldBy = ::toolsHoldingTextSize
         AppSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsChanged)
         windowX = dp(8)
-        lastScreenSize = screenWidth() to screenHeight()
+        lastScreenSize = screenNow()
         // Android forgets an app's alarms if it's force-stopped; set the farming ones again
         try { FarmingTimers.rescheduleAll(this) } catch (e: Exception) { }
-        capture = CaptureManager(this) { capturing ->
+        capture = CaptureManager(this, game, { windowsChangedAt }) { capturing ->
             if (!destroyed) updateForeground(capturing)
         }
         createBubble()
         addBarProbes()
+        startingAgain = false
+        // (only when it matters: on a phone with one screen, Android would wake the app each time its refresh rate changes)
+        if (twoScreens || AppSettings.bubbleOnSecond(this) || AppSettings.gameOnSecond(this))
+            Screens.displays(this).registerDisplayListener(screenListener, android.os.Handler(mainLooper))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -360,6 +475,9 @@ class BubbleService : Service() {
         // (checked again here: only real OSRS Wiki pages open in the Wiki window, see WikiAddress)
         if (intent?.action == ACTION_OPEN_WIKI) intent.getStringExtra(EXTRA_URL)?.let { WikiAddress.safe(it) }?.let { openWikiLink(it) }
         if (intent?.action == ACTION_SYNC_SCAN_DONE) openTool(Tool.SYNC)
+        if (intent?.action == ACTION_START_AGAIN) Tool.entries.find { it.name == intent.getStringExtra(EXTRA_TOOL) }?.let {
+            if (intent.getBooleanExtra(EXTRA_OPEN, false)) openTool(it) else currentTool = it
+        }
         return START_NOT_STICKY
     }
 
@@ -467,6 +585,7 @@ class BubbleService : Service() {
                         bubble.removeCallbacks(longPress)
                     }
                     if (dragging) {
+                        windowsChanged()
                         bubbleParams.x = startX + dx.toInt()
                         bubbleParams.y = startY + dy.toInt()
                         clampBubble()   // stay on screen, so the next drag starts from where it really is
@@ -497,6 +616,13 @@ class BubbleService : Service() {
         fadeBubbleLater()
     }
 
+    // Where the bubble is on the screen (left, top, right, bottom), or null while it isn't shown
+    private fun bubbleArea(): IntArray? {
+        if (!bubble.isShown) return null
+        val at = IntArray(2)
+        bubble.getLocationOnScreen(at)
+        return intArrayOf(at[0], at[1], at[0] + bubble.width, at[1] + bubble.height)
+    }
     private fun bubbleSize() = dp(AppSettings.bubbleSizeDp(this))
 
     // Settings → Fade when not in use: the bubble turns see-through a few seconds after you last touched it
@@ -582,6 +708,7 @@ class BubbleService : Service() {
         }
         allowScreenEdges(params)
 
+        windowsChanged()
         windowManager.addView(framed, params)
         menu = framed
         menuList = scroll
@@ -693,7 +820,8 @@ class BubbleService : Service() {
 
     private fun hideMenu() {
         val wasOpen = menu != null
-        menu?.let { windowManager.removeView(it) }
+        if (wasOpen) windowsChanged()
+        menu?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }   // (the second screen may be gone)
         menu = null
         if (wasOpen) fadeBubbleLater()
     }
@@ -714,7 +842,8 @@ class BubbleService : Service() {
         // (opening the window may first do a waiting dark mode or text size change, which builds the tools again:
         // the Wiki is then built afresh on this page, see rebuildToolWindows)
         wikiLinkOpening = url
-        if (currentTool != Tool.WIKI || shownWindow == null) openTool(Tool.WIKI)
+        // (web == null with the Wiki open: Android closed its page and the window says so, see webPageGone)
+        if (currentTool != Tool.WIKI || shownWindow == null || web == null) openTool(Tool.WIKI)
         wikiLinkOpening = null
         if (wikiWeb !== web) wikiReturnIndex = -1   // (built afresh: there's no page before this one)
         wikiReturnTo = returnTo
@@ -760,11 +889,20 @@ class BubbleService : Service() {
         showToolWindow()
     }
 
+    private var settingsForTwo = false   // whether the Settings page was last made for two screens
+
     private fun showToolWindow() {
         // the phone's dark mode changed while a window was open (still waits if a puzzle guide is on screen)
         if (darkModeWaiting) applyDarkMode(fromPhone = true)
         // the tool text size changed while a guide was running: done now, unless one still is
         if (textSizeWaiting) rebuildForTextSize.run()
+        // a second screen came or went since the Settings page was made: it's made again, with its two choices or without
+        if (currentTool == Tool.SETTINGS && Screens.canChoose(this) != settingsForTwo) {
+            settingsForTwo = !settingsForTwo
+            toolParts.remove(Tool.SETTINGS)
+            toolWindows.remove(Tool.SETTINGS)
+        }
+        windowsChanged()
         val window = toolWindows.getOrPut(currentTool) { buildToolWindow(currentTool) }
         if (currentTool == Tool.GAMES) applyFrameless(window)
         if (currentTool == Tool.ZULRAH) placeResizeCorner(window)
@@ -804,7 +942,8 @@ class BubbleService : Service() {
         liftedFrom = null   // (moved up for the keyboard: it opens at its own place next time, which wasn't changed)
         notesNarrow = null  // (the same for the Notepad widened for typing)
         val wasShowing = shownWindow != null
-        shownWindow?.let { windowManager.removeView(it) }
+        if (wasShowing) windowsChanged()
+        shownWindow?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }   // (the second screen may be gone)
         shownWindow = null
         shownParams = null
         if (wasShowing) {
@@ -967,6 +1106,7 @@ class BubbleService : Service() {
         val on = place != COMPACT_OFF
         val params = shownParams ?: return
         val window = shownWindow ?: return
+        windowsChanged()
         val bar = topBarOf(window)
         val corner = resizeCornerOf(window)
         if (!on) {
@@ -1025,7 +1165,7 @@ class BubbleService : Service() {
     // Where the bubble was left, remembered separately for landscape and portrait. Saved as how far
     // across and down the screen it is, so it lands in the same spot even if the screen size changes.
     private val bubblePlace by lazy { getSharedPreferences("bubble_place", MODE_PRIVATE) }
-    private fun placeKey() = if (screenWidth() > screenHeight()) "land" else "port"
+    private fun placeKey(land: Boolean = screenWidth() > screenHeight()) = savedName(if (land) "land" else "port")
 
     private fun saveBubblePlace() {
         val size = bubbleSize()
@@ -1037,7 +1177,7 @@ class BubbleService : Service() {
     private fun restoreBubblePlace() {
         val key = placeKey()
         // not moved in this orientation yet: use where it was in the other one
-        val use = if (bubblePlace.contains("x_$key")) key else if (key == "land") "port" else "land"
+        val use = if (bubblePlace.contains("x_$key")) key else placeKey(land = screenWidth() <= screenHeight())
         if (!bubblePlace.contains("x_$use")) return   // never moved: keep the starting spot
         val size = bubbleSize()
         bubbleParams.x = (bubblePlace.getFloat("x_$use", 0f) * (screenWidth() - size)).toInt()
@@ -1202,12 +1342,12 @@ class BubbleService : Service() {
             onBack = { wikiWeb?.let { wikiBack(it) } },
             canGoBack = { wikiReturnTo != null || wikiWeb?.canGoBack() == true }
         )
-        Tool.XP_CALCULATOR -> webPage(XP_CALCULATOR_URL, XP_CALCULATOR_ZOOM_PERCENT)
-        Tool.SHOOTING_STARS -> webPage(SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
-        Tool.TEARS_OF_GUTHIX -> webPage(TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
-        Tool.PRICES -> webPage(PRICES_URL, PRICES_ZOOM_PERCENT)
+        Tool.XP_CALCULATOR -> webPage(tool, XP_CALCULATOR_URL, XP_CALCULATOR_ZOOM_PERCENT)
+        Tool.SHOOTING_STARS -> webPage(tool, SHOOTING_STARS_URL, SHOOTING_STARS_ZOOM_PERCENT)
+        Tool.TEARS_OF_GUTHIX -> webPage(tool, TEARS_OF_GUTHIX_URL, TEARS_OF_GUTHIX_ZOOM_PERCENT)
+        Tool.PRICES -> webPage(tool, PRICES_URL, PRICES_ZOOM_PERCENT)
         // (closing the window keeps it watching; tap the bubble to stop it)
-        Tool.BETTER_GE -> BetterGeTool(toolContext, windowManager, capture) { hideToolWindow() }.let { t ->
+        Tool.BETTER_GE -> BetterGeTool(toolContext, game, capture) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
         }
         Tool.DPS_CALCULATOR -> DpsTool(toolContext, capture, ::setOverlaysVisible).let { t ->
@@ -1219,20 +1359,20 @@ class BubbleService : Service() {
                 canGoBack = { web?.canGoBack() == true }
             )
         }
-        Tool.PUZZLE_BOX -> PuzzleBoxTool(toolContext, windowManager, capture, ::setOverlaysVisible) { hideToolWindow() }.let { t ->
+        Tool.PUZZLE_BOX -> PuzzleBoxTool(toolContext, game, capture, ::setOverlaysVisible) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isGuiding)
         }
         // (closing the Light Box window keeps it solving: the instructions stay on the light box; tap the bubble to
         // bring the window back, and Stop to end it)
-        Tool.LIGHT_BOX -> LightBoxTool(toolContext, windowManager, capture, ::setOverlaysVisible) { hideToolWindow() }.let { t ->
+        Tool.LIGHT_BOX -> LightBoxTool(toolContext, game, capture, ::setOverlaysVisible) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isGuiding)
         }
         Tool.INVENTORY_SETUPS -> GearLoadoutsTool(toolContext, capture, ::setWindowCompact).let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onDestroy = t::destroy, canGoBack = t::canGoBack)
         }
         Tool.ZULRAH -> ZulrahTool(toolContext).let { t -> ToolParts(t::buildView, t::goBack, heightFor = t::heightFor) }
-        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, capture, ::setOverlaysVisible, ::setWindowCompact).let { t ->
+        Tool.TOA_PUZZLES -> ToaPuzzleTool(toolContext, game, capture, ::setWindowCompact, ::bubbleArea) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, t::goBack, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching, canGoBack = t::canGoBack)
         }
@@ -1240,12 +1380,16 @@ class BubbleService : Service() {
             ToolParts(t::buildView, onBack = null, onClosed = t::onWindowClosed, onDestroy = t::destroy)
         }
         // (closing the window while it watches keeps it watching; tap the bubble to see how it's going, or to stop)
-        Tool.IDLE_NOTIFIER -> IdleNotifierTool(toolContext, windowManager, capture, ::setWindowCompact) { hideToolWindow() }.let { t ->
+        Tool.IDLE_NOTIFIER -> IdleNotifierTool(toolContext, game, capture, ::setWindowCompact) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onClosed = t::onWindowClosed, onRotated = t::onRotated, onDestroy = t::destroy,
                 isBusy = t::isWatching)
         }
+        // (closing the window keeps it watching; tap the bubble to stop it)
+        Tool.OVERLOAD -> OverloadTool(toolContext, game, capture) { hideToolWindow() }.let { t ->
+            ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
+        }
         // (closing the window keeps it watching; tap the bubble to see what it sees, or to stop)
-        Tool.MIXOLOGY -> MixologyTool(toolContext, windowManager, capture, runningTag) { hideToolWindow() }.let { t ->
+        Tool.MIXOLOGY -> MixologyTool(toolContext, game, capture, runningTag) { hideToolWindow() }.let { t ->
             ToolParts(t::buildView, onBack = null, onRotated = t::onRotated, onDestroy = t::destroy, isBusy = t::isWatching)
         }
         Tool.QUESTS -> QuestHelperTool(toolContext, openWiki = { url -> openWikiLink(url, returnTo = Tool.QUESTS) },
@@ -1272,10 +1416,10 @@ class BubbleService : Service() {
     }
 
     // A tool that's just a web page, with ◀ going back a page
-    private fun webPage(url: String, zoomPercent: Int): ToolParts {
+    private fun webPage(tool: Tool, url: String, zoomPercent: Int): ToolParts {
         var web: WebView? = null
         return ToolParts(
-            buildView = { buildWebView(url, zoomPercent).also { web = it } },
+            buildView = { buildWebView(lostPages.remove(tool) ?: url, zoomPercent).also { web = it } },
             onBack = { web?.let { if (it.canGoBack()) it.goBack() } },
             canGoBack = { web?.canGoBack() == true }
         )
@@ -1534,7 +1678,7 @@ class BubbleService : Service() {
     // for each way round (not the spot the other tools share, so moving one doesn't move the others).
     private fun isSolver(tool: Tool) = tool == Tool.LIGHT_BOX || tool == Tool.PUZZLE_BOX
     private val solverPlaces by lazy { getSharedPreferences("solver_place", MODE_PRIVATE) }
-    private fun solverKey(tool: Tool) = tool.name + if (screenWidth() > screenHeight()) "_land" else "_port"
+    private fun solverKey(tool: Tool) = savedName(tool.name + if (screenWidth() > screenHeight()) "_land" else "_port")
 
     private fun saveSolverPlace(params: WindowManager.LayoutParams) {
         val key = solverKey(currentTool)
@@ -1545,7 +1689,7 @@ class BubbleService : Service() {
     private fun sizeKey(tool: Tool): String {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // (the Zulrah Helper's sizes from before it became a thin strip are left behind)
-        return tool.name + (if (tool == Tool.ZULRAH) "_strip" else "") + if (landscape) "_land" else "_port"
+        return savedName(tool.name + (if (tool == Tool.ZULRAH) "_strip" else "") + if (landscape) "_land" else "_port")
     }
 
     // The window's height for a tool that fits its contents (the top bar and what's under it), or null
@@ -1561,6 +1705,7 @@ class BubbleService : Service() {
     // Moves the open window while it's dragged (by its top bar or its move symbol), up and down too if moveY. Not under
     // the status bar or the navigation bar while they're showing (you couldn't grab it there).
     private fun moveWindowTo(params: WindowManager.LayoutParams, x: Int, y: Int, moveY: Boolean) {
+        windowsChanged()
         val (sw, sh) = fullScreenSize(windowManager)   // (once per finger movement, both at once)
         // (a window as tall as its contents, like the two solvers, by its height on screen)
         val h = if (params.height < 0) shownWindow?.height ?: 0 else params.height
@@ -1650,6 +1795,7 @@ class BubbleService : Service() {
                     val dy = (e.rawY - downY).toInt()
                     if (abs(dx) > dp(3) || abs(dy) > dp(3)) moved = true
                     if (moved) {
+                        windowsChanged()
                         val (sw, sh) = fullScreenSize(windowManager)
                         val onRight = currentTool == Tool.ZULRAH && zulrahOnRight
                         val size = ScreenBars.resize(if (onRight) startW - dx else startW + dx, startH + dy,
@@ -1732,7 +1878,7 @@ class BubbleService : Service() {
         // so it stays clear of the light box (which opens in the middle of the game)
         if (currentTool == Tool.LIGHT_BOX || currentTool == Tool.PUZZLE_BOX) {
             val inches = if (currentTool == Tool.LIGHT_BOX) LIGHT_BOX_WIDTH_INCHES else PUZZLE_BOX_WIDTH_INCHES
-            val w = (inches * metrics.xdpi).toInt().coerceAtMost(screenW)
+            val w = ScreenChoice.windowWidth(inches, metrics.xdpi, metrics.densityDpi, screenW, screenH).coerceAtMost(screenW)
             val margin = dp(8)
             return WindowManager.LayoutParams(
                 w,
@@ -1754,7 +1900,7 @@ class BubbleService : Service() {
             currentTool == Tool.ZULRAH -> dp(ZULRAH_WIDTH_DP)
             !landscape -> (screenW * 0.9f).toInt()
             currentTool == Tool.DPS_CALCULATOR -> (screenW * DPS_WIDTH_FRACTION).toInt()
-            else -> (AppSettings.windowWidthInches(this) * metrics.xdpi).toInt()
+            else -> ScreenChoice.windowWidth(AppSettings.windowWidthInches(this), metrics.xdpi, metrics.densityDpi, screenW, screenH)
         }.coerceAtMost(screenW)
 
         var w = width
@@ -1787,7 +1933,7 @@ class BubbleService : Service() {
             // windows sit where you last dragged them. To start with they're centred, except the Notepad,
             // which starts at the top, just below the status bar (it catches touches at the very top).
             val start = if (currentTool == Tool.NOTES) notesTop else (screenH - h) / 2
-            y = (if (currentTool == Tool.ZULRAH) zulrahPrefs.getInt("dock_y", 0) else windowY ?: start).coerceIn(0, maxOf(0, screenH - h))
+            y = (if (currentTool == Tool.ZULRAH) zulrahPrefs.getInt(savedName("dock_y"), 0) else windowY ?: start).coerceIn(0, maxOf(0, screenH - h))
             allowScreenEdges(this)
         }
     }
@@ -1795,7 +1941,7 @@ class BubbleService : Service() {
     // ---------------- The Zulrah Helper: a thin strip against the left or right side of the screen ----------------
 
     private val zulrahPrefs by lazy { getSharedPreferences("zulrah", MODE_PRIVATE) }
-    private val zulrahOnRight get() = zulrahPrefs.getBoolean("dock_right", false)
+    private val zulrahOnRight get() = zulrahPrefs.getBoolean(savedName("dock_right"), false)
 
     private fun zulrahDockX(w: Int): Int {
         var left = 0
@@ -1811,7 +1957,7 @@ class BubbleService : Service() {
     private fun dockZulrah(onRight: Boolean) {
         val params = shownParams ?: return
         val window = shownWindow ?: return
-        zulrahPrefs.edit { putBoolean("dock_right", onRight).putInt("dock_y", params.y) }
+        zulrahPrefs.edit { putBoolean(savedName("dock_right"), onRight).putInt(savedName("dock_y"), params.y) }
         params.x = zulrahDockX(params.width)
         shownWantX = params.x
         shownWantY = params.y
@@ -1830,13 +1976,15 @@ class BubbleService : Service() {
         corner.scaleX = if (zulrahOnRight) -1f else 1f
     }
 
-    // Hide/show everything we draw, so it doesn't end up in screenshots
+    // Hide/show everything we draw, so it doesn't end up in screenshots. (On the other screen than the game, the bubble and
+    // its windows aren't in them.)
     private fun setOverlaysVisible(visible: Boolean) {
+        runningTag.setVisible(visible)
+        if (!game.withBubble) return
         val v = if (visible) View.VISIBLE else View.INVISIBLE
         bubble.visibility = v
         shownWindow?.visibility = v
         menu?.visibility = v
-        runningTag.setVisible(visible)
     }
 
     // ---------------- The "… Is Running" tag ----------------
@@ -1844,7 +1992,7 @@ class BubbleService : Service() {
     // A tool still reading the screen with its window closed (a puzzle guide, the Idle Notifier, Mastering Mixology,
     // Better GE) gets a line in a small tag at the top of the screen (RunningTag), so you can see it's still on. Checked when a
     // window opens or closes, and once a second while the tag shows, since a tool can stop by itself (a puzzle
-    // solved, the phone turned). The ToA Puzzle Helper never needs one: it stops watching when its window closes.
+    // solved, the phone turned). The ToA Puzzle Helper stops watching one when its window closes, but not with automatic detection on.
     private lateinit var runningTag: RunningTag   // (no window until it has something to show)
     private var runningNow = emptyList<Tool>()   // the tools the tag shows now
 
@@ -1856,7 +2004,8 @@ class BubbleService : Service() {
         val running = Tool.entries.filter { it != open && toolParts[it]?.isBusy() == true }
         if (running != runningNow || again) {
             runningNow = running
-            runningTag.show(running.map { "${runningName(it)} Is Running" }, screenWidth(), screenHeight(), bars.top)
+            val (w, h) = fullScreenSize(game.windowManager)
+            runningTag.show(running.map { "${runningName(it)} Is Running" }, w, h, if (game.withBubble) bars.top else 0)
         }
         if (running.isNotEmpty()) bubble.postDelayed(recheckRunning, RUNNING_CHECK_MS)
     }
@@ -1888,7 +2037,15 @@ class BubbleService : Service() {
             if (Palette.dark) setBackgroundColor(Palette.WINDOW)   // no white flash while a page loads
             settings.builtInZoomControls = true   // allow pinch-to-zoom
             settings.displayZoomControls = false  // hide the +/- zoom buttons
+            // On a phone short of memory, Android may close a page that's hidden before it closes the bubble or the
+            // game (the page is loaded again when its window is next opened, see webPageGone)
+            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    webPageGone(view, lowMemory = !detail.didCrash())
+                    return true   // (dealt with: without this, Android closes the whole app, bubble included)
+                }
+
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     if (url?.contains("prices.runescape.wiki") == true) view.evaluateJavascript(PASSIVE_TOUCH_JS, null)
                 }
@@ -1914,6 +2071,51 @@ class BubbleService : Service() {
         webZoom[web] = textZoomPercent
         applyTextSize(web)
         return web
+    }
+
+    // Android runs web pages in a process of their own, and closes it when the phone runs low on memory (or a page
+    // crashes it). Every page open is lost together, and this is called once for each. The page can't be used again,
+    // so its tool is put away and set up afresh, at the same page, when it's next opened. If its window is open now, it
+    // says what happened and waits for a tap: loading it again by itself could go round and round on a phone that's
+    // still short of memory.
+    // Where each lost page was. (The Wiki's goes in pendingWikiUrl, and the DPS Calculator just opens again: it
+    // remembers your gear itself.)
+    private val lostPages = mutableMapOf<Tool, String>()
+
+    private fun webPageGone(web: WebView, lowMemory: Boolean) {
+        val tool = toolWindows.entries.firstOrNull { isInside(web, it.value) }?.key
+        if (tool != null && !destroyed) {
+            // (a page that crashed isn't gone back to, or it could crash every time: the tool opens at its start)
+            val page = if (lowMemory) web.url else null
+            if (tool == Tool.WIKI) { wikiWeb = null; pendingWikiUrl = page; wikiReturnIndex = -1 }
+            else if (page != null && tool != Tool.DPS_CALCULATOR) lostPages[tool] = page
+            toolParts.remove(tool)?.let { it.onDestroy() }
+            backButtons.remove(tool)?.let { it.visibility = View.INVISIBLE }   // (nothing to go back to)
+            val window = toolWindows.remove(tool)
+            if (window != null && window === shownWindow) bodyOf(window)?.let { body ->
+                body.removeViewAt(0)   // (the tool's content; the resize corner stays above the notice)
+                body.addView(pageGoneNotice(tool, lowMemory), 0,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+        }
+        webViews.remove(web)
+        webZoom.remove(web)
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
+    }
+
+    private fun pageGoneNotice(tool: Tool, lowMemory: Boolean): View {
+        val ui = Ui(toolContext)
+        return LinearLayout(toolContext).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Palette.WINDOW)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            addView(ui.text(if (lowMemory) "Your phone ran low on memory, so Android closed this page."
+                else "This page stopped working.", 14f).apply { gravity = Gravity.CENTER })
+            addView(ui.button("Load again", Ui.ButtonStyle.GOLD) { openTool(tool) }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
     }
 
     // The page's own text size, made bigger or smaller by the Settings text size
@@ -1946,6 +2148,8 @@ class BubbleService : Service() {
                 shownParams?.let { if (compactSaved == null) stepBubbleAside(it) }   // (bigger, it may reach the window)
             }
             AppSettings.BUBBLE_FADE -> if (AppSettings.bubbleFades(this)) fadeBubbleLater() else unfadeBubble()
+            // (after this tap is done with: the Settings window it came from closes too)
+            AppSettings.BUBBLE_SCREEN, AppSettings.GAME_SCREEN -> bubble.post { checkPlaces() }
             AppSettings.WINDOW_WIDTH -> resetShownWindow()
             AppSettings.WINDOWS_RESET -> {
                 // every window back to its normal size (Settings already forgot the sizes), in the middle of the screen
@@ -2050,15 +2254,37 @@ class BubbleService : Service() {
     // ---------------- Housekeeping ----------------
 
     // Resize the window when the phone rotates
-    private var lastScreenSize = 0 to 0
+    private var lastScreenSize = Triple(0, 0, 0)
+
+    // The bubble's screen now: its size, and on a two-screen device which way round its measurements say it is (they can come a
+    // moment after the size there, and windows need both)
+    private fun screenNow(): Triple<Int, Int, Int> {
+        val (w, h) = fullScreenSize(windowManager)
+        return Triple(w, h, if (twoScreens) resources.configuration.orientation else 0)
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        phoneChanged.run()
+        // (with two screens, the bubble's own one hears of a change on its own, a little after this: looked at again then)
+        if (twoScreens) {
+            bubble.removeCallbacks(phoneChanged)
+            bubble.postDelayed(phoneChanged, SCREEN_SETTLE_MS)
+        }
+    }
+
+    // Something about the phone changed: it turned, or went dark or light
+    private val phoneChanged = Runnable {
+        if (destroyed) return@Runnable
         if (scaledResources != null) updateToolTextSize()   // (so the tools see the new orientation too)
         // the phone's dark mode, for the "Match phone" setting
         if (AppSettings.darkMode(this) == AppSettings.MATCH_PHONE) applyDarkMode(fromPhone = true)
+        screenTurned()
+    }
+
+    private fun screenTurned() {
         // only a rotation (or folding the phone) moves things; dark mode, font or language changes don't
-        val size = screenWidth() to screenHeight()
+        val size = screenNow()
         if (size == lastScreenSize) return
         lastScreenSize = size
         // the bars, read again against the new screen size (in case the strips moved before it had changed)
@@ -2066,8 +2292,10 @@ class BubbleService : Service() {
         hideMenu()
         clampBubble()
         windowManager.updateViewLayout(bubble, bubbleParams)
-        toolParts.values.forEach { it.onRotated() }
-        updateRunningTag(again = true)   // (placed for the new way round; a tool may have stopped when the phone turned)
+        if (game.withBubble) {   // (with the game on the other screen, a tool reading it carries on: gameScreenTurned)
+            toolParts.values.forEach { it.onRotated() }
+            updateRunningTag(again = true)   // (placed for the new way round; a tool may have stopped when the phone turned)
+        }
         val shrunk = compactSaved
         if (shownWindow != null && shrunk != null) {
             // a shrunk window (a ToA answer) stays shrunk in its corner; when it's done it goes back to its
@@ -2102,6 +2330,7 @@ class BubbleService : Service() {
     override fun onDestroy() {
         destroyed = true
         isRunning = false
+        Screens.displays(this).unregisterDisplayListener(screenListener)
         runningChanged?.invoke()
         textSizeHeldBy = { emptyList() }   // (lets go of this bubble)
         // close the window first, while the tools can still tidy up after it
@@ -2113,10 +2342,11 @@ class BubbleService : Service() {
         AppSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsChanged)
         capture.shutdown()
         CalculatorItems.releaseShared()
-        QuestSolverViews.forget()
-        CalculatorTool.forget()
-        windowManager.removeView(bubble)
-        barProbes.forEach { windowManager.removeView(it) }
+        if (!startingAgain) {   // (only changing screens: the sum and the puzzle answers stay)
+            QuestSolverViews.forget()
+            CalculatorTool.forget()
+        }
+        for (view in barProbes + bubble) try { windowManager.removeView(view) } catch (e: Exception) { }   // (its screen may be gone)
         webViews.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         super.onDestroy()
     }

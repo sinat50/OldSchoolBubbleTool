@@ -1,0 +1,492 @@
+{
+ "source": "quest-helper b7cd9948 (13 Dec 2026), helpers/quests/thegraveyard/TheGraveyard.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; written out for playing on a phone (December 2026)",
+ "data": {
+  "n": "The Graveyard",
+  "t": "P",
+  "d": "Master",
+  "qp": 3,
+  "r": [
+   {
+    "q": "The Fremennik Exiles"
+   },
+   {
+    "q": "Olaf's Quest"
+   },
+   {
+    "q": "Pandemonium"
+   },
+   {
+    "s": "Sailing",
+    "l": 65
+   },
+   {
+    "s": "Agility",
+    "l": 65
+   },
+   {
+    "s": "Woodcutting",
+    "l": 56
+   },
+   {
+    "s": "Fletching",
+    "l": 54
+   }
+  ],
+  "e": [
+   "Skeleton minions (lvl 65, lvl 76)",
+   "Skeleton captains (lvl 113, lvl 128)",
+   "Ræun (lvl 376)"
+  ]
+ },
+ "guide": {
+  "n": "The Graveyard",
+  "items": [
+   "Parchment from Olaf's Quest (or a spade to get it again)",
+   "Knife",
+   "Chisel or hammer",
+   "Arctic pine logs (7)",
+   "Soul rune (21)",
+   "Any axe (obtainable during the quest)",
+   "Spyglass (obtainable during the quest)",
+   "Coins (5000), or your own boat with an eternal brazier (78 Sailing)",
+   "A talisman or tiara for any altar that works (see \"Making the stakes\")",
+   "Combat gear",
+   "Food",
+   "Prayer potions"
+  ],
+  "rec": [
+   "Spade",
+   "Any teleport to escape",
+   "Teleports to Rellekka",
+   "Ring of dueling (Emir's Arena, for the Fire Altar)",
+   "Slash weapon"
+  ],
+  "enemies": [
+   "Skeleton minions (lvl 65, lvl 76)",
+   "Skeleton captains (lvl 113, lvl 128)",
+   "Ræun (lvl 376)"
+  ],
+  "rewards": [
+   "3 Quest points",
+   "35,000 Sailing XP",
+   "35,000 Agility XP",
+   "15,000 Runecraft XP",
+   "10,000 Fletching XP",
+   "2 x Salt-crusted lamps (75,000 XP each in Attack, Strength, Defence, Hitpoints or Prayer)",
+   "Access to The Graveyard island and its Agility course, the Prison of Ræun"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Check your bank for the parchment from Olaf's Quest and take it with you. Talk to Olaf Hradson north-east of Rellekka, by fairy ring DKS.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Parchment"
+      ]
+     },
+     {
+      "t": "Only if you don't have the parchment: dig next to the windswept tree, up the hill east of Olaf. Go through the Brine Rat Cavern: search the picture wall in the north room, open the gate and cross the walkway to the shipwreck. With a free inventory slot, open the chest. Then talk to Olaf again.",
+      "i": [
+       "Spade"
+      ]
+     },
+     {
+      "t": "Talk to Volf Olafson by the helmet shop in Rellekka, just north of the longhall. Your own boat needs an eternal brazier (78 Sailing), or Volf won't come aboard: then choose \"I have one that should be able to.\" Otherwise pay 5,000 coins for his boat with the options below.",
+      "s": [
+       "I don't think I have one that can, no.",
+       "Yes."
+      ],
+      "i": [
+       "Parchment",
+       "Coins (5000)"
+      ]
+     }
+    ],
+    "i": [
+     "Parchment"
+    ],
+    "r": [
+     "Spade"
+    ]
+   },
+   {
+    "n": "The first visit",
+    "st": [
+     {
+      "t": "Bring combat gear and food. On Volf's boat: talk to him again and choose Yes to board. On your own boat: board it at the Rellekka docks and he joins you there.",
+      "s": [
+       "Yes"
+      ],
+      "i": [
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Sail north-east to The Graveyard, the broken-up islands just west of Weiss, and dock there. Stay clear of the krakens."
+     },
+     {
+      "t": "If you have no axe, search the crate north of the dock for a bronze axe.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Any axe"
+      ]
+     },
+     {
+      "t": "Chop the prow blocking the way to the east.",
+      "i": [
+       "Any axe"
+      ]
+     },
+     {
+      "t": "Talk to Volf."
+     },
+     {
+      "t": "Go through the gap you made and open the chest to the east for the captain's log. It's stuck shut for now."
+     },
+     {
+      "t": "Give the log to Volf. You may have to talk to him twice.",
+      "s": [
+       "Talk about the Graveyard."
+      ],
+      "i": [
+       "Captain's log"
+      ]
+     },
+     {
+      "t": "You need a spyglass. If you came on Volf's boat, he gives you one when you give him the log. If you sailed your own boat, take one from its cargo hold.",
+      "i": [
+       "Spyglass"
+      ]
+     },
+     {
+      "t": "Climb the mast near the dock. When you come down, skeletons attack.",
+      "i": [
+       "Spyglass"
+      ]
+     },
+     {
+      "t": "Turn on Protect from Melee and kill the skeleton minions, the ones with bows first. After a few kills you escape to Rellekka. The captains can't be attacked yet.",
+      "i": [
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     }
+    ],
+    "i": [
+     "Coins (5000)",
+     "Any axe",
+     "Spyglass",
+     "Combat gear",
+     "Food",
+     "Prayer potions"
+    ],
+    "c": 1,
+    "e": [
+     "Skeleton minions (lvl 65, lvl 76)"
+    ]
+   },
+   {
+    "n": "Making the stakes",
+    "st": [
+     {
+      "t": "Talk to Brundt the Chieftain in the Rellekka longhall.",
+      "s": [
+       "Ask about Weissmere."
+      ]
+     },
+     {
+      "t": "Read the captain's log.",
+      "i": [
+       "Captain's log"
+      ]
+     },
+     {
+      "t": "Talk to Brundt again. He also gives you a new log if you lose yours.",
+      "s": [
+       "Ask about Weissmere."
+      ],
+      "i": [
+       "Captain's log"
+      ]
+     },
+     {
+      "t": "Talk to Fossegrimen at the shrine on the small peninsula south-west of Rellekka. Ask her how to stop Ræun, then ask her to enchant the log.",
+      "s": [
+       "Ask about Weissmere.",
+       "So how do I stop Ræun?",
+       "Can you enchant the logbook?"
+      ],
+      "i": [
+       "Captain's log"
+      ]
+     },
+     {
+      "t": "Use a knife on the arctic pine logs to make 7 stakes, with the captain's log in your inventory.",
+      "i": [
+       "Knife",
+       "Arctic pine logs (7)",
+       "Captain's log"
+      ]
+     },
+     {
+      "t": "Use a chisel or hammer on the soul runes to make 21 soul essence (3 for each stake). Don't break up more runes than that.",
+      "i": [
+       "Chisel or hammer",
+       "Soul rune (21)"
+      ]
+     },
+     {
+      "t": "Go into a rune altar and tap the stakes to infuse them. The Fire Altar is close to the Emir's Arena teleport of a ring of dueling, and the Astral Altar needs no talisman. Kourend's Blood and Soul Altars and the Ourania Altar don't work.",
+      "i": [
+       "Arctic pine stake (7)",
+       "Soul essence (21)",
+       "The altar's talisman or tiara"
+      ]
+     },
+     {
+      "t": "Tap an infused stake to enchant it with the log, and do all 7. Each one may damage or poison you, or drain your stats or run energy, and it can kill you. Keep your health up and wait a little between stakes. Fossegrimen warns you after you start.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Captain's log",
+       "Infused arctic pine stake (7)",
+       "Food"
+      ]
+     },
+     {
+      "t": "Tell Brundt what you learned. After the scene at the grave, talk to him again with all 7 binding stakes.",
+      "s": [
+       "What do you mean?",
+       "Ask about Weissmere."
+      ],
+      "i": [
+       "Binding stake (7)"
+      ]
+     }
+    ],
+    "i": [
+     "Arctic pine logs (7)",
+     "Soul rune (21)",
+     "Chisel or hammer",
+     "Knife",
+     "A talisman or tiara for the altar",
+     "Food"
+    ],
+    "tr": [
+     "Ring of dueling (Emir's Arena, for the Fire Altar)"
+    ]
+   },
+   {
+    "n": "Three stakes outside",
+    "st": [
+     {
+      "t": "Talk to the Fremennik warrior at the end of the longest dock in Rellekka to sail back. Once a fight there starts, the only way out is to teleport.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Binding stake (7)",
+       "Any axe",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "If you have no axe, take a bronze axe from the crate near the dock. It opens a shortcut later.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Any axe"
+      ]
+     },
+     {
+      "t": "At each Echo of Ræun, use Protect from Melee and kill the skeleton captain: the other skeletons then die too. Then plant a stake in the echo. For the first one, go north from the dock, jumping from wreck to wreck.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Second stake: go east over the wrecks and rocks, and across the fallen mast. Kill the captain and plant the stake at the far north-east end.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Third stake: go south along the east side to the wreck in the south-east. Kill the captain and plant the stake. Barrels on the way hold some cooked tuna and swordfish.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Open the shortcut: follow the wrecks west, then north to the cave entrance in the middle, but don't go in yet. Carry on north-west to the damaged prow near the dock and chop it down. Now you can get from the dock to the cave quickly.",
+      "i": [
+       "Any axe"
+      ]
+     }
+    ],
+    "i": [
+     "Binding stake (7)",
+     "Any axe",
+     "Combat gear",
+     "Food",
+     "Prayer potions"
+    ],
+    "r": [
+     "Any teleport to escape"
+    ],
+    "c": 1,
+    "e": [
+     "Skeleton captains (lvl 113, lvl 128)"
+    ]
+   },
+   {
+    "n": "Three stakes in the cave",
+    "st": [
+     {
+      "t": "Go back to the cave entrance in the middle of the island and enter. The cave is an Agility course."
+     },
+     {
+      "t": "Fourth stake: right after you come in, jump the gap to the right. Kill the skeleton captain and plant the stake. Don't leave items on the ground here: they vanish when you plant a stake.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Go back to the course and follow it to the floating debris. Step only on the lighter rafts. The darker single planks tip you off and you start that part again."
+     },
+     {
+      "t": "Fifth stake: right after that first stretch of debris, jump the gap to the right instead of going left through the ship wrecks. Kill the captain and plant the stake.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Sixth stake: go back and carry on along the course to the echo in the west of the cave. Kill the captain and plant the stake.",
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Finish the course until you're on the ledge above Ræun's arena."
+     }
+    ],
+    "i": [
+     "Binding stake (4)",
+     "Combat gear",
+     "Food",
+     "Prayer potions"
+    ],
+    "c": 1,
+    "e": [
+     "Skeleton captains (lvl 113, lvl 128)"
+    ]
+   },
+   {
+    "n": "Ræun",
+    "st": [
+     {
+      "t": "Eat and drink first. Jump down and plant the last stake to start the fight. If you leave or die, the warrior on the Rellekka dock takes you back, and you inspect the stake to fight again.",
+      "s": [
+       "Yes."
+      ],
+      "i": [
+       "Binding stake",
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     },
+     {
+      "t": "Keep Protect from Melee on and your health high. When Ræun screams and the floor around her glows, step at least one tile away and use Protect from Magic until it hits, then switch back."
+     },
+     {
+      "t": "When chains hold you, hit a chained Fremennik warrior at once to free him: you take extra damage until one is free. Free all three and they fight Ræun for you. Slash weapons hit the chains hardest. Hit the chains again before they fill up, or the warriors get trapped again."
+     },
+     {
+      "t": "When all the warriors are free, she sometimes spins on the spot: step behind her."
+     },
+     {
+      "t": "Below about 40% health, rifts open under you: move off them at once. Now mostly dodge, and let the warriors finish her. Salve amulets and Crumble Undead don't work on her.",
+      "i": [
+       "Combat gear",
+       "Food",
+       "Prayer potions"
+      ]
+     }
+    ],
+    "i": [
+     "Binding stake",
+     "Combat gear",
+     "Food",
+     "Prayer potions"
+    ],
+    "c": 1,
+    "e": [
+     "Ræun (lvl 376)"
+    ]
+   },
+   {
+    "n": "Finishing up",
+    "st": [
+     {
+      "t": "Leave the cave and talk to the Fremennik warrior on the dock to sail back to Rellekka, or teleport. Then talk to Brundt in the longhall.",
+      "s": [
+       "Ask about Weissmere."
+      ]
+     },
+     {
+      "t": "Talk to Olaf the Bard, north-east of the longhall, and ask for a song."
+     },
+     {
+      "t": "Talk to Brundt again to start the feast.",
+      "s": [
+       "Ask about Weissmere."
+      ]
+     },
+     {
+      "t": "You wake up in a snowy place. Run north to the far end and free Ræun. You can talk to Volf, Olaf and Brundt on the way, but you don't have to."
+     },
+     {
+      "t": "Talk to Brundt to finish the quest.",
+      "s": [
+       "Ask about Weissmere."
+      ]
+     },
+     {
+      "t": "Talk to Brundt once more for your 2 lamps."
+     }
+    ]
+   }
+  ]
+ }
+}

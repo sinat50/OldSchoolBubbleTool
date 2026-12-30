@@ -1,10 +1,10 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): steps to make the nettle tea; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Skippy and the Mogres",
   "items": [
    "Bucket of water",
-   "Nettle tea",
+   "Nettle tea (or gloves, nettles and a bowl of water to make it)",
    "Bucket of milk",
    "Chocolate dust",
    "Snape grass"
@@ -16,6 +16,35 @@
    "Ability to receive Mogres as a Slayer task"
   ],
   "sec": [
+   {
+    "n": "Make nettle tea",
+    "st": [
+     {
+      "t": "Skip this section if you already have nettle tea. It can't be traded. Otherwise put on any gloves and pick some nettles, south of the Draynor Village jail or by the yew trees in Edgeville, where leather gloves lie on the ground too. Pick a few in case the tea boils over.",
+      "i": [
+       "Gloves"
+      ]
+     },
+     {
+      "t": "Use the nettles on a bowl of water. Make a few for the same reason.",
+      "i": [
+       "Nettles",
+       "Bowl of water"
+      ]
+     },
+     {
+      "t": "Cook the nettle-water on a fire or range to make nettle tea. There's a range in the house next to Skippy.",
+      "i": [
+       "Nettle-water"
+      ]
+     }
+    ],
+    "i": [
+     "Gloves",
+     "Bowl of water"
+    ],
+    "c": 0
+   },
    {
     "n": "Help Skippy",
     "st": [
@@ -29,7 +58,7 @@
       ]
      },
      {
-      "t": "Talk to Skippy.",
+      "t": "Use the nettle tea on Skippy. Don't just tap the tea, or you drink it.",
       "i": [
        "Nettle tea"
       ]

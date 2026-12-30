@@ -35,7 +35,8 @@ class MixologyStationLooksTest {
 
     private fun load(path: String): Shot? {
         val file = File(dir, path)
-        if (!file.isFile) return null
+        if (!dir.isDirectory) return null       // (a computer without the pictures; with the folder there, a missing one is a mistake)
+        assertTrue("$path is missing", file.isFile)
         val image = ImageIO.read(file)
         val data = IntArray(image.width * image.height)
         image.getRGB(0, 0, image.width, image.height, data, 0, image.width)

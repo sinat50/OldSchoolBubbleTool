@@ -7,9 +7,11 @@ package com.sinat.osrsbubbletool
 object SyncTables {
     val QUEST_IDS: Map<String, Int> = mapOf(
         "A Kingdom Divided" to 81,
+        "A New Leaf" to 13708,
         "A Night at the Theatre" to 104,
         "A Porcine of Interest" to 110,
         "A Ruff Situation" to 16971,
+        "A Shell of a Friend" to 17315,
         "A Soul's Bane" to 138,
         "A Tail of Two Cats" to 142,
         "A Taste of Hope" to 144,
@@ -96,6 +98,7 @@ object SyncTables {
         "Goblin Diplomacy" to 64,
         "The Golem" to 65,
         "The Grand Tree" to 66,
+        "The Graveyard" to 17328,
         "The Great Brain Robbery" to 67,
         "Grim Tales" to 68,
         "The Hand in the Sand" to 69,
@@ -154,6 +157,7 @@ object SyncTables {
         "The Queen of Thieves" to 113,
         "Rag and Bone Man I" to 114,
         "Rag and Bone Man II" to 115,
+        "Rag and Bone Man III" to 13730,
         "Ratcatchers" to 116,
         "Recipe for Disaster" to 117,
         "Recruitment Drive" to 118,

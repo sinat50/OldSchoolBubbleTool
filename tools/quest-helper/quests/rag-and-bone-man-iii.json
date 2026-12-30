@@ -1,0 +1,258 @@
+{
+ "source": "quest-helper b7cd9948 (13 Dec 2026), helpers/quests/ragandbonemaniii/RagAndBoneManIII.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; written out for playing on a phone (December 2026)",
+ "data": {
+  "n": "Rag and Bone Man III",
+  "t": "P",
+  "d": "Experienced",
+  "qp": 3,
+  "r": [
+   {
+    "q": "Rag and Bone Man II"
+   },
+   {
+    "q": "Dragon Slayer I"
+   },
+   {
+    "q": "The Great Brain Robbery"
+   },
+   {
+    "q": "Defender of Varrock"
+   },
+   {
+    "q": "Tower of Life"
+   },
+   {
+    "q": "A Soul's Bane"
+   },
+   {
+    "s": "Slayer",
+    "l": 58
+   }
+  ],
+  "e": [
+   "Ancient Banshee (lvl 113)",
+   "Skeletal Horror (lvl 220)"
+  ]
+ },
+ "guide": {
+  "n": "Rag and Bone Man III",
+  "items": [
+   "Combat gear",
+   "Food"
+  ],
+  "rec": [
+   "Earmuffs or slayer helmet (earmuffs obtainable during the quest)"
+  ],
+  "enemies": [
+   "Ancient Banshee (lvl 113)",
+   "Skeletal Horror (lvl 220)"
+  ],
+  "rewards": [
+   "3 Quest points",
+   "10,000 Prayer XP (magic lamp)",
+   "10,000 Slayer XP (magic lamp)",
+   "The Odd Old Man can upgrade your bonesack to a heavy bonesack"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Talk to the Odd Old Man in Silvarea, north-east of Varrock, on the path to Paterdomus.",
+      "s": [
+       "I'm guessing those displays are about done now?",
+       "Yes."
+      ]
+     },
+     {
+      "t": "You only need any 2 different bones from his list, not all 30, and you don't have to polish them. The easiest are a cow and a chicken in Lumbridge. Armoured zombies are closest, just round the mountain from him. Pick up the special bone each one drops."
+     },
+     {
+      "t": "Put on your combat gear and bring food for later, then go back to the Odd Old Man. He \"kills\" you. This death is safe, for hardcore accounts too, and you get your items back later. Don't bring a pet cat: it would be lost.",
+      "s": [
+       "I've had enough of collecting bones!"
+      ],
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     }
+    ],
+    "i": [
+     "Combat gear",
+     "Food"
+    ],
+    "r": [
+     "Earmuffs or slayer helmet"
+    ]
+   },
+   {
+    "n": "The loop: first time",
+    "st": [
+     {
+      "t": "Now you go round a loop of odd places a few times, without your items. Don't teleport out: if you do leave, talk to the Odd Old Man to be sent back. First, talk to Death."
+     },
+     {
+      "t": "In the empty void, wait about 30 seconds until Romeo appears, then talk to him."
+     },
+     {
+      "t": "On Tutorial Island, talk to the Gielinor Guide, then go through the door and talk to the Survival Expert."
+     },
+     {
+      "t": "Tap the fishing spot to try to catch shrimp with your hands. If you aren't moved on, talk to the Survival Expert again."
+     },
+     {
+      "t": "In Camdozaal, kill the 3 Lost Souls attacking King Roald, then talk to him."
+     },
+     {
+      "t": "In the Wizards' Tower basement, talk to Archmage Sedridor, make his bed, then talk to him again."
+     },
+     {
+      "t": "Tolna's three heads attack you and you can't hurt them yet. Let them kill you. This death is safe too."
+     }
+    ]
+   },
+   {
+    "n": "The loop: second time",
+    "st": [
+     {
+      "t": "Do it all again: Death, Romeo, the Gielinor Guide, the Survival Expert, the shrimp, then King Roald."
+     },
+     {
+      "t": "In the Wizards' Tower basement, before you go to Sedridor, talk to Wizard Traiborn in the room to the east. If he isn't there, finish this round as before and look again next time."
+     },
+     {
+      "t": "Then talk to Archmage Sedridor, make his bed, talk to him again, and let Tolna's heads kill you."
+     }
+    ]
+   },
+   {
+    "n": "The loop: breaking out",
+    "st": [
+     {
+      "t": "Talk to Death, Romeo and the Gielinor Guide. This time the guide sends you straight to Camdozaal."
+     },
+     {
+      "t": "Before you help the king, run west and then south to Wizard Traiborn, near the lake, and talk to him."
+     },
+     {
+      "t": "Go back, kill the 3 Lost Souls and talk to King Roald."
+     },
+     {
+      "t": "Talk to Archmage Sedridor to start a fight, and kill him (he's level 7). If he still only wants his bed made, make it, let Tolna's heads kill you, and try again on the next time round."
+     },
+     {
+      "t": "Pick up Sedridor's staff from the floor and equip it.",
+      "i": [
+       "Sedridor's staff"
+      ]
+     },
+     {
+      "t": "Talk to Wizard Traiborn in the room to the east.",
+      "i": [
+       "Sedridor's staff"
+      ]
+     },
+     {
+      "t": "Kill Tolna's three heads by hitting them with Sedridor's staff. If your staff was set to autocast a spell, change to a melee attack style first.",
+      "i": [
+       "Sedridor's staff"
+      ]
+     },
+     {
+      "t": "Talk to Tolna, then jump into the pit the heads came out of. You wake up in an old asylum, with your items back."
+     }
+    ]
+   },
+   {
+    "n": "The gatestones",
+    "st": [
+     {
+      "t": "Aggressive shades roam here. If you need better gear or food, you can teleport out: the Odd Old Man sends you back. When ready, talk to the Horrifying Creature in the north-west room.",
+      "s": [
+       "What am I meant to be doing?"
+      ],
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "First gatestone: destroy it in the north-east corner of the creature's room."
+     },
+     {
+      "t": "Search the desk in the west of the same room for an asylum key, and earmuffs if you have none.",
+      "i": [
+       "Asylum key"
+      ]
+     },
+     {
+      "t": "Second gatestone: go through the gate to the south and find the long hallway in the south-west with purple shadows on the floor. Turn run off and cross it west, a few tiles at a time. A shadow hits you for 4 to 6 and sends you back to the start of the hallway. Destroy the gatestone at the far end."
+     },
+     {
+      "t": "Third gatestone: go east through the gate, to the locked gate in the south-east. Its code is 3118 (the patient number in the notes in the desk nearby). Unlock it and destroy the gatestone inside."
+     },
+     {
+      "t": "Fourth gatestone: put on earmuffs or a slayer helmet, then go north, using the asylum key on the gate if it's locked, and kill the Ancient Banshee (level 113). Protect from Melee stops her damage, but her special attack turns your prayer off: turn it back on.",
+      "i": [
+       "Earmuffs or slayer helmet",
+       "Asylum key",
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "Destroy the fourth gatestone, in the banshee's room."
+     }
+    ],
+    "i": [
+     "Combat gear",
+     "Food"
+    ],
+    "r": [
+     "Earmuffs or slayer helmet"
+    ],
+    "c": 1,
+    "e": [
+     "Ancient Banshee (lvl 113)"
+    ]
+   },
+   {
+    "n": "The Skeletal Horror",
+    "st": [
+     {
+      "t": "Go back to the Horrifying Creature and talk to it.",
+      "s": [
+       "I've destroyed the gatestones."
+      ]
+     },
+     {
+      "t": "Go through the gate east of it and climb down the stairs, ready for a fight.",
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "Kill the Skeletal Horror (level 220). Keep Protect from Melee on: it blocks the horror's melee and its skeletal hands. Kill the hands and the shadow rifts as soon as they appear, and don't stand close to a rift. It sometimes uses magic: switch to Protect from Magic just before it hits if you can.",
+      "i": [
+       "Combat gear",
+       "Food"
+      ]
+     },
+     {
+      "t": "Talk to the Odd Old Man in Silvarea to finish the quest, if it doesn't take you back to him by itself."
+     }
+    ],
+    "i": [
+     "Combat gear",
+     "Food"
+    ],
+    "c": 1,
+    "e": [
+     "Skeletal Horror (lvl 220)"
+    ]
+   }
+  ]
+ }
+}

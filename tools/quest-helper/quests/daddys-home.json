@@ -1,10 +1,10 @@
 {
- "source": "Quest Helper files it under miniquests, but the game and the OSRS Wiki count it as a members' quest (Novice, no quest points; Quests/List, November 2026), so only its type and difficulty are changed here. Its guide is unchanged.",
+ "source": "Quest Helper plugin; a members' quest (Novice) in the game and on the OSRS Wiki, worth 1 quest point since 3 November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): quest point and Marlo's last chat line; checked against the OSRS Wiki, December 2026",
  "data": {
   "n": "Daddy's Home",
   "t": "P",
   "d": "Novice",
-  "qp": 0,
+  "qp": 1,
   "r": []
  },
  "guide": {
@@ -22,6 +22,7 @@
   ],
   "enemies": [],
   "rewards": [
+   "1 Quest point",
    "400 Construction XP",
    "25 x Planks",
    "10 x Oak Planks",
@@ -41,7 +42,8 @@
       "s": [
        "What kind of favour do you want me to do?",
        "Tell me more about the job.",
-       "Tell me where he lives, and I'll do the job."
+       "Tell me where he lives, and I'll do the job.",
+       "Yes."
       ]
      },
      {

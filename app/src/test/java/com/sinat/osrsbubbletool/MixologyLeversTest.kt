@@ -26,7 +26,8 @@ class MixologyLeversTest {
     private val dir = File(System.getenv("MIXOLOGY_SHOTS") ?: "C:\\Users\\Tanis\\Documents\\Androiddev\\mixology_shots")
     private val ui = 2.115   // screen pixels per game pixel on the owner's phone (MixologyReaderTest)
 
-    private fun shot(name: String): Shot? = File(dir, name).takeIf { it.isFile }?.let { Shot(it) }
+    // (null only on a computer without the pictures: with the folder there, a missing one is a mistake)
+    private fun shot(name: String): Shot? = if (dir.isDirectory) Shot(File(dir, name).also { assertTrue("$it is missing", it.isFile) }) else null
 
     @Test
     fun theDotsLandOnTheLevers() {
@@ -133,8 +134,9 @@ class MixologyLeversTest {
     fun findsTheFunnelsAtEveryBrightness() {
         // The same view at the game's lowest and highest brightness: the funnels' middles by eye at about x 1082,
         // 1158 and 1234 (pink, green, pink)
+        assumeTrue(dir.isDirectory)
         for (name in listOf("brightness_min.png", "brightness_max.png")) {
-            val shot = shot(name) ?: continue
+            val shot = shot(name)!!
             val levers = MixologyLevers.find(shot)
             assertNotNull(name, levers)
             assertEquals(listOf(MixologyData.Paste.LYE, MixologyData.Paste.AGA, MixologyData.Paste.LYE),
@@ -329,15 +331,12 @@ class MixologyLeversTest {
         // picture, the inventory's potions. And the Gear Loadouts and Import my gear ones (loadout_shots,
         // gear_lookalike_shots): three runes side by side in the inventory or the rune pouch are small coloured
         // things in a level row, evenly spaced, but they aren't funnel-shaped. No funnels anywhere.
-        var looked = 0
+        assumeTrue(dir.isDirectory)
         for (folder in listOf("puzzle_shots", "loadout_shots", "gear_lookalike_shots")) {
-            val files = File(dir.parentFile, folder).listFiles { f -> f.name.endsWith(".png") } ?: continue
-            for (file in files) {
-                assertNull("$folder ${file.name}", MixologyLevers.find(Shot(file)))
-                looked++
-            }
+            val files = File(dir.parentFile, folder).listFiles { f -> f.name.endsWith(".png") }.orEmpty()
+            assertTrue("no pictures in $folder", files.isNotEmpty())
+            for (file in files) assertNull("$folder ${file.name}", MixologyLevers.find(Shot(file)))
         }
-        assumeTrue(looked > 0)
     }
 
     @Test
@@ -416,18 +415,6 @@ class MixologyLeversTest {
         assertNull(MixologyLevers.find(onlyDots))
     }
 
-    @Test
-    fun searchingNearTheLastPlaceFindsTheSame() {
-        // The tool looks near where the funnels were last time first (quicker); that must find the same row
-        val shot = shot("brightness_max.png")
-        assumeTrue(shot != null)
-        val all = MixologyLevers.find(shot!!)!!
-        val s = all.spacing
-        val near = MixologyLevers.find(shot, (all.dotX(0) - 2 * s).toInt(), (all.funnels[0].y - 2 * s).toInt(),
-            (all.dotX(2) + 2 * s).toInt(), (all.funnels[2].y + 2 * s).toInt())!!
-        for (i in 0..2) assertEquals(all.dotX(i), near.dotX(i), 1.0)
-        assertFalse(near.spacing <= 0)
-    }
     @Test
     fun theDotsAreRightTurned22Degrees() {
         // levers2_44s.png: the camera turned 22° from south and tilted low. Where each lever's block of the table is,

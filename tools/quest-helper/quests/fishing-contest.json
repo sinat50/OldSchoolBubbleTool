@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder fishingcontest; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder fishingcontest; locations and wording checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): the fishing pass; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Fishing Contest",
   "items": [
@@ -25,7 +25,7 @@
     "n": "Fishing Contest",
     "st": [
      {
-      "t": "Talk to Vestri just north of Catherby.",
+      "t": "Talk to Vestri just north of Catherby. You get a fishing pass. If you lose it, ask Vestri for another.",
       "s": [
        "I was wondering what was down those stairs?",
        "Why not?",
@@ -50,6 +50,9 @@
        "Ranging Guild",
        "Can I buy one of your fishing rods?",
        "Very fair, I'll buy that rod!"
+      ],
+      "i": [
+       "Fishing pass"
       ]
      },
      {

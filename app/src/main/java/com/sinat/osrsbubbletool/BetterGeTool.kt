@@ -10,7 +10,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import java.util.concurrent.Executors
@@ -25,16 +24,18 @@ import kotlin.math.roundToInt
 // Its window is just Start and Stop. The plan: .scratch/better-ge/spec.md.
 class BetterGeTool(
     private val context: Context,
-    private val windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     private val hideWindow: () -> Unit
 ) {
+    private val windowManager = game.windowManager
+
     companion object {
         const val LOOK_MS = 500L           // the GE window is open: two looks a second, so the prices follow the item
         const val SEARCH_MS = 1_000L       // no GE window just now: one look a second
-        const val AWAY_MS = 2_000L         // none for a while: one look every 2 seconds, the capture resting in between
+        const val AWAY_MS = 2_000L         // none for a while: one look every 2 seconds
         const val AWAY_AFTER_MS = 10_000L  // ...once there's been none for this long
-        const val WAKE_AHEAD_MS = 200L     // the capture starts again this long before a look after resting
+        const val WAKE_AHEAD_MS = 200L     // the capture rests between looks, and starts again this long before the next
         const val RETRY_MS = 100L          // no fresh picture just after waking: try again this much later,
         const val RETRIES = 3              // at most this many times
         const val GONE_MS = 1_500L         // the window not seen for this long: the prices go (one odd look keeps them)
@@ -67,7 +68,7 @@ class BetterGeTool(
         GeReader.Catalog(items, letters)
     }
 
-    private val overlay: BetterGeOverlay = BetterGeOverlay(context, windowManager,
+    private val overlay: BetterGeOverlay = BetterGeOverlay(game.context, windowManager,
         onOpenGraph = { openBig() }, onSpan = { s -> bigSpan = s; openBig() }, onCloseGraph = { overlay.hideBig() })
 
     private var running = false
@@ -218,7 +219,7 @@ class BetterGeTool(
         worker = null
         handler.removeCallbacks(lookRunnable)
         handler.removeCallbacks(wakeRunnable)
-        if (resting) { capture.wake(); resting = false }   // (leave it as other tools expect it)
+        if (resting) { capture.wake(this); resting = false }   // (leave it as other tools expect it)
         overlay.hideAll()
         forget()
         note = message
@@ -258,7 +259,6 @@ class BetterGeTool(
     private inner class Worker {
         val thread = HandlerThread("Better GE looks", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         val handler = Handler(thread.looper)
-        val store = ScreenCapturer.FrameStore()
         var last: GeReader.Window? = null     // worker thread only: where the window was
         var fingerprint = 0L                  // ...and what was written where the name is, and what it read as
         var lastName: String? = null
@@ -268,7 +268,7 @@ class BetterGeTool(
         fun quit() { thread.quitSafely() }
 
         // One look at a copied screen. `wantLayout`: also measure where the prices can go.
-        fun look(frame: ScreenCapturer.Frame, wantLayout: Boolean): Seen {
+        fun look(frame: ScreenPicture, wantLayout: Boolean): Seen {
             val cat = catalog
             val w = GeReader.findWindow(frame, cat.letters, last)
             last = w
@@ -307,14 +307,14 @@ class BetterGeTool(
             return
         }
         if (w.busy) return   // (the look under way times the next one)
-        val frame = capture.copy(w.store)
+        val frame = capture.take()
         if (frame == null) { afterLook(false); return }
         val wantLayout = layout == null
         val gen = generation
         w.busy = true
         w.handler.post {
             // (an odd picture that trips the reader: skip this look rather than crash)
-            val seen = try { w.look(frame, wantLayout) } catch (e: RuntimeException) { null }
+            val seen = try { w.look(frame, wantLayout) } catch (e: RuntimeException) { null } finally { capture.done(frame) }
             handler.post {
                 if (worker !== w) return@post
                 w.busy = false
@@ -411,26 +411,23 @@ class BetterGeTool(
     private fun afterLook(looked: Boolean) {
         if (!running || destroyed) return
         val now = SystemClock.uptimeMillis()
-        val away = now - windowSeenAt > AWAY_AFTER_MS
         if (!looked && resting && retries < RETRIES) {
             retries++
             handler.postDelayed(lookRunnable, RETRY_MS)
             return
         }
         retries = 0
-        if (away) {
-            capture.rest()
-            resting = true
-            handler.postDelayed(wakeRunnable, AWAY_MS - WAKE_AHEAD_MS)
-            handler.postDelayed(lookRunnable, AWAY_MS)
-        } else {
-            if (resting) { capture.wake(); resting = false }
-            handler.postDelayed(lookRunnable, if (window != null) LOOK_MS else SEARCH_MS)
-        }
+        val gap = if (now - windowSeenAt > AWAY_AFTER_MS) AWAY_MS else if (window != null) LOOK_MS else SEARCH_MS
+        // Battery: Android stops copying the screen between looks, even half a second apart. That copying was most of what this tool cost
+        // (about a third less battery in all, on a Galaxy S24, December 2026).
+        capture.rest(this)
+        resting = true
+        handler.postDelayed(wakeRunnable, gap - WAKE_AHEAD_MS)
+        handler.postDelayed(lookRunnable, gap)
     }
 
     private val wakeRunnable = Runnable {
-        if (running && !destroyed && !capture.gameHidden && screenOn()) capture.wake()
+        if (running && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this)
     }
 
     private fun screenOn() = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true

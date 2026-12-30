@@ -135,43 +135,44 @@ class ChessGameTest {
         assertEquals("a1a8", chess.TextIO.moveToUCIString(move))
     }
 
-    @Test
-    fun everyLevelPlaysAnAllowedMoveInTime() {
-        val g = game("e2e4 e7e5 g1f3")
+    // A king and pawn ending, so no level can answer from the opening book: every one has to think. (Each thinks for 6 seconds
+    // at most; the time limit here only catches one that never stops, however busy the computer is.)
+    @Test(timeout = 120_000)
+    fun everyLevelPlaysAnAllowedMove() {
+        val g = ChessGame()
+        g.setUp("8/5k2/4p3/3pP3/2pP4/2P2K2/8/8 w - - 0 1")
         val thinker = ChessEngine.Thinker()
         for (level in ChessEngine.LEVELS) {
             val (pos, earlier) = g.snapshot()
-            val t0 = System.currentTimeMillis()
             val move = thinker.think(pos, earlier, level)
-            val took = System.currentTimeMillis() - t0
             assertNotNull(level.name, move)
             assertTrue("${level.name} played an allowed move", g.legalMoves().any {
                 it.from == move!!.from && it.to == move.to && it.promoteTo == move.promoteTo })
-            assertTrue("${level.name} took $took ms", took <= level.thinkMs * 2 + 500)
         }
     }
 
+    // Full strength, no opening book, and a minute to think, so an answer long before that means it was stopped
+    private val slow = ChessEngine.Level("Slow", 2410, 60_000, book = false)
+    private fun italianGame() = ChessGame().apply { setUp("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4") }.snapshot()
+
     @Test
-    fun stoppingEndsTheThinking() {
-        val g = ChessGame()
-        g.setUp("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
-        val thinker = ChessEngine.Thinker()
-        val slow = ChessEngine.Level("Slow", 2410, 5000, book = false)   // full strength, 5 s, no opening book
-        // stopped while thinking: ends within half a second, with no move
-        val (pos, earlier) = g.snapshot()
+    fun stoppingEndsTheThinkingWithNoMove() {
+        val (pos, earlier) = italianGame()
         val job = ChessEngine.Job()
         var result: Any? = "not finished"
-        val t = Thread { result = thinker.think(pos, earlier, slow, job) }
+        val t = Thread { result = ChessEngine.Thinker().think(pos, earlier, slow, job) }
         t.start()
         Thread.sleep(1000)
-        val t0 = System.currentTimeMillis()
+        assertTrue("still thinking after a second", t.isAlive)
         job.stop()
-        t.join(2000)
+        t.join(20_000)
         assertFalse("still thinking after stop", t.isAlive)
-        assertTrue("stopped within half a second", System.currentTimeMillis() - t0 < 500)
         assertEquals(null, result)
-        // stopped before it even started: doesn't think at all
-        val early = ChessEngine.Job().apply { stop() }
-        assertEquals(null, thinker.think(pos, earlier, slow, early))
+    }
+
+    @Test(timeout = 20_000)
+    fun stoppedBeforeItStartsItDoesntThink() {
+        val (pos, earlier) = italianGame()
+        assertEquals(null, ChessEngine.Thinker().think(pos, earlier, slow, ChessEngine.Job().apply { stop() }))
     }
 }

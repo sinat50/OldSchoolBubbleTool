@@ -169,7 +169,7 @@ class DpsTool(
         setOverlaysVisible(false)
         overlaysHidden = true
         handler.postDelayed({
-            val shot = capture.grab()
+            val shot = capture.take()
             setOverlaysVisible(true)
             overlaysHidden = false
             if (shot == null) {
@@ -180,31 +180,32 @@ class DpsTool(
             showStatus("Reading your gear...")
             // (the item list is loaded first, in the background, if no tool has loaded it yet)
             ItemCatalog.get(context) { data ->
-                if (destroyed) { shot.recycle(); return@get }
+                if (destroyed) { capture.done(shot); return@get }
                 Thread {
                     val result = try {
-                        val pixels = LightBoxReader.Pixels(shot)
-                        shot.recycle()   // (the screenshot is let go once its pixels are read)
-                        read(pixels, data)
+                        read(shot, data)
                     } catch (_: Throwable) {
                         // e.g. out of memory on an older phone: say so, and let Import be tapped again
                         Result(null, "Couldn't read your gear. Try again.")
+                    } finally {
+                        capture.done(shot)   // (handed back as soon as it's read)
                     }
                     handler.post {
                         if (destroyed) return@post   // (the calculator's page is gone)
                         busy = false
-                        if (result.gear != null) loadIntoCalculator(result.gear, result.text) else showStatus(result.text)
+                        if (result.gear != null) loadIntoCalculator(result.gear, result.text, result.check) else showStatus(result.text)
                     }
                 }.start()
             }
         }, CAPTURE_DELAY_MS)
     }
 
-    // What an import found: the calculator's item for each slot (null when nothing could be read), and what to say
-    private class Result(val gear: Map<String, Int?>?, val text: String)
+    // What an import found: the calculator's item for each slot (null when nothing could be read), what to say, and
+    // whether that's something to check (so it stays up longer)
+    private class Result(val gear: Map<String, Int?>?, val text: String, val check: Boolean = false)
 
     // Reads the equipment tab (background thread)
-    private fun read(pixels: LightBoxReader.Pixels, data: ItemData): Result {
+    private fun read(pixels: ScreenPicture, data: ItemData): Result {
         val panel = PanelFinder.findPanel(pixels)
             ?: return Result(null, "Couldn't find your side panel. Make sure the equipment tab is open and not covered, then try again.")
         if (!PanelFinder.tabOpen(pixels, panel, 0, PanelFinder.EQUIPMENT_TAB))
@@ -213,21 +214,16 @@ class DpsTool(
             context.assets.open("dps/gear_summaries.bin").use { it.readBytes() }).also { summaries = it }
         val worn = GearSummaryReader.readEquipmentBySummaries(pixels, panel, brief, CalculatorItems.SLOT_ORDER)
             ?: return Result(null, "Couldn't read your equipment slots. Make sure the equipment tab is open and not covered, then try again.")
-        val gear = GearImport.choose(worn.slots, data, data.lookAlikes(sharedIcon)) { id, slot, name, picture ->
+        val picks = GearImport.choose(worn.slots, data, data.lookAlikes(sharedIcon)) { id, slot, name, picture ->
             calculatorItems.calculatorItem(id, slot, name, picture)?.id
         }
-        // worn, but not something the calculator has
-        val missing = worn.slots.filter { (slot, fits) -> fits.isNotEmpty() && gear[slot] == null }.keys
-        val text = when {
-            gear.values.all { it == null } && missing.isEmpty() -> "Nothing is equipped, so the calculator's gear was cleared."
-            missing.isEmpty() -> "Loaded your gear into the calculator."
-            else -> "Loaded your gear into the calculator. It doesn't have the item in your " +
-                missing.joinToString(", ") { (CalculatorItems.SLOT_LABELS[it] ?: it).lowercase() } + " slot, so that's left empty."
-        }
-        return Result(gear, text)
+        // nothing looked like an item at all: say so rather than clear the calculator's gear
+        if (picks.values.any { it.unclear } && picks.values.none { it.read != null })
+            return Result(null, "Couldn't read your gear clearly. Make sure nothing covers your equipment tab, then try again.")
+        return Result(picks.mapValues { it.value.id }, GearImport.message(picks), GearImport.worthChecking(picks))
     }
 
-    private fun loadIntoCalculator(gear: Map<String, Int?>, done: String) {
+    private fun loadIntoCalculator(gear: Map<String, Int?>, done: String, check: Boolean) {
         val json = JSONObject()
         for ((slot, id) in gear) json.put(slot, id ?: JSONObject.NULL)
         showStatus("Loading your gear into the calculator...")
@@ -235,6 +231,6 @@ class DpsTool(
         web?.evaluateJavascript(LOAD_GEAR_JS.replace("__GEAR__", json.toString())
             .replace("__DONE__", JSONObject.quote(done)), null)
         // clear it after a moment, unless something else is showing by then (an error, or a new import)
-        handler.postDelayed({ if (status?.text?.toString() == done) showStatus(null) }, 6000)
+        handler.postDelayed({ if (status?.text?.toString() == done) showStatus(null) }, if (check) 20_000 else 6_000)
     }
 }

@@ -24,7 +24,9 @@ KEEP = [(b & 3) | ((b >> 4) & 3) << 2 for b in range(256)]
 
 src, out = sys.argv[1], sys.argv[2]
 z = zipfile.ZipFile(src)
-names = [n for n in z.namelist() if not n.endswith('/')]
+# Since December 2026 the zip also has folders ("sailing/", "sea/") for the plugin's boat routes: left out,
+# as the app only walks
+names = [n for n in z.namelist() if '/' not in n]
 blob = bytearray(b'OBTC' + struct.pack('>I', 0))   # the region count is filled in at the end
 count = 0
 for n in names:

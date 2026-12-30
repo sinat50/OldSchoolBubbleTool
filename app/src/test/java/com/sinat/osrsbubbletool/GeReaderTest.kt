@@ -1,6 +1,7 @@
 package com.sinat.osrsbubbletool
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -85,35 +86,30 @@ class GeReaderTest {
         assertEquals(closed.middle, again!!.middle, 1.0)
     }
 
-    @Test
-    fun noItemPickedIsToldApartFromAnUnreadableName() {
-        // a name the list doesn't have (here: a list with only Shark in it) is "unsure", not "no item"
-        val small = GeReader.Catalog(items.filter { it.name == "Shark" }, letters)
-        val unknown = GeReader.match(GeReader.shapeOf("Scythe of Vitur (uncharged)", letters)!!, small)
-        assertNull(unknown.name)
-        assertTrue(unknown.unsure)
-        assertEquals("Shark", GeReader.match(GeReader.shapeOf("Shark", letters)!!, small).name)
-        // "Choose an item..." on the empty offer screen: read surely as no item
-        assumeTrue(dir.isDirectory)
-        val shot = Shot(File(dir, "04_empty_offer.png"))
+    // The item's name as read in one screenshot, with the names given
+    private fun nameIn(file: String, names: GeReader.Catalog): GeReader.Match {
+        val shot = Shot(File(dir, "$file.png"))
         val window = GeReader.findWindow(shot, letters)!!
-        val spot = GeReader.findName(shot, window) ?: return
-        val m = GeReader.readName(shot, window, spot, catalog)
-        assertNull(m.name)
-        assertTrue("score ${m.score}", !m.unsure)
+        return GeReader.readName(shot, window, GeReader.findName(shot, window)!!, names)
     }
 
+    // "Choose an item..." on the empty offer screen: read surely as no item
     @Test
-    fun noWindowOnTheRuneLiteShot() {
-        // the PC at 1 screen pixel a game pixel: too small to be a phone's (the reader looks for 1 to 5)... it may be
-        // found or not, but it must never give a wrong item
-        val f = File(dir, "09_runelite_pc.png")
-        assumeTrue(f.isFile)
-        val shot = Shot(f)
-        val window = GeReader.findWindow(shot, letters) ?: return
-        val spot = GeReader.findName(shot, window) ?: return
-        val name = GeReader.readName(shot, window, spot, catalog).name
-        assertTrue("read $name", name == null || name == "Armadyl chestplate")
+    fun noItemPickedIsReadAsNoItem() {
+        assumeTrue(dir.isDirectory)
+        val m = nameIn("04_empty_offer", catalog)
+        assertNull(m.name)
+        assertFalse("score ${m.score}", m.unsure)
+    }
+
+    // An item the list doesn't have (a new one; here, a Scythe of Vitur with only Shark in the list): "Couldn't read the
+    // item name", never another item's prices and never "Choose an item..."
+    @Test
+    fun anItemNotInTheListIsUnsure() {
+        assumeTrue(dir.isDirectory)
+        val m = nameIn("01_buy_inventory_open", GeReader.Catalog(items.filter { it.name == "Shark" }, letters))
+        assertNull(m.name)
+        assertTrue("score ${m.score}", m.unsure)
     }
 
     @Test

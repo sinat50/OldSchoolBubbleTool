@@ -32,7 +32,7 @@ class MixologyOverlay(private val context: Context, private val windowManager: W
                                                // even at the window's 80% over a pale wall
         private const val DOT_SIZE = 0.17      // a dot's radius, in funnel spacings
         private const val DONE = 0x00E676      // "done!": the Aga green (too much blue to count as the stations' pure
-                                               // green sparkle, MixologyStations.green)
+                                               // green sparkle, MixologyStations.pureGreen)
         private const val NEXT = 0xFF00FF      // the next order's arrow: magenta, like the plugin's station highlight
                                                // (no paste's colour, and not the stations' green or the bar's yellow)
         // The arrow over the next station flashes: shown this long, then gone this long. Gone for longer than the

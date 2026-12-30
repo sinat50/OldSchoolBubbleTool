@@ -3,6 +3,7 @@ package com.sinat.osrsbubbletool
 import com.sinat.osrsbubbletool.LightBoxReader.PixelSource
 import com.sinat.osrsbubbletool.PanelFinder.Box
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // The Mastering Mixology tool's bag tags: which Mixology potions are in the inventory, and where, so the tool can
@@ -69,15 +70,17 @@ object MixologyBag {
     const val TAG_BASELINE = 31f
     const val TAG_SIZE = 10.5f             // the letters' size (capitals come out about 7.5 tall)
 
-    // How bright the game draws a colour at each brightness setting (as GearSummaryReader): the icons in the file
-    // are RuneLite's, drawn at one setting; the player's may differ
+    // How bright the game draws a colour at each brightness setting: the icons in the file are RuneLite's, drawn at one
+    // setting; the player's may differ. (0.94 allows for the outline and shadow, which are part of these summaries'
+    // colours; GearSummaryReader's keep them apart.)
     private val GAMMAS = floatArrayOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f)
+    private fun shading(gamma: Float) = IntArray(256) { v -> (0.94f * 255f * (v / 255f).pow(gamma)).roundToInt().coerceIn(0, 255) }
 
     // One potion's icon in brief: its recipe, and for each square its colour and how much of it the item covers (0-1)
     class Summary(val id: Int, val recipe: String, val red: IntArray, val green: IntArray, val blue: IntArray, val cover: FloatArray) {
         // (its colours at each brightness setting, worked out once)
         internal val shaded: Array<IntArray> = Array(GAMMAS.size) { g ->
-            val lut = GearSummaryReader.shading(GAMMAS[g])
+            val lut = shading(GAMMAS[g])
             IntArray(USED * 3) { i -> lut[when (i % 3) { 0 -> red[i / 3]; 1 -> green[i / 3]; else -> blue[i / 3] }] }
         }
     }
@@ -182,7 +185,7 @@ object MixologyBag {
         private fun search(p: PixelSource, now: Long): Box? {
             searchedAt = now
             searches++
-            return PanelFinder.findPanel(p)?.takeIf { it.height >= it.width * MIN_SHAPE && it.height <= it.width * MAX_SHAPE }
+            return PanelFinder.findPanel(p, known = panel)?.takeIf { it.height >= it.width * MIN_SHAPE && it.height <= it.width * MAX_SHAPE }
         }
 
         // One look, with the Potion Orders box on screen. Returns the tags to show. `soon` = read the bag on this
@@ -212,7 +215,8 @@ object MixologyBag {
                 } else tags = kept
             } else tags = emptyList()
             // Nothing tagged for a long while: in case the panel remembered is a wrong one after all, look afresh now
-            // and then, and take what's found if it's somewhere else
+            // and then, and take what's found if it's somewhere else. (With the panel still there, or its tab buttons with
+            // none open, that's only a glance: PanelFinder.findPanel's `known`.)
             if (tags.isEmpty() && now - searchedAt >= RECHECK_MS) {
                 val found = search(p, now)
                 if (found != null && (abs(found.left - box.left) > SAME_PLACE || abs(found.top - box.top) > SAME_PLACE ||

@@ -67,6 +67,19 @@ PREFIX = {'Spirit tree': 'Spirit tree: ', 'Gnome glider': 'Gnome glider: ', 'Que
 # "D: Civitas illa Fortis" on the charter ships), which players don't need to see
 MENU_KEY = r'^(\d+|[A-Z]): '
 
+# Places that open partway through a quest: since December 2026 Shortest Path checks the quest's stage itself (a
+# "Varbits" or "VarPlayers" condition) and lists no quest, but the app can only check whether a quest is done
+STAGE_QUEST = {
+    '18321>11': 'Troubled Tortugans',   # The Great Conch (fairy ring CJQ, The Summer Shore)
+    '18335>11': 'The Red Reef',         # Red Rock
+    '18314>15': 'Pandemonium',          # The Pandemonium
+    '600>1': 'Rum Deal',                # Braindeath Island
+}
+
+def quests_of(r):
+    """The quests a row needs, or the quest whose stage it checks."""
+    return r.get('Quests', '') or STAGE_QUEST.get(r.get('Varbits', '')) or STAGE_QUEST.get(r.get('VarPlayers', ''), '')
+
 out, seen, stats = [], set(), collections.Counter()
 for fn, cat, how in FILES:
     for r, section in read(fn):
@@ -82,7 +95,7 @@ for fn, cat, how in FILES:
         elif cat in PREFIX:
             name = PREFIX[cat] + re.sub(MENU_KEY, '', name)
         name = re.sub(r'\s+', ' ', name)
-        req = '; '.join(v for v in [r.get('Skills', '').replace(';', '; '), r.get('Quests', '').replace(';', '; ')] if v)
+        req = '; '.join(v for v in [r.get('Skills', '').replace(';', '; '), quests_of(r).replace(';', '; ')] if v)
         # your house can be in several places, so house teleports can't be ranked
         if 'Teleport to House' in name or 'Tele to POH' in name or 'Your house' in name or name == 'Fairy ring DIQ':
             continue
@@ -119,7 +132,20 @@ HOW = {
     # hand-added until December 2026 ("God Wars Dungeon" was our name for Shortest Path's Trollheim spot)
     "Ghommal's hilt: Trollheim": 'Combat Achievements reward. Lands by the God Wars Dungeon',
     "Ghommal's hilt: Mor Ul Rek": 'Combat Achievements reward',
+    # Shortest Path checks these unlocks itself (December 2026)
+    'Ring of shadows: Ghorrock Dungeon': 'Unlock by using its tablet on the ring',
+    'Ring of shadows: The Scar': 'Unlock by using its tablet on the ring',
+    'Ring of shadows: Lassar Undercity': 'Unlock by using its tablet on the ring',
+    'Ring of shadows: The Stranglewood': 'Unlock by using its tablet on the ring',
 }
+# Stops of a network that only work once you've been there (Shortest Path checks it, the app can't)
+VISIT = {
+    'Fairy ring DLP': 'Grimstone',
+    'Spirit tree: Laguna Aurorae': 'the island',
+}
+for row in out:
+    if row[0] in VISIT:
+        row[6] += f", once you've visited {VISIT[row[0]]}"
 # The ring and the spell take you to your respawn point only; Shortest Path lists every respawn point it can be
 for row in out:
     if row[0].startswith(('Ring of returning:', 'Respawn Teleport:')):
@@ -167,7 +193,7 @@ rows, seenw = [], {}
 def walk_req(r):
     """Skills and quests a walk needs, leaving out ones everybody has (level 1)."""
     skills = [v.strip() for v in r.get('Skills', '').split(';') if v.strip() and not re.match(r'^1 ', v.strip())]
-    quests = [v.strip() for v in r.get('Quests', '').split(';') if v.strip()]
+    quests = [v.strip() for v in quests_of(r).split(';') if v.strip()]
     return '; '.join(skills + quests)
 for fn in WALK_FILES:
     for r, section in read(fn):

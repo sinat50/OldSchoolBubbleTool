@@ -62,7 +62,7 @@ class PaletteContrastTest {
             assertTrue("$what (dark = ${Palette.dark}) is only ${"%.2f".format(r)}:1", r >= least)
         }
         atLeast("light against dark squares", Palette.BOARD_LIGHT, Palette.BOARD_DARK, 2.0)
-        atLeast("black pieces on dark squares", colour("#2B2118"), Palette.BOARD_DARK, 3.0)
+        atLeast("black pieces on dark squares", Palette.PIECE_BLACK, Palette.BOARD_DARK, 3.0)
         atLeast("coordinates on light squares", Palette.BOARD_INK_ON_LIGHT, Palette.BOARD_LIGHT, 4.5)
         atLeast("coordinates on dark squares", Palette.BOARD_INK_ON_DARK, Palette.BOARD_DARK, 3.0)
     }

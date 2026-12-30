@@ -74,6 +74,7 @@ object Palette {
     private val boardDark = shade("#958B7C", "#776D60")
     val BOARD_LIGHT get() = boardLight.now()
     val BOARD_DARK get() = boardDark.now()
+    val PIECE_BLACK = colour("#2B2118")      // the black pieces, the same in both modes
     // the letters and numbers along the board's edge: dark on the light squares, light on the dark ones
     private val boardInkLight = shade("#4F483E", "#3A332B")
     private val boardInkDark = shade("#FFFFFF", "#FFFFFF")

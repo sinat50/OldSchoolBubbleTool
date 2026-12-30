@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.GestureDetector
@@ -44,21 +45,25 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-// ToA Puzzle Helper: the five Path of Scabaras puzzles in the Tombs of Amascut, and the Path of Het's mirror
-// puzzle (Watch reads the room and its mirrors, and a map shows the way through). For the others, you tap in what you see
-// on a small map of the room, and the answer is marked on the same map. What you've entered is kept while
-// the bubble is running, so you can close the window between puzzles. "Read the screen" fills a map in by
-// itself from one picture of the screen (ToaReader); you can still tap to correct it.
+// ToA Puzzle Helper: the five Path of Scabaras puzzles in the Tombs of Amascut, and the Path of Het's mirror puzzle. Each path has a Watch:
+// it looks at the screen, works out where you are and what the puzzle shows (ScabarasReader, HetReader), and draws the answer on a small map
+// at the bottom of the screen. The path of Scabaras' Watch goes on with you from puzzle to puzzle. Or you tap in what you see on the map
+// yourself (Solve manually). What's entered is kept while the bubble is running, so you can close the window between puzzles.
 class ToaPuzzleTool(
     private val context: Context,
+    private val game: GameScreen,
     private val capture: CaptureManager,
-    private val setOverlaysVisible: (Boolean) -> Unit,
-    private val setWindowCompact: (Int) -> Unit   // shrink the window into a corner, or back (BubbleService.COMPACT_…)
+    private val setWindowCompact: (Int) -> Unit,  // shrink the window into a corner, or back (BubbleService.COMPACT_…)
+    private val bubbleArea: () -> IntArray?,      // where the bubble itself is on screen: left, top, right, bottom
+    private val hideWindow: () -> Unit            // closes this tool's window
 ) {
 
     companion object {
-        // How to hold the camera for the screen reading: in the list's instructions, and again when a reading fails
-        private const val CAMERA_ADVICE = "Camera facing east, looking straight down, with the zoom set to 25%."
+        // How the Path of Scabaras' Watch works: in the instructions of each of its puzzles
+        private const val WATCH_HELP = "Tap Watch at the puzzle, or any time on the Path of Scabaras. This window shrinks to a Stop button and " +
+            "the puzzle you're at is drawn at the bottom of the screen, turned to match your camera. It goes on with you from puzzle to puzzle " +
+            "until you tap Stop. You can walk, turn and zoom as you like: it only needs to see the puzzle's floor, so don't cover it with your " +
+            "chat or inventory. "
         private const val HELP_SIZE_DP = Ui.TAP_SIZE   // the ? button
         private const val SMALL_BUTTON_DP = 28    // how tall the shrunk window's buttons are (every pixel counts in a raid)
         private const val SMALL_ICON_W_DP = 27    // how wide its - and + buttons are
@@ -67,24 +72,33 @@ class ToaPuzzleTool(
         private const val ICON_H_DP = 44
         private const val HET_MAP_DP = 147        // the Path of Het map drawn at the bottom of the screen (7 dp a square)
         private const val HET_MAP_LEFT_DP = 150   // where that map starts, until it's moved beside the small window
+        private const val HOTKEYS_WIDTH = 250f / 1080   // ...and with automatic detection on, when there's no small window: just right of the game's hotkeys
+                                                         // (the bottom left corner's buttons reach this far, as a part of the screen's shorter side)
         private const val HET_NOTE_MAX_DP = 170   // the small window's note wraps at this width, so it stays narrow
         private const val HET_NO_WAY_NOTE = "No way misses every fixed mirror, so this is the room's usual way."
-        private const val MATCH_INTERVAL_MS = 333L        // how often Watch looks at the matching boards (3 times a second)
-        private const val MATCH_QUICK_MS = 40L            // …or this soon after a look that saw a symbol not settled yet
-        private const val MATCH_QUICK_LOOKS = 3           // at most this many quick looks in a row (a symbol you stand on
+        // How often the Path of Scabaras' Watch looks:
+        private const val PATH_INTERVAL_MS = 500L         // usually
+        private const val PATH_FLASH_MS = 150L            // while the sequence puzzle's tiles may flash (0.6 s each)
+        private const val PATH_MATCH_MS = 333L            // at the matching boards (a symbol can vanish when you step off it)
+        private const val PATH_QUICK_MS = 40L             // ...or this soon after a look that saw a symbol not settled yet
+        private const val PATH_QUICK_LOOKS = 3            // at most this many quick looks in a row (a symbol you stand on
                                                           // that can't be made out mustn't keep it looking flat out)
-        private const val MATCH_WATCH_MAX_MS = 300_000L   // Watch stops by itself after 5 minutes
+        private const val PATH_LOST_MS = 2000L            // when no puzzle has been in sight for PATH_LOST_LOOKS looks
+        private const val PATH_LOST_LOOKS = 3
+        private const val PATH_WATCH_MAX_MS = 600_000L    // Watch stops by itself after 10 minutes
+        private const val PATH_NUMBER_MS = 2000L          // how often it looks for the addition puzzle's number in the chat
+        private const val QUARTER_SLACK = 55.0            // the maps turn once the camera is this many degrees off them
+        private const val RAID_MS = 2500L                 // automatic detection, at none of the puzzles: a look this often...
+        private const val RAID_SURE_MS = 600L             // ...and this soon after one that saw a puzzle, to be sure of it
+        private const val RAID_MAX_MS = 3_600_000L        // ...for an hour at most
         private const val HET_INTERVAL_MS = 1000L         // how often the Path of Het's Watch looks (once a second)
         private const val HET_SETTLED_MS = 2000L          // ...every 2 seconds once the whole way has been seen
         private const val HET_WATCH_MAX_MS = 600_000L     // ...and stops by itself after 10 minutes
         private const val HET_BAR_WAIT_MS = 10_000L       // how long it waits for Het's seal's bar before showing a room
-        private const val HET_WAKE_AHEAD_MS = 200L        // the capture rests between its looks and starts again this long before one
-        private const val HET_RETRY_MS = 100L             // no fresh picture yet: look again this soon...
-        private const val HET_RETRIES = 3                 // ...this many times at most, then wait for the next look
-        private const val CAPTURE_DELAY_MS = 500L  // wait after hiding the bubble before the screenshot
-        private const val WATCH_INTERVAL_MS = 80L         // how often the sequence tiles are checked
-        private const val WATCH_FIRST_FLASH_MS = 20_000L  // how long to wait for you to press the button
-        private const val WATCH_NEXT_FLASH_MS = 5_000L    // how long to wait for the next flash
+        private const val REST_FROM_MS = 300L             // the capture rests between looks at least this far apart (battery: Android stops copying the screen)...
+        private const val WAKE_AHEAD_MS = 200L            // ...and starts again this long before the next one
+        private const val RETRY_MS = 100L                 // no fresh picture yet: look again this soon...
+        private const val RETRIES = 3                     // ...this many times at most, then wait for the next look
         private const val BRUSH_MATCHED = 9              // the matching page's brushes after the nine symbols
         private const val BRUSH_ERASE = 10
         // Where each matching tile is drawn: the left board in columns 0-2, the right board in columns 4-6 (the
@@ -105,6 +119,9 @@ class ToaPuzzleTool(
     }
 
     private val ui = Ui(context)
+    // The screen that what's being built now goes on: this tool's window, or the game's (`onGameScreen`), which on a
+    // two-screen device can be another one, with more or fewer pixels to the inch
+    private var buildingFor = context
     private val prefs = context.getSharedPreferences("toa_puzzles", Context.MODE_PRIVATE)
     private lateinit var holder: FrameLayout
     private var scroll: ScrollView? = null
@@ -115,29 +132,31 @@ class ToaPuzzleTool(
 
     private var lightLit = 0                          // lit plates, one bit each
     private var lightEntered = false                  // you've tapped in what's lit, so show the answer
-    private var lightNote: String? = null             // what the last screen reading found
+    private var lightTurn = 0f                        // how far its map is turned to match the camera
     private var additionTarget = 0                    // the tablet's number, 0 = not picked yet
-    private var additionNote: String? = null          // what the last screen reading found
+    private val additionNumbers = ToaReader.NumberMemory()   // which number in the chat is this raid's
     private val additionLit = mutableSetOf<Int>()     // tiles already lit (walked on)
     private val sequence = mutableListOf<Int>()       // the tiles that lit up, in order
-    private var watchingSequence = false              // Watch is following the flashes
-    private var sequenceSecondsLeft = 0               // seconds left to press the button (0 once the first tile flashed)
-    private var sequenceCountdown: TextView? = null   // where those seconds show, next to the Stop button
     private var sequenceTurn = 0f                     // how far the map is turned to match the camera
-    private var sequenceNote: String? = null          // what the last watch found
     private val obeliskOrder = mutableListOf<Int>()   // the right order, as far as it's known
     private val obeliskMisses = mutableSetOf<Int>()   // wrong guesses for the next obelisk
     private val obeliskUndo = ArrayDeque<Pair<List<Int>, Set<Int>>>()
-    // what you've seen on each matching tile, which are matched, and what Watch remembers between pictures
-    // (the same code the PC replay test uses)
-    private val matchMemory = ToaReader.MatchMemory()
+    // what the Path of Scabaras' Watch has made out (the same code the PC replay tests use), with what you've seen on each matching tile
+    private val path = ScabarasReader.Memory()
+    private val matchMemory get() = path.matching
+    private var matchTurn = 0f                        // how far the boards' map is turned (upside down facing west)
     private var matchBrush = 0                       // what a tap does: 0-8 a symbol, or BRUSH_MATCHED, BRUSH_ERASE
     private var matchManual = false                   // the symbols to tap in by hand are showing
     private var lightManual = false                   // each page's "Solve manually" is open (its map can be tapped)
     private var additionManual = false
     private var sequenceManual = false
-    private var matchWatching = false                 // Watch is on
-    private var matchNote: String? = null             // what Watch last said
+    private var obeliskManual = false
+    private var raidWatching = false                  // automatic detection is on (with the path's or the Path of Het's Watch, while you're at one)
+    private val raid = RaidWatch.Memory()             // where its looks say you are
+    private var raidStarted = 0L
+    private var raidNote: String? = null              // why it stopped, or what it's waiting for
+    private var pathWatching = false                  // the Path of Scabaras' Watch is on
+    private var pathNote: String? = null              // why it stopped, or what it's waiting for
     private var hetAnswer = -1                        // the Path of Het way picked (0-8), -1 = none yet
     private var hetNoWay = false                      // no way goes round every fixed mirror read: hetAnswer is the usual way
     private var hetRoom = -1                          // the room picked (ToaPuzzles.HET_ROOMS), -1 = none
@@ -172,20 +191,24 @@ class ToaPuzzleTool(
     private var destroyed = false
     private var reading = 0   // counts screen readings, so an old one that finishes late is ignored
 
-    private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = (v * buildingFor.resources.displayMetrics.density).toInt()
+
+    private inline fun onGameScreen(build: () -> Unit) {
+        val was = buildingFor
+        buildingFor = game.context
+        try { build() } finally { buildingFor = was }
+    }
 
     // The bubble is closing
     fun destroy() {
-        matchWatching = false
+        raidWatching = false
+        pathWatching = false
         hetWatching = false
         onScreen = false
         hideMapOverlay()
         destroyed = true
         handler.removeCallbacksAndMessages(null)
         endWatchWorker()
-        // Gives back Watch's memory, unless a look is still being worked on: that look is left to finish with it (and
-        // the memory goes with this tool, which is thrown away, so nothing stays behind)
-        freeWatchMemory()
     }
 
     fun buildView(): View {
@@ -197,15 +220,17 @@ class ToaPuzzleTool(
     }
 
     // The window's ◀ button: from a puzzle back to the list
-    fun canGoBack() = page != Page.MENU
+    fun canGoBack() = page != Page.MENU && !raidWatching
 
     fun goBack() {
-        if (page != Page.MENU) { stopMatchWatch(null); stopHetWatch(null); cancelReading(); leaveOnScreen(); page = Page.MENU; helpOpen = false; show(keepScroll = false) }
+        if (canGoBack()) { stopPathWatch(null); stopHetWatch(null); cancelReading(); leaveOnScreen(); page = Page.MENU; helpOpen = false; show(keepScroll = false) }
     }
 
-    // The window was closed: stop watching and reading (nothing can be seen to update) and take the map off the screen
+    // The window was closed: stop watching (nothing can be seen to update) and take the map off the screen. Only automatic detection goes on:
+    // the bubble's tag says it's running, and the map shows when you get to a puzzle.
     fun onWindowClosed() {
-        stopMatchWatch(null)
+        if (raidWatching) return
+        stopPathWatch(null)
         stopHetWatch(null)
         cancelReading()
         // (and the full page back, since the window opens at its full size again; the small row's Done would do nothing)
@@ -214,39 +239,21 @@ class ToaPuzzleTool(
 
     // The phone turned: the puzzle has moved on screen, so watching where it was is no use
     fun onRotated() {
-        if (watchingSequence) endWatch("Screen rotated. Tap Watch to start again.") else cancelReading()
-        stopMatchWatch("Screen rotated. Tap Watch to start again.")
+        cancelReading()
+        if (raidWatching) { capture.matchScreenSize(); backToRaid(); return }   // (it finds the puzzle again)
+        stopPathWatch("Screen rotated. Tap Watch to start again.")
         stopHetWatch("Screen rotated. Tap Watch to start again.")
     }
 
     // Watching a puzzle (with the window shrunk to a corner): a dark-mode switch waits until it's done
-    fun isWatching() = matchWatching || hetWatching || watchingSequence
+    fun isWatching() = raidWatching || pathWatching || hetWatching
 
-    // Stops a screen reading or sequence watch in progress (its result is ignored when it comes in), including one
-    // still waiting for screen-capture permission
+    // Stops waiting for screen-capture permission (what it was asked for doesn't start when it comes)
     private fun cancelReading() {
         reading++
-        if (watchingSequence) { watchingSequence = false; hideForPicture(false) }
-        // notes that said it was busy ("Reading the screen...") would otherwise stay up for good
+        // notes that said it was waiting ("Waiting for...") would otherwise stay up for good
         fun idle(note: String?) = note?.takeUnless { it.endsWith("...") }
-        lightNote = idle(lightNote); additionNote = idle(additionNote); sequenceNote = idle(sequenceNote); matchNote = idle(matchNote)
-        hetNote = idle(hetNote)
-    }
-
-    // Hides the bubble, this window and the map at the bottom while a picture is taken, so none of them is
-    // mistaken for the game (or shows them again)
-    private fun hideForPicture(hide: Boolean) {
-        setOverlaysVisible(!hide)
-        mapOverlay?.visibility = if (hide) View.INVISIBLE else View.VISIBLE
-    }
-
-    // Shows the page's answer at the bottom of the screen (just the map) and shrinks the window to a few buttons
-    // in a corner: bottom-left for the addition puzzle (its number is read from the chat, top-left), else top-left
-    private fun showOnScreen() {
-        onScreen = true
-        setWindowCompact(if (page == Page.ADDITION) BubbleService.COMPACT_BOTTOM_LEFT else BubbleService.COMPACT_TOP_LEFT)
-        showMapOverlay()
-        show()
+        pathNote = idle(pathNote); hetNote = idle(hetNote); raidNote = idle(raidNote)
     }
 
     // Done: the full window back, the map off the screen
@@ -268,16 +275,17 @@ class ToaPuzzleTool(
         val s = scrolling {
             // the puzzle's name at the top of its page, so it's clear the right one was picked (not on the few
             // buttons the window shrinks to)
-            val small = onScreen || (page == Page.MATCHING && matchWatching)
-            if (page != Page.MENU && !small) addView(label(page.title, 15f, bold = true), full(4))
+            // (automatic detection: always the first page, with the button that turns it off, whichever puzzle you're at)
+            val page = if (raidWatching) Page.MENU else page
+            if (page != Page.MENU && !onScreen) addView(label(page.title, 15f, bold = true), full(4))
             when (page) {
                 Page.MENU -> menu()
-                Page.LIGHT -> if (onScreen) lightSmall() else light()
-                Page.ADDITION -> if (onScreen) additionSmall() else addition()
-                Page.SEQUENCE -> if (onScreen) sequenceSmall() else sequence()
-                Page.OBELISK -> obelisk()
-                Page.MATCHING -> matching()
                 Page.HET -> if (onScreen) hetSmall() else het()
+                Page.LIGHT -> if (onScreen) pathSmall() else light()
+                Page.ADDITION -> if (onScreen) pathSmall() else addition()
+                Page.SEQUENCE -> if (onScreen) pathSmall() else sequence()
+                Page.OBELISK -> if (onScreen) pathSmall() else obelisk()
+                Page.MATCHING -> if (onScreen) pathSmall() else matching()
             }
         }
         scroll = s
@@ -291,14 +299,20 @@ class ToaPuzzleTool(
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(label("Pick the puzzle you're in", 15f, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            // (solid red while it's on, like the main screen's Close Bubble)
+            addView(if (raidWatching) button("Disable automatic detection") { stopRaid(null) }.apply { setTextColor(Palette.ON_HEAD); ui.press(this, Palette.TAG_RED, Ui.CORNER) }
+                else button("Enable automatic detection", Ui.ButtonStyle.GOLD) { watchRaid() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(helpButton(), LinearLayout.LayoutParams(dp(HELP_SIZE_DP), dp(HELP_SIZE_DP)).apply { leftMargin = dp(4) })
-        }, full())
-        help("Pick the puzzle you're in: the first five are on the Path of Scabaras, the mirrors on the Path of Het. " +
-            "The light, addition, sequence and matching puzzles and the Path of Het can read the screen; " +
-            "you can also tap in what you see, and the answer is marked on the map.\n\nFor the best results " +
-            "reading the Path of Scabaras puzzles: $CAMERA_ADVICE For the Path of Het, stand in the doorway (facing " +
-            "west) looking down at the room, zoomed out.")
+        }, full(4))
+        help("Automatic detection: turn it on once at the start of the raid. This window closes, and a green tag at the top of the screen shows it's on. " +
+            "When you get to a puzzle its map shows at the bottom of the screen, and goes away again when you leave. To turn it off, tap the bubble, then " +
+            "Disable automatic detection. It turns itself off once the Path of Scabaras and the Path of Het are both done, or after an hour. For the Path " +
+            "of Het, look down at the room from the doorway, zoomed out.\n\n" +
+            "Or pick the puzzle you're in: the first five are on the Path of Scabaras, the mirrors on the Path of Het. Each has a Watch of its own; you " +
+            "can also tap in what you see yourself, and the answer is marked on the map.")
+        raidNote?.let { pageNote(it) }
+        if (raidWatching) { raidPage(); return }
+        addView(label("Or pick the puzzle you're in", 13f, bold = true), full(8))
         // (the puzzles as one ruled table)
         val table = ui.table()
         addView(table, full(6))
@@ -363,17 +377,12 @@ class ToaPuzzleTool(
 
     private fun LinearLayout.light() {
         val answer = ToaPuzzles.solveLights(lightLit)
-        tip("close your chat and inventory first, so all eight plates can be seen.")
-        addView(bar(button("Read the screen", Ui.ButtonStyle.GOLD) { readLights() } to 2f,
-            button("Clear") { lightLit = 0; lightEntered = false; lightNote = null; show() } to 1f), full(4))
-        help("Stand still with all eight plates on screen and tap Read the screen (the bubble hides for a moment " +
-            "while it looks). The answer appears at the bottom of the screen and this window shrinks to a corner; " +
-            "Done brings it back. Or tap Solve manually and tap each plate that's lit in the game: it glows pale, with a beam of light. Then " +
-            "step on the plates with a green border, in any order. Stepping on a plate switches it and the two " +
-            "beside it. The map faces the direction nearest your camera. If a plate was read wrong, open Solve manually and " +
-            "tap it there (the map at the bottom of the screen can't be tapped: a tap there goes to the game).")
-        lightNote?.let { pageNote(it) }
-        // the map to tap is kept behind Solve manually (Read the screen shows the answer at the bottom of the screen)
+        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchPath() } to 2f,
+            button("Clear") { forgetPath(); lightLit = 0; lightEntered = false; pathNote = null; show() } to 1f), full())
+        help(WATCH_HELP + "Here, step on the plates with a green border, in any order. Stepping on a plate switches it and the two " +
+            "beside it. Or tap Solve manually and tap each plate that's lit in the game: it glows pale, with a beam of light.")
+        pathNote?.let { pageNote(it) }
+        // the map to tap is kept behind Solve manually (Watch shows the answer at the bottom of the screen)
         manualButton(lightManual) { lightManual = !lightManual }
         if (lightManual) {
             addView(label("Tap each plate that's lit in the game.", 12f), full(4))
@@ -390,40 +399,11 @@ class ToaPuzzleTool(
     // The ring of plates: lit ones glow, the ones to step on have a green border
     private fun lightBoardView(maxHeightDp: Int): View {
         val answer = ToaPuzzles.solveLights(lightLit)
-        return TapMap(3, 3, (0 until 8).map { ToaPuzzles.lightCell(it) }, maxHeightDp = maxHeightDp, onTap = { i ->
+        return TapMap(3, 3, (0 until 8).map { ToaPuzzles.lightCell(it) }, maxHeightDp = maxHeightDp, turn = lightTurn, onTap = { i ->
             if (lightManual) { lightLit = lightLit xor (1 shl i); lightEntered = true; show() }
         }) { canvas, i, r ->
             if (lightLit shr i and 1 == 1) painter.litPlate(canvas, r) else painter.plate(canvas, r)
             if (lightEntered && answer shr i and 1 == 1) painter.stepHere(canvas, r)
-        }
-    }
-
-    // The window while the answer is at the bottom of the screen
-    private fun LinearLayout.lightSmall() {
-        addView(smallRow(smallButton("Read again", Ui.ButtonStyle.GOLD) { readLights() }, smallButton("Done") { leaveOnScreen() }))
-        lightNote?.takeIf { it.startsWith("Couldn't") }?.let { addView(smallNote(it), full(2)) }
-    }
-
-    private fun readLights() = readScreen({ lightNote = it }, ToaReader::readLights) { result ->
-        if (result == null) {
-            lightNote = "Couldn't find the plates. Stand still with all eight on screen, then try again. $CAMERA_ADVICE"
-        } else {
-            lightLit = result
-            lightEntered = true
-            val n = Integer.bitCount(result)
-            lightNote = "Read $n lit plate${if (n == 1) "" else "s"}. Wrong? Open Solve manually and tap the plate there."
-            // the answer goes to the bottom of the screen
-            if (onScreen) refreshMapOverlay() else showOnScreen()
-        }
-    }
-
-    private fun readAdditionNumber() = readScreen({ additionNote = it }, ToaReader::readAdditionNumber) { n ->
-        if (n == null) {
-            additionNote = "Couldn't find the number. Open the chat box and try again."
-        } else {
-            additionTarget = n
-            additionNote = null
-            if (onScreen) refreshMapOverlay() else showOnScreen()
         }
     }
 
@@ -441,69 +421,27 @@ class ToaPuzzleTool(
         return false
     }
 
-    // Takes one picture of the screen (with the bubble hidden), reads it with `read` away from the screen
-    // (so the bubble doesn't stutter), then hands the result to `done` and redraws the page.
-    // `note` shows what's happening meanwhile (`busy` while reading); `kind` names a picture it couldn't read,
-    // saved in test builds (saveForDebugging).
-    private fun <T> readScreen(note: (String) -> Unit, read: (LightBoxReader.PixelSource) -> T?,
-                               busy: String = "Reading the screen...", kind: String = "read", done: (T?) -> Unit) {
-        if (!captureReady(note) { readScreen(note, read, busy, kind, done) }) return
-        val id = ++reading
-        note(busy)
-        show()
-        capture.matchScreenSize()
-        hideForPicture(true)
-        handler.postDelayed({
-            if (destroyed) return@postDelayed
-            val shot = capture.grab()
-            hideForPicture(false)
-            if (id != reading) { shot?.recycle(); return@postDelayed }   // a newer reading has started
-            if (shot == null) { note("Couldn't capture the screen. Try again."); show(); return@postDelayed }
-            Thread {
-                // the picture's memory is given back as soon as it's been read, even if reading goes wrong
-                val result = try {
-                    read(LightBoxReader.Pixels(shot)).also { if (it == null) saveForDebugging(kind, shot) }
-                } catch (_: Exception) { null } finally { shot.recycle() }
-                handler.post {
-                    if (destroyed || id != reading) return@post
-                    done(result)
-                    show()
-                }
-            }.start()
-        }, CAPTURE_DELAY_MS)
-    }
-
     // ---------------- Addition puzzle ----------------
 
     private fun LinearLayout.addition() {
         tip("open your chat to the Game tab, so the tablet's number shows.")
-        // The number, and Read to take it from the chat box
+        // Watch, and the number it read from the chat box
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             fun lp(weight: Float) = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }
-            addView(button("Read the number", Ui.ButtonStyle.GOLD) { readAdditionNumber() }, lp(2.2f))
+            addView(button("Watch", Ui.ButtonStyle.GOLD) { watchPath() }, lp(2.2f))
             addView(label(if (additionTarget == 0) "–" else "$additionTarget", 20f, bold = true).apply { gravity = Gravity.CENTER }, lp(1f))
             addView(helpButton(), LinearLayout.LayoutParams(dp(HELP_SIZE_DP), dp(HELP_SIZE_DP)).apply { leftMargin = dp(2) })
         }, full(4))
-        help("Read the tablet (it opens once the other puzzles are done) and open the chat box to the Game tab, so the line \"The " +
-            "number … has been hastily chipped into the stone.\" shows. Then tap Read the number; Solve manually " +
-            "has − and + to correct it. The walk appears at the bottom of the screen, and this window shrinks to the bottom-left corner, clear " +
-            "of the chat; Done brings it back. Walk onto the green tiles one at a time, without crossing any others. If you go another way, open Solve manually and tap " +
-            "the tiles that lit up and a new walk is worked out. Going over the number hurts: when the tiles go " +
-            "dark, tap Clear. Most players face east here; the Turn button turns the map to match your camera.")
-        additionNote?.let { pageNote(it) }
+        help(WATCH_HELP + "Here, read the tablet with the chat box open to the Game tab, so the line \"The number … has been hastily chipped into " +
+            "the stone.\" shows; − and + correct the number. Walk onto the green tiles one at a time, without crossing any others. It sees which " +
+            "tiles you've lit, so if you go another way a new walk is worked out. Going over the number hurts.")
+        pathNote?.let { pageNote(it) }
         // By hand: − and + set the number, and tiles you've lit can be tapped on the map
         manualButton(additionManual) { additionManual = !additionManual }
         if (additionManual) {
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(label("Number:", 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ui.iconButton("minus", "Lower the number", fill = Palette.RAISED) { changeTarget(-1) })
-                addView(ui.iconButton("plus", "Raise the number", fill = Palette.RAISED) { changeTarget(1) },
-                    LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { leftMargin = dp(4) })
-            }, full(4))
+            addView(numberRow("Number:"), full(4))
             if (additionTarget != 0) addView(label("Went another way? Tap the tiles you lit on the map.", 12f), full(4))
         }
         if (additionTarget == 0) return
@@ -515,7 +453,7 @@ class ToaPuzzleTool(
             gravity = Gravity.CENTER_VERTICAL
             addView(label("Top of the map: $top", 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(rowButton("Turn") { additionTurns = (turns + 3) % 4; show() })
-            addView(rowButton("Clear") { additionLit.clear(); show() },
+            addView(rowButton("Clear") { forgetPath(); additionLit.clear(); show() },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(4) })
         }, full(6))
 
@@ -558,41 +496,34 @@ class ToaPuzzleTool(
         }
     }
 
-    // The window while the walk is at the bottom of the screen (bottom-left, clear of the chat box)
-    private fun LinearLayout.additionSmall() {
-        addView(smallRow(smallIconButton("minus", "Lower the number") { changeTarget(-1) },
-            label("$additionTarget", 16f, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(5), 0, dp(5), 0) },
-            smallIconButton("plus", "Raise the number") { changeTarget(1) },
-            smallButton("Read", Ui.ButtonStyle.GOLD) { readAdditionNumber() },
-            smallButton("Done") { leaveOnScreen() }))
-        additionNote?.takeIf { it.startsWith("Couldn't") }?.let { addView(smallNote(it), full(2)) }
+    // The addition puzzle's number, with − and + to correct it
+    private fun numberRow(text: String) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(label(text, 12f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ui.iconButton("minus", "Lower the number", fill = Palette.RAISED) { changeTarget(-1) })
+        addView(ui.iconButton("plus", "Raise the number", fill = Palette.RAISED) { changeTarget(1) },
+            LinearLayout.LayoutParams(dp(Ui.TAP_SIZE), dp(Ui.TAP_SIZE)).apply { leftMargin = dp(4) })
     }
 
     // − and + next to the number: from nothing, − starts at the top and + at the bottom
     private fun changeTarget(by: Int) {
         additionTarget = if (additionTarget == 0) (if (by > 0) ToaPuzzles.ADDITION_MIN else ToaPuzzles.ADDITION_MAX)
             else (additionTarget + by).coerceIn(ToaPuzzles.ADDITION_MIN, ToaPuzzles.ADDITION_MAX)
-        additionNote = null
         show()
         refreshMapOverlay()
+        shrinkWindow()
     }
 
     // ---------------- Sequence puzzle ----------------
 
     private fun LinearLayout.sequence() {
-        tip("close your chat and inventory first, so all nine tiles can be seen.")
-        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchSequence() } to 1.4f,
-            button("Clear") { sequence.clear(); sequenceTurn = 0f; sequenceNote = null; show() } to 1f), full(4))
-        // Watch finds the tiles once, when tapped, then keeps looking at those spots on the screen
-        addView(label("Tap Watch where you'll press the button, then keep the camera still until the tiles flash " +
-            "(it waits ${WATCH_FIRST_FLASH_MS / 1000} seconds).", 12f), full(4))
-        help("Stand still with all nine tiles on screen, tap Watch, then press the button in the game. Watch finds " +
-            "the tiles when you tap it, so don't walk, turn or zoom the camera until they've flashed. This window " +
-            "shrinks to a Stop button and the tiles are numbered at the bottom of the screen as they flash; Done " +
-            "brings the window back. Or tap Solve manually and tap each tile yourself as " +
-            "it flashes (it glows pale, with a beam of light). Step on them from 1 to 5. Forgot it? Press the " +
-            "button again for a new order, and tap Clear first.")
-        sequenceNote?.let { pageNote(it) }
+        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchPath() } to 1.4f,
+            button("Clear") { forgetPath(); sequence.clear(); sequenceTurn = 0f; pathNote = null; show() } to 1f), full())
+        help(WATCH_HELP + "Here, press the button in the game: the tiles are numbered as they flash. Step on them from 1 to 5. Forgot it, or stepped " +
+            "wrong? Press the button again for a new order. Or tap Solve manually and tap each tile yourself as it flashes (it glows pale, with " +
+            "a beam of light).")
+        pathNote?.let { pageNote(it) }
         // the map to tap is kept behind Solve manually (Watch numbers the tiles at the bottom of the screen)
         manualButton(sequenceManual) { sequenceManual = !sequenceManual }
         if (sequenceManual) {
@@ -624,117 +555,43 @@ class ToaPuzzleTool(
         }
     }
 
-    // The window while the tiles are at the bottom of the screen: Stop while watching, then Watch again or Done
-    private fun LinearLayout.sequenceSmall() {
-        if (watchingSequence) {
-            // the seconds left to press the button in the game, counting down
-            val countdown = label(countdownText(), 12f, bold = true)
-            sequenceCountdown = countdown
-            addView(smallRow(smallButton("Stop", Ui.ButtonStyle.DANGER) { endWatch("Stopped.") }, countdown))
-        } else {
-            sequenceCountdown = null
-            addView(smallRow(smallButton("Watch again", Ui.ButtonStyle.GOLD) { watchSequence() }, smallButton("Done") { leaveOnScreen() }))
-            sequenceNote?.takeIf { !it.startsWith("Saw all") }?.let { addView(smallNote(it), full(2)) }
-        }
-    }
-
-    // Finds the nine tiles in one picture (with the bubble hidden), then watches just those tiles (a few pixels
-    // each, about 12 times a second) until five have flashed, or it gives up waiting
-    private fun watchSequence() = readScreen({ sequenceNote = it }, ToaReader::findSequenceTiles, "Looking for the tiles...", "sequence") { tiles ->
-        if (tiles == null) {
-            endWatch("Couldn't find the tiles. Stand still with all nine on screen, then try again. $CAMERA_ADVICE")
-            return@readScreen
-        }
-        sequence.clear()
-        sequenceTurn = tiles.rotation
-        sequenceNote = null
-        // the window shrinks to a Stop button and the tiles fill in at the bottom as they flash
-        watchingSequence = true
-        if (onScreen) refreshMapOverlay() else showOnScreen()
-        watchTiles(reading, tiles)
-    }
-
-    private fun countdownText() = if (sequenceSecondsLeft > 0) "${sequenceSecondsLeft}s" else ""
-
-    private fun watchTiles(id: Int, tiles: ToaReader.SequenceTiles) {
-        val started = SystemClock.uptimeMillis()
-        var lastFlash = 0L
-        var lastLit = -1
-        sequenceSecondsLeft = (WATCH_FIRST_FLASH_MS / 1000).toInt()
-        sequenceCountdown?.text = countdownText()
-        val watch = object : Runnable {
-            override fun run() {
-                if (destroyed || id != reading) return
-                val now = SystemClock.uptimeMillis()
-                if (capture.gameHidden) { endWatch("You left the game, so watching stopped."); return }
-                // the countdown next to Stop: seconds left to press the button, gone once a tile has flashed
-                val left = if (lastFlash != 0L) 0 else ((WATCH_FIRST_FLASH_MS - (now - started) + 999) / 1000).toInt().coerceAtLeast(0)
-                if (left != sequenceSecondsLeft) { sequenceSecondsLeft = left; sequenceCountdown?.text = countdownText() }
-                // Ignore what's under this window and the map: it's the app, not the game (the map draws the tiles
-                // seen so far in the lit tiles' pale colour, which would read as a tile that stays lit)
-                val skip = skipAppAreas()
-                // null = the screen hasn't changed since last time
-                val lit = capture.sample { ToaReader.litSequenceTile(it, tiles, skip) }
-                if (lit != null) {
-                    // a tile that has just lit up (the same tile twice goes dark in between)
-                    if (lit != -1 && lit != lastLit) {
-                        sequence.add(lit)
-                        refreshMapOverlay()
-                        lastFlash = now
-                        if (sequence.size == ToaPuzzles.SEQUENCE_LENGTH) {
-                            endWatch("Saw all ${ToaPuzzles.SEQUENCE_LENGTH} flashes.")
-                            return
-                        }
-                    }
-                    lastLit = lit
-                }
-                when {
-                    lastFlash == 0L && now - started > WATCH_FIRST_FLASH_MS ->
-                        { endWatch("No tiles lit up. Tap Watch, then press the button in the game."); return }
-                    lastFlash != 0L && now - lastFlash > WATCH_NEXT_FLASH_MS ->
-                        { endWatch("Only saw ${sequence.size} of ${ToaPuzzles.SEQUENCE_LENGTH} flashes. Tap any missing tiles, " +
-                            "or tap Clear and watch again."); return }
-                }
-                handler.postDelayed(this, WATCH_INTERVAL_MS)
-            }
-        }
-        handler.post(watch)
-    }
-
-    private fun endWatch(note: String) {
-        reading++   // stops the watching
-        watchingSequence = false
-        hideForPicture(false)
-        sequenceNote = note
-        show()
-        refreshMapOverlay()
-    }
-
     // ---------------- Obelisk puzzle ----------------
 
     private fun LinearLayout.obelisk() {
         fun remember() { obeliskUndo.addLast(obeliskOrder.toList() to obeliskMisses.toSet()) }
+        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchPath() } to 1.4f,
+            button("Clear") { forgetPath(); remember(); obeliskOrder.clear(); obeliskMisses.clear(); pathNote = null; show() } to 1f), full())
+        help(WATCH_HELP + "Here, hit the obelisks to find the order: each right one lights up pink and is numbered, a wrong one puts them all out, so hit " +
+            "the numbered ones again first. A pillar can hide one of them: it's only numbered when it's certain, so turn the camera to see all " +
+            "six. Or tap Solve manually, and after each hit tap the obelisk if it lit up, or hold your finger on it if it didn't.")
+        pathNote?.let { pageNote(it) }
+        manualButton(obeliskManual) { obeliskManual = !obeliskManual }
+        if (!obeliskManual) return
         addView(bar(button("Undo") { obeliskUndo.removeLastOrNull()?.let { (o, m) ->
                 obeliskOrder.clear(); obeliskOrder.addAll(o); obeliskMisses.clear(); obeliskMisses.addAll(m); show() } } to 1f,
-            button("Clear") { remember(); obeliskOrder.clear(); obeliskMisses.clear(); show() } to 1f,
-            button("Turn") { obeliskTurns = (obeliskTurns + 1) % 4; show() } to 1f), full())
-        help("After each hit, tap the obelisk if it lit up (it turns light pink), or hold your finger on it if it " +
-            "didn't. Numbered obelisks are the right order so far; try one marked ? next. A wrong hit puts them all " +
-            "out, so hit the numbered ones again first. The map shows the three obelisks on each wall; the Turn button " +
-            "turns it a quarter turn at a time to match your camera.")
+            button("Turn the map") { obeliskTurns = (obeliskTurns + 1) % 4; show() } to 1f), full(4))
+        addView(obeliskBoardView(180, onLong = { o -> if (o !in obeliskOrder) { remember(); if (!obeliskMisses.add(o)) obeliskMisses.remove(o); show() } },
+            onTap = { o -> if (o !in obeliskOrder) { remember(); obeliskOrder.add(o); obeliskMisses.clear(); show() } }), full(8))
         val choices = ToaPuzzles.obeliskChoices(obeliskOrder, obeliskMisses)
+        addView(status(when {
+            obeliskOrder.isEmpty() && obeliskMisses.isEmpty() -> "Hit any obelisk to start."
+            choices.isEmpty() || obeliskOrder.size == ToaPuzzles.OBELISKS -> "All found: hit them in order 1 to ${obeliskOrder.size}."
+            obeliskOrder.isEmpty() -> "Try one of the obelisks marked ?."
+            else -> "Hit the numbered ones in order, then try one marked ?."
+        }), full(8))
+    }
+
+    // The six obelisks, numbered in the order to hit them, as far as it's known
+    private fun obeliskBoardView(maxHeightDp: Int, onLong: ((Int) -> Unit)? = null, onTap: (Int) -> Unit = {}): View {
         val numbers = (0 until ToaPuzzles.OBELISKS).map { o -> obeliskOrder.indexOf(o).let { if (it < 0) "" else "${it + 1}" } }
-        // Top wall on the top row, bottom wall on the bottom row, the floor between them
-        // (Turn moves them round a quarter turn at a time, so the walls can be at the sides instead)
+        // With north at the top: the north side's three on the top row, the south side's on the bottom row, the floor between them
+        // (turned a quarter turn at a time, so they can be at the sides instead)
         val cells = (0 until ToaPuzzles.OBELISKS).map { o ->
-            var r = if (o < 3) 0 else 2; var c = o % 3
+            var r = if (o < 3) 2 else 0; var c = o % 3
             repeat(obeliskTurns) { val nr = c; c = 2 - r; r = nr }
             r to c
         }
-        addView(TapMap(3, 3, cells, maxHeightDp = 180,
-            onLong = { o -> if (o !in obeliskOrder) { remember(); if (!obeliskMisses.add(o)) obeliskMisses.remove(o); show() } },
-            onTap = { o -> if (o !in obeliskOrder) { remember(); obeliskOrder.add(o); obeliskMisses.clear(); show() } }
-        ) { canvas, o, r ->
+        return TapMap(3, 3, cells, maxHeightDp = maxHeightDp, onLong = onLong, onTap = onTap) { canvas, o, r ->
             val tall = obeliskRect(r)
             val n = numbers[o]
             painter.tile(canvas, tall, if (n.isNotEmpty()) OBELISK_LIT else OBELISK)
@@ -743,13 +600,7 @@ class ToaPuzzleTool(
                 o in obeliskMisses -> painter.text(canvas, "✗", tall.centerX(), tall.centerY(), r.height() * 0.45f, MISS_GREY)
                 else -> painter.text(canvas, "?", tall.centerX(), tall.centerY(), r.height() * 0.4f, Color.WHITE)
             }
-        }, full(8))
-        addView(status(when {
-            obeliskOrder.isEmpty() && obeliskMisses.isEmpty() -> "Hit any obelisk to start."
-            choices.isEmpty() || obeliskOrder.size == ToaPuzzles.OBELISKS -> "All found: hit them in order 1 to ${obeliskOrder.size}."
-            obeliskOrder.isEmpty() -> "Try one of the obelisks marked ?."
-            else -> "Hit the numbered ones in order, then try one marked ?."
-        }), full(8))
+        }
     }
 
     // An obelisk is drawn tall and thin inside its square (one shared rectangle, so drawing makes nothing new)
@@ -794,6 +645,11 @@ class ToaPuzzleTool(
     private fun watchHet() {
         if (!captureReady({ hetNote = it }) { watchHet() }) return
         capture.matchScreenSize()
+        onScreen = true
+        startHet()
+    }
+
+    private fun startHet() {
         hetWatching = true
         watchRun++
         hetMemory.start()
@@ -801,51 +657,51 @@ class ToaPuzzleTool(
         clearHetLayout()   // (the last Watch's answer goes too: this may be another layout)
         hetWatchStarted = SystemClock.uptimeMillis()
         hetNote = "Watching: looking for the room..."
-        hetRetries = 0
-        onScreen = true
-        // bottom left: the top left corner is where the game shows Het's seal and its health while you mine it
-        setWindowCompact(BubbleService.COMPACT_BOTTOM_LEFT)
+        retries = 0
+        shrinkWindow()
         showMapOverlay()
         show()
+        refreshMapOverlay()
+        handler.removeCallbacks(hetTick)
         handler.postDelayed(hetTick, 300L)
     }
 
     private fun stopHetWatch(note: String?) {
+        if (raidWatching) { stopRaid(note); return }
         if (!hetWatching) return
         hetWatching = false
         handler.removeCallbacks(hetTick)
         handler.removeCallbacks(hetWake)
         endWatchWorker()
-        freeWatchMemory()
         hetNote = note   // (null: Done, ◀ or closing the window, so no old "Watching..." line is left on the page)
         if (!destroyed && ::holder.isInitialized) { show(); refreshMapOverlay() }
     }
 
     private val hetTick: Runnable = object : Runnable {
         override fun run() {
-            if (!hetWatching || destroyed) return
+            if (!hetWatching || destroyed || raidPauses()) return
             // left the game: the map comes off the screen and the full window comes back, saying why
             if (capture.gameHidden) { stopHetWatch("You left the game, so watching stopped."); leaveOnScreen(); return }
-            if (SystemClock.uptimeMillis() - hetWatchStarted > HET_WATCH_MAX_MS) { stopHetWatch("Stopped watching after 10 minutes."); return }
+            if (!raidWatching && SystemClock.uptimeMillis() - hetWatchStarted > HET_WATCH_MAX_MS) { stopHetWatch("Stopped watching after 10 minutes."); return }
             // once the whole way has been seen and the room is in view, it only needs to notice the walls going down: a
             // look every 2 seconds. Lost, or with the walls down, it looks every second to catch the next layout quickly.
             val settled = hetTracking && hetMemory.looks >= 3 && hetAnswer >= 0 && hetHiddenOnWay().isEmpty()
             val gap = if (settled) HET_SETTLED_MS else HET_INTERVAL_MS
-            val shot = if (watchBusy) null else capture.grab()   // (none while still working on the last look)
-            if (shot == null && !watchBusy && hetRetries < HET_RETRIES) {
+            val shot = if (watchBusy) null else capture.take()   // (none while still working on the last look)
+            if (shot == null && !watchBusy && retries < RETRIES) {
                 // no fresh picture yet (the capture has only just woken): try again in a moment
-                hetRetries++
-                handler.postDelayed(this, HET_RETRY_MS)
+                retries++
+                handler.postDelayed(this, RETRY_MS)
                 return
             }
-            hetRetries = 0
+            retries = 0
             handler.postDelayed(this, gap)
             if (shot == null) return
             // Battery: a look only every second or two, so the capture rests in between (Android stops copying every
             // frame of the screen) and wakes a moment before the next look, as the Idle Notifier's does
-            capture.rest()
+            capture.rest(this@ToaPuzzleTool)
             handler.removeCallbacks(hetWake)
-            handler.postDelayed(hetWake, gap - HET_WAKE_AHEAD_MS)
+            handler.postDelayed(hetWake, gap - WAKE_AHEAD_MS)
             // what's under this window and the map is the app, not the game: blanked out before reading
             val covered = appAreas()
             val from = hetMemory.lookFrom()
@@ -854,19 +710,22 @@ class ToaPuzzleTool(
             watchWorker().execute {
                 val started = SystemClock.uptimeMillis()
                 val look = try {
-                    try { watchPixels.load(shot) } finally { shot.recycle() }
-                    for (c in covered) watchPixels.blank(c[0], c[1], c[2], c[3])
-                    HetReader.watchLook(watchPixels, from)
-                } catch (_: Exception) { null }
+                    for (c in covered) shot.blank(c[0], c[1], c[2], c[3])
+                    HetReader.watchLook(shot, from)
+                } catch (_: Exception) { null } finally { capture.done(shot) }
                 // test builds only: how long each look took (adb logcat -s PathOfHet)
                 if (debugBuild) Log.d("PathOfHet", "look ${SystemClock.uptimeMillis() - started} ms: room ${look?.reading?.room}, " +
                     "walls down ${look?.wallsDown}, seal ${look?.seal}")
                 handler.post {
                     watchBusy = false
-                    if (!hetWatching || destroyed) { freeWatchMemory(); return@post }
+                    if (!hetWatching || destroyed) return@post
                     if (run != watchRun || look == null) return@post
                     val outcome = hetMemory.use(look)
                     // the seal broken: the room is done
+                    if (raidWatching) {
+                        if (hetMemory.broken) raid.done(RaidWatch.Place.HET, SystemClock.uptimeMillis())
+                        if (hetMemory.broken || !raid.stillAtHet(outcome != HetReader.Memory.Outcome.LOST, look.seal, raidWindowOpen())) { backToRaid(); return@post }
+                    }
                     if (hetMemory.broken) { stopHetWatch("Het's seal is broken: on to Akkha!"); return@post }
                     hetTracking = outcome == HetReader.Memory.Outcome.SAME || outcome == HetReader.Memory.Outcome.CHANGED
                     when (outcome) {
@@ -899,8 +758,7 @@ class ToaPuzzleTool(
     }
 
     // Starts the resting capture again a moment before the Path of Het's next look, so a fresh picture is ready
-    private val hetWake = Runnable { if (hetWatching && !destroyed && !capture.gameHidden) capture.wake() }
-    private var hetRetries = 0   // looks in a row put off for want of a fresh picture (HET_RETRIES)
+    private val hetWake = Runnable { if (hetWatching && !destroyed && !capture.gameHidden) capture.wake(this) }
 
     // Takes the layout off the map and the page (a new Watch, or the walls down at the end of a round)
     private fun clearHetLayout() {
@@ -957,18 +815,13 @@ class ToaPuzzleTool(
     // ---------------- Matching puzzle ----------------
 
     private fun LinearLayout.matching() {
-        if (matchWatching) { matchingSmall(); return }
-        tip("close your chat and inventory first, so both boards can be seen.")
-        // (while watching, the page is just matchingSmall's Stop button)
-        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchMatching() } to 1.2f,
-            button("Clear") { matchMemory.clear(); show() } to 1f), full(4))
-        help("For Watch: camera facing east, looking straight down, with the zoom at 25%, so both boards and the " +
-            "statue are on screen. While it watches, this window shrinks to a Stop button in the corner and the " +
-            "boards are drawn at the bottom of the screen. Walk the tiles: each symbol you reveal is filled in. When " +
-            "you flip a tile whose match is already known, both tiles turn green: step on the other one. Or tap " +
-            "Solve manually: pick a symbol in the row above the boards, then tap the tile. ✓ marks a pair as matched; " +
-            "✗ rubs a tile out. Each board has each symbol once. Solo: the line, crook, hand and bird pairs start matched.")
-        matchNote?.let { pageNote(it) }
+        addView(bar(button("Watch", Ui.ButtonStyle.GOLD) { watchPath() } to 1.2f,
+            button("Clear") { matchMemory.clear(); pathNote = null; show() } to 1f), full())
+        help(WATCH_HELP + "Here, walk the tiles: each symbol you reveal is filled in. When you flip a tile whose match is already known, both tiles turn " +
+            "green: step on the other one. It sees most with both boards on screen. Or tap Solve manually: pick a symbol in the row above the " +
+            "boards, then tap the tile. ✓ marks a pair as matched; ✗ rubs a tile out. Each board has each symbol once. Solo: the line, crook, " +
+            "hand and bird pairs start matched.")
+        pathNote?.let { pageNote(it) }
 
         // Filling it in by hand, boards and all, out of the way until asked for (Watch draws the boards at the
         // bottom of the screen)
@@ -1001,114 +854,378 @@ class ToaPuzzleTool(
         }
     }
 
-    // ---- Watching the matching boards ----
-    // 3 times a second: one picture, find the boards in it (they move as you walk), and read each tile. A symbol
-    // counts once two pictures agree, so when one has just been seen Watch looks again right away (it can vanish as
-    // soon as you step onto the next tile). Stops by itself when all pairs are matched.
+    // ---------------- Automatic detection: watching the whole raid ----------------
+    // Turned on once at the start of the raid. While you're at none of the puzzles it takes a look now and then to tell where you are (RaidWatch.look);
+    // at one, the Watch of its own path takes over (the next part, or the Path of Het's above), and when you've left it's back to that. The window
+    // closes meanwhile (no small one in a corner, which took too much room in a raid: the owner's choice, December 2026), and the green tag says it's on. The
+    // maps say what that window would have (refreshMapOverlay), and its other buttons are in the window opened again (raidPage).
 
-    private val watchPixels = ReusablePixels()
-    private val matchWork = ToaReader.MatchWork()     // the board finder's working memory, kept between looks
-    private var watchBusy = false
-    private var watchStarted = 0L
-    private var watchRun = 0                      // counts Watch starts, so a look from before a restart is ignored
-    private var quickLooks = 0                    // quick looks in a row (see MATCH_QUICK_MS)
-    private var lastBoards: ToaReader.MatchBoards? = null
-    private var mapOverlay: FrameLayout? = null   // the boards drawn on their own at the bottom of the screen
-    private var onScreen = false                  // the light, addition or sequence answer is shown at the bottom
-
-    private fun watchMatching() {
-        if (!captureReady({ matchNote = it }) { watchMatching() }) return
+    private fun watchRaid() {
+        if (!captureReady({ raidNote = it }) { watchRaid() }) return
         capture.matchScreenSize()
-        matchWatching = true
-        watchRun++
-        // the window shrinks to a Stop button in the top-left corner, and the boards are drawn at the bottom
-        setWindowCompact(BubbleService.COMPACT_TOP_LEFT)
-        showMapOverlay()
-        matchNote = "Watching. Walk the tiles."
-        lastBoards = null
-        quickLooks = 0
-        matchMemory.startWatch(SystemClock.uptimeMillis())
-        watchStarted = SystemClock.uptimeMillis()
-        show()
-        handler.postDelayed(matchTick, MATCH_INTERVAL_MS)
+        raidWatching = true
+        raidStarted = SystemClock.uptimeMillis()
+        raidNote = null; pathNote = null; hetNote = null
+        // (a new raid: everything is different)
+        raid.start()
+        path.forget()
+        for (p in Page.entries) clearPage(p)
+        backToRaid()
+        hideWindow()   // out of the way; tap the bubble to turn it off
     }
 
-    private fun stopMatchWatch(note: String?) {
-        if (!matchWatching) return
-        matchWatching = false
-        handler.removeCallbacks(matchTick)
-        endWatchWorker()
-        freeWatchMemory()
+    // None of the puzzles is in sight (yet, or any more)
+    private fun backToRaid() {
+        stopLooks()
         hideMapOverlay()
-        if (!destroyed) setWindowCompact(BubbleService.COMPACT_OFF)
-        matchNote = note
+        page = Page.MENU
+        if (raid.finished) { stopRaid("Both puzzle paths are done, so automatic detection turned itself off."); return }
+        raid.again()
+        show()
+        handler.postDelayed(raidTick, RAID_SURE_MS)
+    }
+
+    private fun stopRaid(note: String?) {
+        if (!raidWatching) return
+        raidWatching = false
+        stopLooks()
+        endWatchWorker()
+        hideMapOverlay()
+        page = Page.MENU
+        raidNote = note
+        pathNote = null; hetNote = null   // (or the Path of Het's page would still say it's watching)
         if (!destroyed && ::holder.isInitialized) show()
     }
 
-    private val matchTick: Runnable = object : Runnable {
+    // Ends whichever Watch is on (a look still being read is ignored when it's done: watchRun)
+    private fun stopLooks() {
+        pathWatching = false
+        hetWatching = false
+        watchRun++
+        for (r in listOf(raidTick, raidWake, pathTick, pathWake, hetTick, hetWake)) handler.removeCallbacks(r)
+    }
+
+    // Before each look while the whole raid is watched: true if there's to be none now (it's time to stop, or the game isn't on screen: then the map
+    // goes away until you're back)
+    private fun raidPauses(): Boolean {
+        if (!raidWatching) return false
+        when {
+            !capture.isActive -> stopRaid("Screen capture stopped, so automatic detection did too.")
+            SystemClock.uptimeMillis() - raidStarted > RAID_MAX_MS -> stopRaid("Automatic detection turned itself off after an hour.")
+            capture.gameHidden || !screenOn() -> if (page != Page.MENU) backToRaid() else handler.postDelayed(raidTick, RAID_MS)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun screenOn() = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+
+    private val raidTick: Runnable = object : Runnable {
         override fun run() {
-            if (!matchWatching || destroyed) return
-            if (capture.gameHidden) { stopMatchWatch("You left the game, so watching stopped."); return }
-            if (SystemClock.uptimeMillis() - watchStarted > MATCH_WATCH_MAX_MS) { stopMatchWatch("Stopped after 5 minutes."); return }
-            handler.postDelayed(this, MATCH_INTERVAL_MS)
-            if (watchBusy) return   // still working on the last picture
-            val t0 = SystemClock.elapsedRealtimeNanos()
-            val shot = capture.grab() ?: return   // nothing new on screen
-            val t1 = SystemClock.elapsedRealtimeNanos()
-            // Ignore what's under this window and the map: it's the app, not the game
+            if (!raidWatching || destroyed || raidPauses()) return
+            val shot = if (watchBusy) null else capture.take()
+            if (shot == null && !watchBusy && retries < RETRIES) {
+                // no fresh picture yet (the capture has only just woken): try again in a moment
+                retries++
+                handler.postDelayed(this, RETRY_MS)
+                return
+            }
+            retries = 0
+            nextRaidLook(RAID_MS)
+            if (shot == null) return
+            capture.rest(this@ToaPuzzleTool)   // (battery: Android stops copying the screen between looks)
+            val covered = appAreas()
             val skip = skipAppAreas()
-            val previous = lastBoards
-            val allowed = matchMemory.allowed
+            val from = raid.lookFrom(SystemClock.uptimeMillis())
             val run = watchRun
             watchBusy = true
             watchWorker().execute {
-                var lookBoards: ToaReader.MatchBoards? = null
-                var lookTiles: List<ToaReader.MatchTile>? = null
-                try {
-                    val t2 = SystemClock.elapsedRealtimeNanos()
-                    var t3 = t2; var t4 = t2
-                    try {
-                        watchPixels.load(shot)
-                        t3 = SystemClock.elapsedRealtimeNanos()
-                        lookBoards = ToaReader.findMatchBoards(watchPixels, skip, previous, matchWork)
-                        t4 = SystemClock.elapsedRealtimeNanos()
-                        if (lookBoards == null) saveForDebugging("matching", shot)
-                    } finally {
-                        // the picture is copied, so its memory goes back right away, even if something went wrong
-                        shot.recycle()
-                    }
-                    val t5 = SystemClock.elapsedRealtimeNanos()
-                    lookTiles = lookBoards?.let { ToaReader.readMatchTiles(watchPixels, it, skip, allowed) }
-                    if (debugBuild) timeWatch(t1 - t0, t3 - t2, t4 - t3, t5 - t4, SystemClock.elapsedRealtimeNanos() - t5)
-                } catch (_: Exception) {
-                    lookBoards = null; lookTiles = null   // a look that went wrong counts as "couldn't see the boards"
-                }
-                val boards = lookBoards
-                val tiles = lookTiles
+                val started = SystemClock.uptimeMillis()
+                val spot = try {
+                    for (c in covered) shot.blank(c[0], c[1], c[2], c[3])
+                    RaidWatch.look(shot, skip, from)
+                } catch (_: Exception) { null } finally { capture.done(shot) }
+                // test builds only: how long each look took (adb logcat -s RaidWatch)
+                if (debugBuild) Log.d("RaidWatch", "look ${SystemClock.uptimeMillis() - started} ms: ${spot?.place} ${spot?.puzzle}, bar ${spot?.bar}")
                 handler.post {
                     watchBusy = false
-                    // Watch was stopped while this look was being worked on: give its memory back now
-                    if (!matchWatching || destroyed) { freeWatchMemory(); return@post }
-                    // Watch was stopped and started again meanwhile: this look belongs to the old one
-                    if (run != watchRun) return@post
-                    lastBoards = boards ?: previous
-                    if (tiles == null || boards == null) {
-                        if (previous == null) showMatchNote("Can't see both boards. Zoom out, face east, and move this window off them.")
-                        return@post
+                    if (!raidWatching || destroyed || run != watchRun || spot == null) return@post
+                    when (raid.add(spot)) {
+                        RaidWatch.Place.SCABARAS -> {
+                            page = pageOf(spot.puzzle ?: return@post)
+                            // (a number in the chat from before you got here isn't this puzzle's)
+                            if (page == Page.ADDITION) additionNumbers.arrive(SystemClock.uptimeMillis())
+                            handler.removeCallbacks(raidTick); handler.removeCallbacks(raidWake)
+                            startPath(spot.seen)
+                        }
+                        RaidWatch.Place.HET -> {
+                            page = Page.HET
+                            handler.removeCallbacks(raidTick); handler.removeCallbacks(raidWake)
+                            startHet()
+                        }
+                        null -> if (raid.close) nextRaidLook(RAID_SURE_MS)
                     }
-                    showMatchNote("Watching. Walk the tiles.")
-                    val screenW = context.resources.displayMetrics.widthPixels
-                    if (matchMemory.merge(tiles, boards, screenW, SystemClock.uptimeMillis())) { show(); refreshMapOverlay() }
-                    if (matchMemory.done.size == 18) { stopMatchWatch("All nine pairs matched: done!"); return@post }
-                    // a symbol not settled yet: look again now instead of at the next regular look
-                    if (matchMemory.unsure && quickLooks < MATCH_QUICK_LOOKS) {
-                        quickLooks++
-                        handler.removeCallbacks(matchTick)
-                        handler.postDelayed(matchTick, MATCH_QUICK_MS)
-                    } else quickLooks = 0
                 }
             }
         }
+    }
+
+    // The next look after this long, with the resting capture started again a moment before it
+    private fun nextRaidLook(gap: Long) {
+        handler.removeCallbacks(raidTick); handler.removeCallbacks(raidWake)
+        handler.postDelayed(raidTick, gap)
+        handler.postDelayed(raidWake, gap - WAKE_AHEAD_MS)
+    }
+    private val raidWake = Runnable { if (raidWatching && !destroyed && !capture.gameHidden && screenOn()) capture.wake(this) }
+
+    // The window is open over the game with automatic detection on: a puzzle that can't be seen may only be behind it
+    private fun raidWindowOpen() = raidWatching && holder.isShown
+
+    // The window opened again while it's on, under the button that turns it off: where you are, and what can be put right there
+    private fun LinearLayout.raidPage() {
+        pageNote(if (page == Page.MENU) "It's on: waiting for you to get to a puzzle." else "It's on. You're at the ${page.title.substringBefore(':')}.")
+        when (page) {
+            Page.ADDITION -> {
+                addView(numberRow(if (additionTarget == 0) "The tablet's number: not read yet" else "The tablet's number: $additionTarget"), full(6))
+                if (additionTarget == 0) alreadyRead { addView(button(it) { useAlreadyRead() }, full(6)) }
+            }
+            Page.HET -> addView(button("Rescan the room") { startHet(); hideWindow() }, full(6))
+            else -> {}
+        }
+    }
+
+    // ---------------- Watching the Path of Scabaras ----------------
+    // One Watch for its five puzzles: each look finds where you stand and reads the puzzle you're at (ScabarasReader.look, on the background
+    // thread), `path` adds it to what's known, and the page for that puzzle is drawn at the bottom of the screen. Walk on to another puzzle and
+    // the page changes with you. It stops when the last puzzle (the matching one) is done, after 10 minutes, or when you leave the game.
+
+    private var watchBusy = false
+    private var watchStarted = 0L
+    private var watchRun = 0                      // counts Watch starts, so a look from before a restart is ignored
+    private var retries = 0                       // looks in a row put off for want of a fresh picture (RETRIES)
+    private var quickLooks = 0                    // quick looks in a row (see PATH_QUICK_MS)
+    private var lostLooks = 0                     // looks in a row with no puzzle in sight
+    private var lastNumberLook = 0L               // when the chat was last looked at for the addition puzzle's number
+    private var pathFresh = 0                     // what `path.fresh` was on the last look
+    private var quarter = 0                       // which way the maps face: 0 east at the top, then quarter turns: 1 north, 2 west, 3 south
+    private var mapOverlay: FrameLayout? = null   // the map drawn on its own at the bottom of the screen
+    private var onScreen = false                  // watching: the map is at the bottom and the window shrunk to a corner
+
+    private fun pageOf(puzzle: ScabarasReader.Puzzle) = when (puzzle) {
+        ScabarasReader.Puzzle.LIGHT -> Page.LIGHT
+        ScabarasReader.Puzzle.ADDITION -> Page.ADDITION
+        ScabarasReader.Puzzle.SEQUENCE -> Page.SEQUENCE
+        ScabarasReader.Puzzle.OBELISK -> Page.OBELISK
+        ScabarasReader.Puzzle.MATCHING -> Page.MATCHING
+    }
+
+    private fun watchPath() {
+        if (!captureReady({ pathNote = it }) { watchPath() }) return
+        capture.matchScreenSize()
+        onScreen = true
+        startPath()
+    }
+
+    // (`found`: the raid's look that has just found you at a puzzle)
+    private fun startPath(found: ScabarasReader.Seen? = null) {
+        pathWatching = true
+        watchRun++
+        pathNote = null
+        retries = 0; quickLooks = 0; lostLooks = 0; lastNumberLook = 0L
+        watchStarted = SystemClock.uptimeMillis()
+        path.startWatch(watchStarted, found)
+        shrinkWindow()
+        showMapOverlay()
+        show()
+        handler.postDelayed(pathTick, 300L)
+    }
+
+    // The window shrinks to a few buttons in a corner: bottom left for the addition puzzle (its number is read from the chat, top left) and the Path
+    // of Het (the top left corner is where the game shows Het's seal and its health while you mine it)
+    private fun shrinkWindow() {
+        if (!onScreen) return   // (automatic detection: there's no small window)
+        setWindowCompact(if (page == Page.ADDITION || page == Page.HET) BubbleService.COMPACT_BOTTOM_LEFT else BubbleService.COMPACT_TOP_LEFT)
+    }
+
+    private fun stopPathWatch(note: String?) {
+        if (raidWatching) { stopRaid(note); return }
+        if (!pathWatching) return
+        pathWatching = false
+        handler.removeCallbacks(pathTick)
+        handler.removeCallbacks(pathWake)
+        endWatchWorker()
+        pathNote = note
+        if (!destroyed && ::holder.isInitialized) leaveOnScreen()
+    }
+
+    // How long to the next look
+    private fun pathGap() = when {
+        lostLooks >= PATH_LOST_LOOKS -> PATH_LOST_MS
+        page == Page.SEQUENCE && sequence.size < ToaPuzzles.SEQUENCE_LENGTH -> PATH_FLASH_MS
+        page == Page.MATCHING -> PATH_MATCH_MS
+        else -> PATH_INTERVAL_MS
+    }
+
+    private val pathTick: Runnable = object : Runnable {
+        override fun run() {
+            if (!pathWatching || destroyed || raidPauses()) return
+            if (capture.gameHidden) { stopPathWatch("You left the game, so watching stopped."); return }
+            val now = SystemClock.uptimeMillis()
+            if (!raidWatching && now - watchStarted > PATH_WATCH_MAX_MS) { stopPathWatch("Stopped watching after 10 minutes."); return }
+            val gap = pathGap()
+            val shot = if (watchBusy) null else capture.take()   // (none while still working on the last look)
+            if (shot == null && !watchBusy && gap >= REST_FROM_MS && retries < RETRIES) {
+                // no fresh picture yet (the capture has only just woken): try again in a moment
+                retries++
+                handler.postDelayed(this, if (quickLooks > 0) PATH_QUICK_MS else RETRY_MS)
+                return
+            }
+            retries = 0
+            handler.postDelayed(this, gap)
+            if (shot == null) return
+            if (gap >= REST_FROM_MS) {
+                capture.rest(this@ToaPuzzleTool)
+                handler.removeCallbacks(pathWake)
+                handler.postDelayed(pathWake, gap - WAKE_AHEAD_MS)
+            }
+            // what's under this window, the map and the bubble is the app, not the game
+            val skip = skipAppAreas()
+            val from = path.lookFrom()
+            // (the chat, whether or not the floor is in sight: close up at the tablet, just where you read it, it often isn't)
+            val number = page == Page.ADDITION && (raidWatching || path.puzzle == ScabarasReader.Puzzle.ADDITION) && now - lastNumberLook > PATH_NUMBER_MS
+            if (number) lastNumberLook = now
+            val run = watchRun
+            watchBusy = true
+            watchWorker().execute {
+                val started = SystemClock.uptimeMillis()
+                var seen: ScabarasReader.Seen? = null
+                var read: ToaReader.ChatNumber? = null
+                try {
+                    seen = ScabarasReader.look(shot, skip, from)
+                    if (number) read = ToaReader.readChatNumber(shot, skip)
+                    if (seen.look == null) saveForDebugging("path", shot)
+                } catch (_: Exception) {
+                    // a look that went wrong counts as one that saw nothing
+                } finally { capture.done(shot) }   // (handed back as soon as it's read)
+                // test builds only: how long each look took (adb logcat -s PathOfScabaras)
+                if (debugBuild) Log.d("PathOfScabaras", "look ${SystemClock.uptimeMillis() - started} ms: ${seen?.look}")
+                handler.post {
+                    watchBusy = false
+                    // (stopped meanwhile, or stopped and started again: this look belongs to the old one)
+                    if (!pathWatching || destroyed || run != watchRun) return@post
+                    usePathLook(seen, number, read)
+                }
+            }
+        }
+    }
+
+    // Starts the resting capture again a moment before the next look, so a fresh picture is ready
+    private val pathWake = Runnable { if (pathWatching && !destroyed && !capture.gameHidden) capture.wake(this) }
+
+    // Adds a look to what's known, and draws it if anything changed (`looked`: at the chat too, where `number` was)
+    private fun usePathLook(seen: ScabarasReader.Seen?, looked: Boolean, number: ToaReader.ChatNumber?) {
+        val before = pathShown()
+        seen?.let { path.add(it, SystemClock.uptimeMillis()) }
+        val look = seen?.look
+        val wasLost = lostLooks >= PATH_LOST_LOOKS
+        if (look?.puzzle != null) lostLooks = 0 else if (!raidWindowOpen()) lostLooks++
+        if (look?.puzzle != null) {
+            val from = page
+            path.puzzle?.let { pageOf(it) }?.takeIf { it != page }?.let { page = it; shrinkWindow() }
+            // (a number in the chat from before you got here isn't this puzzle's)
+            if (page == Page.ADDITION && (from != page || wasLost)) additionNumbers.arrive(SystemClock.uptimeMillis())
+            turnMaps(look.camera.turn)
+        }
+        // another puzzle, or another raid: what the page shows of this one is old
+        if (path.fresh != pathFresh) { pathFresh = path.fresh; clearPage(page) }
+        else if (looked) additionNumbers.add(number, SystemClock.uptimeMillis())?.let { additionTarget = it }
+        when (path.puzzle) {
+            // (the answer needs all eight: with one hidden, none is given rather than an old one)
+            ScabarasReader.Puzzle.LIGHT -> {
+                lightLit = path.lights.foldIndexed(0) { i, all, lit -> if (lit == 1) all or (1 shl i) else all }
+                lightEntered = path.lights.none { it < 0 }
+            }
+            ScabarasReader.Puzzle.SEQUENCE -> if (path.sequence.isNotEmpty()) { sequence.clear(); sequence.addAll(path.sequence) }
+            ScabarasReader.Puzzle.ADDITION -> { additionLit.clear(); additionLit.addAll(path.stepped) }
+            ScabarasReader.Puzzle.OBELISK -> if (path.obeliskOrder.isNotEmpty() && path.obeliskOrder != obeliskOrder) {
+                obeliskOrder.clear(); obeliskOrder.addAll(path.obeliskOrder); obeliskMisses.clear()
+            }
+            else -> {}
+        }
+        if (pathShown() != before) {
+            show(); refreshMapOverlay()
+            if (page == Page.ADDITION) shrinkWindow()   // (what's in the small window grows and shrinks: back against the bottom)
+        }
+        // the last puzzle on the path
+        if (look?.puzzle == ScabarasReader.Puzzle.MATCHING && page == Page.MATCHING && matchMemory.done.size == 18) {
+            if (raidWatching) { raid.done(RaidWatch.Place.SCABARAS, SystemClock.uptimeMillis()); backToRaid() } else stopPathWatch("All nine pairs matched: done!")
+            return
+        }
+        if (raidWatching && !raid.stillAtPuzzle(look?.puzzle != null, raidWindowOpen())) { backToRaid(); return }
+        // a matching symbol not settled yet: look again now instead of at the next regular look, before you step off it
+        if (page == Page.MATCHING && matchMemory.unsure && lostLooks == 0 && quickLooks < PATH_QUICK_LOOKS) {
+            quickLooks++
+            handler.removeCallbacks(pathTick)
+            capture.wake(this)
+            handler.postDelayed(pathTick, PATH_QUICK_MS)
+        } else quickLooks = 0
+    }
+
+    // Clear: Watch forgets this page's puzzle too, or it would come straight back
+    private fun forgetPath() { if (path.puzzle?.let { pageOf(it) } == page) path.forget() }
+
+    // Clears the page of the puzzle you've just come to (the matching boards are `path`'s own)
+    private fun clearPage(page: Page) {
+        when (page) {
+            Page.LIGHT -> { lightLit = 0; lightEntered = false }
+            Page.SEQUENCE -> sequence.clear()
+            Page.ADDITION -> { additionLit.clear(); additionTarget = 0; lastNumberLook = 0L }
+            Page.OBELISK -> { obeliskOrder.clear(); obeliskMisses.clear(); obeliskUndo.clear() }
+            else -> {}
+        }
+    }
+
+    // A plate can't be seen (a pillar is in front of it), so there's no answer yet
+    private fun plateHidden() = pathWatching && page == Page.LIGHT && lostLooks == 0 && path.puzzle == ScabarasReader.Puzzle.LIGHT && !lightEntered
+
+    // Everything the small window and the map show, to tell whether they need drawing again
+    private fun pathShown(): List<Any?> = listOf(page, quarter, lostLooks >= PATH_LOST_LOOKS, plateHidden(), lightLit, lightEntered, additionTarget, additionNumbers.already, additionLit.toSet(),
+        sequence.toList(), obeliskOrder.toList(), matchMemory.symbols.toMap(), matchMemory.done.toSet(), matchMemory.active)
+
+    // Turns the maps to the way the camera faces (`turn`: 0 east, a quarter turn more for north), a quarter at a time. Not until it's well past
+    // halfway, so they don't flicker between two.
+    private fun turnMaps(turn: Float) {
+        val degrees = Math.toDegrees(turn.toDouble())
+        val off = abs(((degrees - quarter * 90) % 360 + 540) % 360 - 180)
+        if (off > QUARTER_SLACK) quarter = Math.floorMod(Math.round(degrees / 90).toInt(), 4)
+        lightTurn = quarter * 90f
+        sequenceTurn = quarter * 90f
+        matchTurn = if (quarter == 2) 180f else 0f      // (the two boards side by side don't fit on their side)
+        // (these two are remembered, so only written when they change)
+        val addition = (5 - quarter) % 4; if (additionTurns != addition) additionTurns = addition
+        val obelisk = (quarter + 3) % 4; if (obeliskTurns != obelisk) obeliskTurns = obelisk
+    }
+
+    // The window while watching: Stop (and the addition puzzle's number, which can be corrected)
+    private fun LinearLayout.pathSmall() {
+        if (page != Page.ADDITION) {
+            addView(smallButton("Stop", Ui.ButtonStyle.DANGER) { stopPathWatch(null) }.apply { setPadding(dp(11), dp(6), dp(11), dp(6)) })
+            return
+        }
+        addView(smallRow(smallIconButton("minus", "Lower the number") { changeTarget(-1) },
+            label(if (additionTarget == 0) "–" else "$additionTarget", 16f, bold = true).apply { gravity = Gravity.CENTER; setPadding(dp(5), 0, dp(5), 0) },
+            smallIconButton("plus", "Raise the number") { changeTarget(1) },
+            smallButton("Stop", Ui.ButtonStyle.DANGER) { stopPathWatch(null) }))
+        if (additionTarget != 0) return
+        addView(smallNote("Read the tablet, with the chat open to the Game tab."), full(2))
+        alreadyRead { addView(smallButton(it) { useAlreadyRead() }, full(2)) }
+    }
+
+    // A number was in the chat before the puzzle was recognised. It could be the last raid's, so it's only used if you say so: with this button.
+    private fun alreadyRead(button: (String) -> Unit) { additionNumbers.already?.let { button("Already read it? Use $it") } }
+    private fun useAlreadyRead() {
+        additionTarget = additionNumbers.already ?: return
+        show(); refreshMapOverlay(); shrinkWindow()
     }
 
     // One background thread for Watch's looks, kept while watching (rather than a new one for each of the
@@ -1122,36 +1239,14 @@ class ToaPuzzleTool(
     private fun endWatchWorker() { watcher?.shutdown(); watcher = null }   // (a look still running finishes first)
 
 
-    // Test builds only: how long each part of a Watch look takes, averaged over 20 looks, in the phone's log
-    // (adb logcat -s ToaWatch)
-    private val watchTimes = LongArray(5)
-    private var watchTimed = 0
-    private fun timeWatch(vararg nanos: Long) {
-        synchronized(watchTimes) {
-            for (i in nanos.indices) watchTimes[i] += nanos[i]
-            if (++watchTimed < 20) return
-            fun ms(i: Int) = watchTimes[i] / 1e6 / watchTimed
-            Log.d("ToaWatch", "per look (ms): picture %.1f, copy %.1f, find boards %.1f, save failed %.1f, read tiles %.1f"
-                .format(ms(0), ms(1), ms(2), ms(3), ms(4)))
-            watchTimes.fill(0); watchTimed = 0
-        }
-    }
-
-    private fun showMatchNote(note: String) {
-        if (matchNote == note) return
-        matchNote = note
-        show()
-        refreshMapOverlay()
-    }
-
-    // ---- The boards at the bottom of the screen while watching ----
+    // ---- The map at the bottom of the screen while watching ----
     // Just the squares, no background: they can't be tapped (taps go through to the game).
 
-    private val windowManager by lazy { context.getSystemService(WindowManager::class.java) }
+    private val windowManager = game.windowManager
 
-    private fun showMapOverlay() {
+    private fun showMapOverlay(): Unit = onGameScreen {
         if (mapOverlay != null) return
-        val frame = FrameLayout(context)
+        val frame = FrameLayout(game.context)
         val params = WindowManager.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -1162,12 +1257,12 @@ class ToaPuzzleTool(
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = dp(4)
         }
-        // the Path of Het's map goes to the left, beside the small window, keeping the middle of the screen clear for
+        // the Path of Het's map goes to the left, beside the small window if there is one, keeping the middle of the screen clear for
         // the game's menus (the mirrors' Rotate and Push). It's measured from the screen's very edge (even beside the
         // camera cut-out), so where the window is on screen is where the map goes: placeHetMap.
         if (page == Page.HET) {
             params.gravity = Gravity.BOTTOM or Gravity.LEFT
-            params.x = dp(HET_MAP_LEFT_DP)
+            params.x = if (raidWatching) fullScreenSize(windowManager).let { (w, h) -> (minOf(w, h) * HOTKEYS_WIDTH).toInt() } else dp(HET_MAP_LEFT_DP)
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -1186,7 +1281,7 @@ class ToaPuzzleTool(
     // window's size or place changes (buildView), so it follows the window shrinking into its corner.
     private fun placeHetMap() {
         val frame = mapOverlay ?: return
-        if (page != Page.HET || !onScreen || !holder.isAttachedToWindow) return
+        if (page != Page.HET || !onScreen || !holder.isAttachedToWindow || !game.withBubble) return
         val params = frame.layoutParams as? WindowManager.LayoutParams ?: return
         val x = holder.screenBox()[2] + dp(6)
         if (x == params.x) return
@@ -1200,17 +1295,30 @@ class ToaPuzzleTool(
         try { windowManager.removeView(frame) } catch (_: Exception) {}
     }
 
-    // Redraws it with what's known now (and a short line when the boards can't be seen)
-    private fun refreshMapOverlay() {
+    // A short line above the map: no puzzle in sight for a while, or a plate hidden. With automatic detection on also what the small window says when
+    // a puzzle is watched by itself.
+    private fun mapNote() = when {
+        // (first of all, as at the tablet the floor is often out of sight)
+        raidWatching && page == Page.ADDITION && additionTarget == 0 -> additionNumbers.already?.let { "Read the tablet again, or tap the bubble to use $it" }
+            ?: "Read the tablet with your Game chat open"
+        pathWatching && lostLooks >= PATH_LOST_LOOKS -> "Looking for the puzzle…"
+        plateHidden() -> "Turn the camera: a plate is hidden"
+        !raidWatching -> null
+        page == Page.HET && hetNoWay && hetAnswer >= 0 -> HET_NO_WAY_NOTE
+        else -> null
+    }
+
+    // Redraws it with what's known now
+    private fun refreshMapOverlay(): Unit = onGameScreen {
         val frame = mapOverlay ?: return
         frame.removeAllViews()
         val cell = dp(MAP_CELL_DP)
-        frame.addView(LinearLayout(context).apply {
+        frame.addView(LinearLayout(game.context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val note = matchNote
-            if (page == Page.MATCHING && note != null && note.startsWith("Can't")) {
-                addView(label("Looking for the boards…", 12f, bold = true).apply {
+            mapNote()?.let { note ->
+                addView(label(note, 12f, bold = true).apply {
+                    if (page == Page.HET) maxWidth = dp(HET_MAP_DP)   // (no wider than its map, which is in the corner)
                     setTextColor(Color.WHITE)
                     setPadding(dp(6), dp(2), dp(6), dp(2))
                     background = GradientDrawable().apply { setColor("#99000000".toColorInt()); cornerRadius = dp(Ui.CORNER).toFloat() }
@@ -1221,19 +1329,24 @@ class ToaPuzzleTool(
                 Page.ADDITION -> addView(additionBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
                 Page.SEQUENCE -> addView(sequenceBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
                 Page.HET -> if (hetAnswer >= 0) {
-                    addView(HetMapView(context, painter, hetMapData(hetAnswer, hetRoom, small = false), small = false, dp(HET_MAP_DP)),
+                    addView(HetMapView(game.context, painter, hetMapData(hetAnswer, hetRoom, small = false), small = false, dp(HET_MAP_DP)),
                         LinearLayout.LayoutParams(dp(HET_MAP_DP), dp(HET_MAP_DP)))
                 }
+                Page.OBELISK -> addView(obeliskBoardView(MAP_CELL_DP * 4), LinearLayout.LayoutParams(cell * 4, cell * 4))
                 else -> addView(matchBoardsView(maxHeightDp = MAP_CELL_DP * 3), LinearLayout.LayoutParams(cell * 7, cell * 3))
             }
         })
     }
 
-    // Where the boards are drawn on screen (left, top, right, bottom), or null
-    private fun mapBounds(): IntArray? {
-        val frame = mapOverlay ?: return null
-        if (!frame.isShown) return null
-        return frame.screenBox()
+    // Where the map is drawn on screen, and the line above it: each its own box (left, top, right, bottom). One box round both would hide much more of
+    // the game from the readers, as the line is wider than the map: puzzles were missed because of it.
+    private fun mapAreas(): List<IntArray> {
+        val frame = mapOverlay?.takeIf { it.isShown } ?: return emptyList()
+        val drawn = frame.getChildAt(0) as? ViewGroup ?: return emptyList()
+        val pieces = (0 until drawn.childCount).map { drawn.getChildAt(it) }
+        // (only just drawn afresh, and not measured yet: the box round both, as it was a moment ago)
+        if (pieces.any { it.width == 0 }) return listOf(frame.screenBox())
+        return pieces.map { it.screenBox() }
     }
 
     // Where a view is on screen: left, top, right, bottom
@@ -1243,12 +1356,14 @@ class ToaPuzzleTool(
         return intArrayOf(loc[0], loc[1], loc[0] + width, loc[1] + height)
     }
 
-    // The app's own windows over the game (this window while it shows, and the map at the bottom), each as left, top,
-    // right, bottom: what's under them is the app, not the game, so the readers leave them out
+    // What the app itself draws over the game (this window while it shows, the map at the bottom, and the bubble), each as
+    // left, top, right, bottom: it isn't the game, so the readers leave it out. (The bubble too: gold and brown, it was
+    // read as a mirror when it lay over the Path of Het)
     private fun appAreas(): List<IntArray> {
-        val out = ArrayList<IntArray>(2)
-        if (holder.isShown) out.add(holder.screenBox())
-        mapBounds()?.let { out.add(it) }
+        val out = ArrayList<IntArray>(4)
+        if (holder.isShown && game.withBubble) out.add(holder.screenBox())
+        out.addAll(mapAreas())
+        if (game.withBubble) bubbleArea()?.let { out.add(it) }   // (on the other screen they cover nothing of the game)
         return out
     }
 
@@ -1256,8 +1371,10 @@ class ToaPuzzleTool(
     private fun skipAppAreas(): ToaReader.Skip {
         val areas = appAreas()
         val a = areas.getOrNull(0) ?: NO_AREA; val b = areas.getOrNull(1) ?: NO_AREA
+        val c = areas.getOrNull(2) ?: NO_AREA; val d = areas.getOrNull(3) ?: NO_AREA   // (at most four: the window, the map, its line and the bubble)
         return ToaReader.Skip { x, y ->
-            (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) || (x >= b[0] && x < b[2] && y >= b[1] && y < b[3])
+            (x >= a[0] && x < a[2] && y >= a[1] && y < a[3]) || (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) ||
+                (x >= c[0] && x < c[2] && y >= c[1] && y < c[3]) || (x >= d[0] && x < d[2] && y >= d[1] && y < d[3])
         }
     }
 
@@ -1265,18 +1382,13 @@ class ToaPuzzleTool(
     // tile you've just flipped has a known match, both get a green border.
     private fun matchBoardsView(maxHeightDp: Int): View {
         val green = matchMemory.activePair()
-        return TapMap(3, 7, MATCH_CELLS, maxHeightDp = maxHeightDp, onTap = { t -> if (matchManual) { tapMatching(t); show() } }) { canvas, t, r ->
+        return TapMap(3, 7, MATCH_CELLS, maxHeightDp = maxHeightDp, turn = matchTurn, onTap = { t -> if (matchManual) { tapMatching(t); show() } }) { canvas, t, r ->
             // grey until you've seen its symbol, purple with a yellow symbol once seen, glowing once matched
             val sym = matchMemory.symbols[t]
             painter.tile(canvas, r, when { t in matchMemory.done -> TILE_LIT; sym != null -> TILE; else -> TILE_HIDDEN })
             sym?.let { painter.glyph(canvas, it, r, if (t in matchMemory.done) GLYPH_LIT else YELLOW) }
             if (green != null && (t == green.first || t == green.second)) painter.stepHere(canvas, r)
         }
-    }
-
-    // The page while Watch is on: the window shrinks to just Stop (the boards are drawn at the bottom of the screen)
-    private fun LinearLayout.matchingSmall() {
-        addView(smallButton("Stop", Ui.ButtonStyle.DANGER) { stopMatchWatch(null) }.apply { setPadding(dp(11), dp(6), dp(11), dp(6)) })
     }
 
     private fun tapMatching(t: Int) {
@@ -1299,12 +1411,13 @@ class ToaPuzzleTool(
         private val rows: Int,
         private val cols: Int,
         private val cells: List<Pair<Int, Int>>,
-        private val maxHeightDp: Int = 230,
+        maxHeightDp: Int = 230,
         private val turn: Float = 0f,   // degrees clockwise, so the map can match the camera's angle
         private val onLong: ((Int) -> Unit)? = null,
         private val onTap: (Int) -> Unit,
         private val drawCell: (Canvas, Int, RectF) -> Unit
-    ) : View(context) {
+    ) : View(buildingFor) {
+        private val maxHeight = dp(maxHeightDp)
         private val rects = List(cells.size) { RectF() }
 
         private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -1327,7 +1440,7 @@ class ToaPuzzleTool(
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val w = MeasureSpec.getSize(widthMeasureSpec)
-            val cell = minOf(w.toFloat() / cols, dp(maxHeightDp).toFloat() / rows)
+            val cell = minOf(w.toFloat() / cols, maxHeight.toFloat() / rows)
             setMeasuredDimension(w, (cell * rows).toInt())
         }
 
@@ -1361,7 +1474,7 @@ class ToaPuzzleTool(
     private val debugBuild = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     @Volatile private var lastDebugSave = 0L
 
-    private fun saveForDebugging(kind: String, shot: Bitmap) {
+    private fun saveForDebugging(kind: String, shot: ScreenPicture) {
         if (!debugBuild) return
         val now = SystemClock.uptimeMillis()
         if (now - lastDebugSave < 2_000L) return
@@ -1369,35 +1482,9 @@ class ToaPuzzleTool(
         try {
             val dir = File(context.cacheDir, "toa_debug").apply { mkdirs() }
             dir.listFiles()?.sortedBy { it.lastModified() }?.dropLast(29)?.forEach { it.delete() }
-            File(dir, "${kind}_${System.currentTimeMillis()}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "${kind}_${System.currentTimeMillis()}.png").outputStream().use { shot.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (_: Exception) {
             // only a test aid: never let it get in the way
-        }
-    }
-
-    // Gives back the memory Watch keeps between looks (about 10 MB for a full-size picture), unless a look is
-    // still being worked on: then it's given back when that look finishes
-    private fun freeWatchMemory() {
-        if (watchBusy) return
-        watchPixels.release()
-        matchWork.release()
-    }
-
-    private class ReusablePixels : LightBoxReader.PixelSource {
-        private var data = IntArray(0)
-        override var width = 0
-        override var height = 0
-        fun load(b: Bitmap) {
-            width = b.width; height = b.height
-            if (data.size != width * height) data = IntArray(width * height)
-            b.getPixels(data, 0, width, 0, 0, width, height)
-        }
-        override fun rgb(x: Int, y: Int) = data[y * width + x]
-        fun release() { data = IntArray(0); width = 0; height = 0 }
-        // paints a part of the picture black (the app's own windows over the game), so it isn't read as the game
-        fun blank(left: Int, top: Int, right: Int, bottom: Int) {
-            val l = left.coerceIn(0, width); val r = right.coerceIn(l, width)
-            for (y in maxOf(0, top) until minOf(height, bottom)) data.fill(0, y * width + l, y * width + r)
         }
     }
 
@@ -1507,5 +1594,5 @@ class ToaPuzzleTool(
         button(text, onClick = onClick).apply { setPadding(dp(12), 0, dp(12), 0) }
 
     private fun label(text: String, size: Float, bold: Boolean = false) =
-        ui.text(text, size, Palette.TEXT, if (bold) 700 else 400)
+        (if (buildingFor === context) ui else Ui(buildingFor)).text(text, size, Palette.TEXT, if (bold) 700 else 400)
 }

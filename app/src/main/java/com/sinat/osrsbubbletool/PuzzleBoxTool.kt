@@ -1,7 +1,6 @@
 package com.sinat.osrsbubbletool
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -9,11 +8,9 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
-import androidx.core.graphics.get
 import java.util.Locale
 import kotlin.math.abs
 
@@ -21,7 +18,7 @@ import kotlin.math.abs
 // and guides you with outlines on the puzzle while this window stays out of the way.
 class PuzzleBoxTool(
     private val context: Context,
-    windowManager: WindowManager,
+    game: GameScreen,
     private val capture: CaptureManager,
     setOverlaysVisible: (Boolean) -> Unit,
     private val hideWindow: () -> Unit
@@ -44,8 +41,8 @@ class PuzzleBoxTool(
 
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
-    private val puzzleArea = PuzzleAreaOverlay(context, windowManager)
-    private val guide = MoveGuideOverlay(context, windowManager)
+    private val puzzleArea = PuzzleAreaOverlay(game.context, game.windowManager)
+    private val guide = MoveGuideOverlay(game.context, game.windowManager)
     private val prefs = context.getSharedPreferences("puzzle_box", Context.MODE_PRIVATE)
     private val references = PuzzleReferences(context)
     private var status: TextView? = null
@@ -173,9 +170,9 @@ class PuzzleBoxTool(
         hider.hide()
         handler.postDelayed({
             if (destroyed) return@postDelayed
-            val shot = capture.grab()
+            val shot = capture.take()
             hider.show()
-            if (id != planId) return@postDelayed
+            if (id != planId) { shot?.let { capture.done(it) }; return@postDelayed }
             if (shot == null) {
                 scanning = false
                 status?.text = "Couldn't capture the screen. Try again."
@@ -184,8 +181,7 @@ class PuzzleBoxTool(
             // Finding and lining up the puzzle takes a moment, so it's done in the background
             // (on the main thread it could make the game stutter)
             Thread {
-                val found = PuzzleFinder.findTiles(LightBoxReader.Pixels(shot))
-                val result = prepare(shot, found)
+                val result = try { prepare(shot, PuzzleFinder.findTiles(shot)) } finally { capture.done(shot) }
                 handler.post { if (!destroyed && id == planId) showResult(result, id) }
             }.start()
         }, CAPTURE_DELAY_MS)
@@ -194,12 +190,15 @@ class PuzzleBoxTool(
     // What a scan found. rough: where the puzzle roughly is (null = not found); area: the tiles, lined up
     // exactly; puzzle: the tiles cut out (null = off the screen), with `margin` extra pixels on every side so the
     // area can be nudged (TileMatcher.identifyNudged; margin 0 near the screen's edge); frame: the frame's colours
-    // around them. (Nothing is shown in the window: the screenshot is let go once the tiles are read.)
+    // around them. (Nothing is shown in the window: only the tiles are kept, not the picture of the screen.)
     private class Scan(val rough: Rect?, val area: Rect?, val lined: Boolean, val fitConfidence: Float,
-                       val puzzle: Bitmap?, val frame: IntArray = IntArray(0), val margin: Int = 0)
+                       val puzzle: Cut?, val frame: IntArray = IntArray(0), val margin: Int = 0)
+
+    // The tiles cut out of the screen: their pixels, row by row
+    private class Cut(val pixels: IntArray, val width: Int, val height: Int)
 
     // The slow part of a scan (background thread): line the grid up and cut out the tiles
-    private fun prepare(shot: Bitmap, found: Rect?): Scan {
+    private fun prepare(shot: ScreenPicture, found: Rect?): Scan {
         val rough = found ?: puzzleArea.savedArea(shot.width, shot.height)
             ?: return Scan(null, null, false, 0f, null)
 
@@ -217,14 +216,13 @@ class PuzzleBoxTool(
         val confidence = fit?.confidence ?: 0f
 
         val puzzle = crop(shot, area) ?: return Scan(rough, area, lined, confidence, null)
-        val frame = PuzzleFinder.frameColours(BitmapPixels(shot), area)
+        val frame = PuzzleFinder.frameColours(shot, area)
         // the tiles with a margin around them, if it's all on the screen
         val margin = TileMatcher.nudgeMargin(puzzle.width)
         val wide = Rect(area).apply { inset(-margin, -margin) }
         if (puzzle.width == area.width() && puzzle.height == area.height() &&
             wide.left >= 0 && wide.top >= 0 && wide.right <= shot.width && wide.bottom <= shot.height) {
-            val wider = Bitmap.createBitmap(shot, wide.left, wide.top, wide.width(), wide.height())
-            return Scan(rough, area, lined, confidence, wider, frame, margin)
+            return Scan(rough, area, lined, confidence, crop(shot, wide), frame, margin)
         }
         return Scan(rough, area, lined, confidence, puzzle, frame)
     }
@@ -265,9 +263,7 @@ class PuzzleBoxTool(
             // (in the background, like identify: a nudged reading can take a few tries)
             val margin = scan.margin
             Thread {
-                val pixels = IntArray(puzzle.width * puzzle.height)
-                puzzle.getPixels(pixels, 0, puzzle.width, 0, 0, puzzle.width, puzzle.height)
-                val nudged = try { TileMatcher.identifyNudged(pixels, puzzle.width, puzzle.height, margin, puzzles) }
+                val nudged = try { TileMatcher.identifyNudged(puzzle.pixels, puzzle.width, puzzle.height, margin, puzzles) }
                              catch (e: Exception) { null }
                 handler.post {
                     if (destroyed || id != planId) return@post   // stopped meanwhile
@@ -503,14 +499,17 @@ class PuzzleBoxTool(
     }
 
     private fun replanNow(area: Rect) {
-        val shot = capture.grab() ?: return   // wait for a fresh picture
+        val shot = capture.take() ?: return   // wait for a fresh picture
         hider.show()
+        val open = PuzzleFinder.frameVisible(shot, area, lastFrame)
+        val puzzle = if (open) crop(shot, area) else null
+        capture.done(shot)
         // the puzzle closed just after the move: there's nothing to read (the tiles would be read from the game)
-        if (!PuzzleFinder.frameVisible(BitmapPixels(shot), area, lastFrame)) {
+        if (!open) {
             stopGuide("The puzzle was closed. Tap Scan puzzle to start again.")
             return
         }
-        val puzzle = crop(shot, area) ?: return
+        if (puzzle == null) return
         replanAt = 0L
         solving = true
         val id = planId   // changes if you stop or scan again meanwhile: then this re-plan is dropped
@@ -550,10 +549,10 @@ class PuzzleBoxTool(
     // Reads the tiles by comparing them with the colour summaries. It takes a moment, so it's done in the
     // background (on the main thread it could make the game stutter). onDone runs on the main thread.
     // known + free: a re-read of only some tiles (TileMatcher.identify).
-    private fun identify(puzzle: Bitmap, puzzles: List<PuzzleReferences.Puzzle>, known: IntArray? = null,
+    private fun identify(puzzle: Cut, puzzles: List<PuzzleReferences.Puzzle>, known: IntArray? = null,
                          free: Set<Int>? = null, onDone: (TileMatcher.Result?) -> Unit) {
         Thread {
-            val match = try { TileMatcher.identify(puzzle, puzzles, known, free) } catch (e: Exception) { null }
+            val match = try { TileMatcher.identify(puzzle.pixels, puzzle.width, puzzle.height, puzzles, known, free) } catch (e: Exception) { null }
             handler.post { if (!destroyed) onDone(match) }
         }.start()
     }
@@ -572,18 +571,11 @@ class PuzzleBoxTool(
         }, SOLVED_SHOW_MS)
     }
 
-    // Reads a few pixels straight from a picture (LightBoxReader.Pixels copies the whole picture first,
-    // which is only worth it when most of it is looked at)
-    private class BitmapPixels(private val bitmap: Bitmap) : LightBoxReader.PixelSource {
-        override val width get() = bitmap.width
-        override val height get() = bitmap.height
-        override fun rgb(x: Int, y: Int) = bitmap[x, y]
-    }
-
-    private fun crop(shot: Bitmap, area: Rect): Bitmap? {
+    // The part of the screen inside `area`, or null if it's off the screen or too small to hold the tiles
+    private fun crop(shot: ScreenPicture, area: Rect): Cut? {
         val r = Rect(area)
         if (!r.intersect(0, 0, shot.width, shot.height) || r.width() < TileMatcher.GRID || r.height() < TileMatcher.GRID) return null
-        return Bitmap.createBitmap(shot, r.left, r.top, r.width(), r.height())
+        return Cut(shot.cut(r.left, r.top, r.width(), r.height()), r.width(), r.height())
     }
 
     // Screen capture was turned off (for example from the status bar)

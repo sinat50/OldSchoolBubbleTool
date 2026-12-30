@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): free slot for Noodle's report, the forgotten phrase line, a second dairy cow; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Cold War",
   "items": [
@@ -33,7 +33,7 @@
    "40 Attack XP",
    "Ability to create Penguin Suits",
    "Ability to use the Penguin Agility Course",
-   "Abillity to make Bongo Drums"
+   "Ability to make Bongo Drums"
   ],
   "sec": [
    {
@@ -92,7 +92,10 @@
       ]
      },
      {
-      "t": "Tap the boat to return to Rellekka."
+      "t": "Tap the boat to return to Rellekka, or long-press Larry and choose Travel.",
+      "s": [
+       "Yes"
+      ]
      }
     ],
     "i": [
@@ -106,7 +109,7 @@
     "n": "A Clockwork Penguin",
     "st": [
      {
-      "t": "Talk to Larry in Relleka."
+      "t": "Talk to Larry in Rellekka."
      },
      {
       "t": "Travel to your POH or another POH with a Crafting table 3 or 4.",
@@ -196,6 +199,7 @@
        "I need that phrase!",
        "The penguins in Lumbridge refuse to talk to me.",
        "I must have left the outpost before they gave out the phrase.",
+       "Uh, I forgot what the phrase was.",
        "Sure!"
       ],
       "i": [
@@ -217,7 +221,7 @@
       ]
      },
      {
-      "t": "Run north between the first field of cows and the mill to the dairy cow, shown by the dairy icon on the map. Long-press the dairy cow and choose to steal a cowbell."
+      "t": "Run north between the first field of cows and the mill to the dairy cow, shown by the dairy icon on the map. Long-press the dairy cow and choose to steal a cowbell. You need it later. If you miss it, there's a dairy cow in south-east Rellekka too."
      },
      {
       "t": "Long-press Larry at the sheep farm and choose Tuxedo-time to get back in the penguin suit. Speak to the sheep-penguins once again to learn about the outpost.",
@@ -261,7 +265,7 @@
       "t": "Talk to Noodle."
      },
      {
-      "t": "Give Noodle the swamp tar to get an ID card and a mission report.",
+      "t": "With a free inventory slot, give Noodle the swamp tar and 5 feathers to get an ID card and a mission report. With no free slot you don't get the report, and nothing tells you.",
       "s": [
        "Yeah, I got it."
       ],
@@ -359,7 +363,7 @@
       "t": "Enter the war room and walk a few steps in to be captured."
      },
      {
-      "t": "Kill icelords until you are able to leave through the door to the west. May take up to 3 kills."
+      "t": "Kill icelords until you are able to leave through the door to the west. It may take up to 3 kills, and each one gives 40 Attack XP."
      },
      {
       "t": "Use the chasm to exit the cave."

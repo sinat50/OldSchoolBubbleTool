@@ -165,7 +165,7 @@ class PuzzleAllBoxesTest {
         val layout2 = intArrayOf(0, 2, 17, 8, 13, 5, 24, 7, 6, 4, 10, 1, 18, 9, 3, 15, 11, 16, 12, 14, 20, 21, 22, 23, 19)
         for (place in backgrounds) {
             val file = File(shotsDir, place.file)
-            if (!file.isFile) continue
+            assertTrue("$file is missing", file.isFile)
             val real = load(file)
             val fake = paint(real, place, arrange(picture, if (place.file == "Troll_1.png") layout1 else layout2, place.power))
             var sum = 0L; var n = 0
@@ -204,9 +204,10 @@ class PuzzleAllBoxesTest {
     // reads every puzzle surely and right, by nudging the area back (TileMatcher.identifyNudged)
     @Test
     fun readsEveryPuzzleWithTheAreaAFewPixelsOff() {
-        val shots = backgrounds.filter { File(shotsDir, it.file).isFile }
+        assumeTrue("no screenshots", shotsDir.isDirectory)
+        val shots = backgrounds
+        for (s in shots) assertTrue("${s.file} is missing", File(shotsDir, s.file).isFile)
         val pictures = puzzles.associate { it.name to File(pictureDir, it.name.replace(' ', '_') + "_puzzle_solved.png") }
-        assumeTrue("no screenshots", shots.isNotEmpty())
         assumeTrue("no wiki pictures (run tools/puzzle-box/get_test_pictures.py)", pictures.values.all { it.isFile })
         val place = shots.first()
         val background = load(File(shotsDir, place.file))
@@ -237,9 +238,10 @@ class PuzzleAllBoxesTest {
 
     @Test
     fun readsEveryPuzzleAtEveryBrightness() {
-        val shots = backgrounds.filter { File(shotsDir, it.file).isFile }
+        assumeTrue("no screenshots", shotsDir.isDirectory)
+        val shots = backgrounds
+        for (s in shots) assertTrue("${s.file} is missing", File(shotsDir, s.file).isFile)
         val pictures = puzzles.associate { it.name to File(pictureDir, it.name.replace(' ', '_') + "_puzzle_solved.png") }
-        assumeTrue("no screenshots", shots.isNotEmpty())
         assumeTrue("no wiki pictures (run tools/puzzle-box/get_test_pictures.py)", pictures.values.all { it.isFile })
 
         val problems = mutableListOf<String>()

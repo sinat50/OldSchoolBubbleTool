@@ -1,6 +1,5 @@
 package com.sinat.osrsbubbletool
 
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
 import kotlin.math.abs
@@ -17,7 +16,10 @@ object LightBoxReader {
     const val ALL_ON = (1 shl 25) - 1     // every bulb lit = solved
 
     private const val ROW_RATIO = 0.6225f        // row spacing / column spacing
-    private const val SPACING_PER_WIDTH = 3.5f   // column spacing / width of a lit bulb's yellow top
+    private const val SPACING_PER_WIDTH = 3.5f   // column spacing / width of a lit bulb's yellow top, but how much of the
+                                                 // top is bright enough to count depends on how the screen is scaled:
+    private val WIDTH_STEPS = -12..40            // ...so spacings from this many % below to above are tried (3.5 to
+                                                 // 4.8 times the width on one box drawn at 50% to 200%, December 2026)
     private const val MAX_CELL_DIFF = 16f        // above this, a spot doesn't look like a bulb at all
 
     // Where the 8 buttons are, from the top-left bulb, in spacing units
@@ -67,19 +69,11 @@ object LightBoxReader {
             x0 + 4.5f * spacing, y0 - 0.62f * spacing)
     }
 
-    // Anything pixels can be read from: a screenshot, or the live capture
+    // Anything pixels can be read from: a picture of the screen (ScreenPicture), or the live capture
     interface PixelSource {
         val width: Int
         val height: Int
         fun rgb(x: Int, y: Int): Int   // 0xRRGGBB
-    }
-
-    // A screenshot's pixels, read once so they can be looked at quickly
-    class Pixels(bitmap: Bitmap) : PixelSource {
-        override val width = bitmap.width
-        override val height = bitmap.height
-        val data = IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
-        override fun rgb(x: Int, y: Int) = data[y * width + x]
     }
 
     // ---------------- Reading bulbs ----------------
@@ -122,7 +116,7 @@ object LightBoxReader {
     // Looks for lit bulbs' yellow tops, then tries every way a 5 x 5 grid could fit around
     // one of them, keeping the one where all 25 spots look like bulbs.
     // At least one bulb has to be lit.
-    fun locate(p: Pixels): Layout? {
+    fun locate(p: PixelSource): Layout? {
         val candidates = yellowTops(p)
         if (candidates.isEmpty()) return null
         // Real bulbs are all the same size, so try the ones with the most same-sized partners first
@@ -132,7 +126,7 @@ object LightBoxReader {
         var best: Layout? = null
         var bestScore = Float.MAX_VALUE
         for (blob in ordered.take(8)) {
-            for (step in -12..12) {
+            for (step in WIDTH_STEPS) {
                 val spacing = SPACING_PER_WIDTH * blob.width * (1f + step / 100f)
                 val rowSpacing = spacing * ROW_RATIO
                 for (col0 in 0 until SIZE) for (row0 in 0 until SIZE) {
@@ -160,7 +154,7 @@ object LightBoxReader {
     private class Blob(val x: Float, val y: Float, val width: Float)
 
     // Patches of the lit bulbs' exact yellow, found on a half-size grid to keep it quick
-    private fun yellowTops(p: Pixels): List<Blob> {
+    private fun yellowTops(p: PixelSource): List<Blob> {
         val w = p.width / 2
         val h = p.height / 2
         val mask = BooleanArray(w * h)

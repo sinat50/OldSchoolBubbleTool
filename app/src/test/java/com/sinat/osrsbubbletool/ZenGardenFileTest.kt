@@ -92,7 +92,21 @@ class ZenGardenFileTest {
     @Test
     fun somethingThatIsNotAGardenGivesNothing() {
         assertNull(ZenGardenFile.read(ByteArrayInputStream("not a garden".toByteArray())))
-        assertNull(ZenGardenFile.read(oldFile { writeInt(9) }))   // a version this app doesn't know
+    }
+
+    // A whole small garden as version 4 writes it: its version and fineness can be changed
+    private fun smallGarden(version: Int, fineness: Float) = oldFile {
+        writeInt(version); writeFloat(fineness)
+        writeInt(1); writeInt(1)
+        write(byteArrayOf(127))
+        writeInt(0)       // nothing placed
+        writeInt(2)       // fireflies
+    }
+
+    @Test
+    fun aGardenFromANewerAppGivesNothing() {
+        assertEquals(2, ZenGardenFile.read(smallGarden(4, 1.5f))!!.fireflies)   // (the file itself is fine)
+        assertNull(ZenGardenFile.read(smallGarden(9, 1.5f)))
     }
 
     @Test
@@ -101,7 +115,7 @@ class ZenGardenFileTest {
         assertNull(ZenGardenFile.read(oldFile { writeInt(4); writeFloat(1.5f); writeInt(30000); writeInt(30000) }))
         assertNull(ZenGardenFile.read(oldFile { writeInt(4); writeFloat(1.5f); writeInt(-5); writeInt(10) }))
         // a sand fineness of 0 would stretch it without end
-        assertNull(ZenGardenFile.read(oldFile { writeInt(4); writeFloat(0f); writeInt(10); writeInt(10) }))
+        assertNull(ZenGardenFile.read(smallGarden(4, 0f)))
         // two billion placed things
         assertNull(ZenGardenFile.read(oldFile { writeInt(4); writeFloat(1.5f); writeInt(1); writeInt(1); write(byteArrayOf(127)); writeInt(2_000_000_000) }))
     }

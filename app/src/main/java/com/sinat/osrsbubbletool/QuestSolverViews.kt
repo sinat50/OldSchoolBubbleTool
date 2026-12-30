@@ -54,6 +54,7 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
                 note = "The bosses move about every 25 minutes, so clear the readings when you start looking for the next one."))
             QuestPuzzles.Solver.RIFT_TRACKER -> riftTracker(column)
             QuestPuzzles.Solver.CLOUD_TRACKER -> cloudTracker(column)
+            QuestPuzzles.Solver.PASS_GRID -> passGrid(column)
             QuestPuzzles.Solver.DISCS -> discs(column)
             QuestPuzzles.Solver.TUMBLERS -> tumblers(column)
         }
@@ -394,6 +395,72 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
         }; refresh() }.apply { textSize = 12f }, full(8))
     }
 
+    // Underground Pass and Regicide: the grid of trapped squares, as you see it with north at the top (its size, the way in
+    // and the lever are from the game's map). Saved for good, not just while the bubble runs: Regicide may be weeks later.
+    private fun passGrid(c: LinearLayout) {
+        val size = S.PASS_SIDE * S.PASS_SIDE
+        val marks = prefs.getString("pass_grid", null)?.takeIf { it.length == size } ?: "0".repeat(size)   // 0 unknown, 1 safe, 2 trap
+        val grid = S.passGrid(marks)
+        c.addView(label("Tap a square: once for safe, twice for a trap, again to clear.", 12f), full(4))
+        // (one line above the grid, so that all of it fits in the window sideways without scrolling)
+        c.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(label("West: the gate", 12f, bold = true).apply { setTextColor(Palette.MUTED) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label("North", 12f, bold = true).apply { setTextColor(Palette.MUTED); gravity = Gravity.CENTER })
+            addView(label("East: start", 12f, bold = true).apply { setTextColor(Palette.MUTED); gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, LinearLayout.LayoutParams(dp(S.PASS_SIDE * 50), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); gravity = Gravity.CENTER_HORIZONTAL })
+        for (row in 0 until S.PASS_SIDE) {
+            c.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                for (col in 0 until S.PASS_SIDE) {
+                    val i = row * S.PASS_SIDE + col
+                    val state = marks[i]
+                    val step = grid.path?.indexOf(i) ?: -1   // its place in the way across, once that's known
+                    val icon = when { step >= 0 -> null; state == '1' -> "check"; state == '2' -> "close"; else -> null }
+                    val fill = when (state) { '1' -> Palette.TAG_GREEN; '2' -> Palette.TAG_RED; else -> Palette.RAISED }
+                    addView(gridButton(icon, fill, outline = if (i in grid.tryNext) Palette.GOLD else null) {
+                        val next = when (state) { '0' -> '1'; '1' -> '2'; else -> '0' }
+                        prefs.edit { putString("pass_grid", marks.substring(0, i) + next + marks.substring(i + 1)) }
+                        refresh()
+                    }.apply {
+                        setPadding(0, 0, 0, 0)
+                        if (step >= 0) text = "${step + 1}"
+                    }, LinearLayout.LayoutParams(dp(44), dp(36)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                }
+            })
+        }
+        c.addView(card {
+            when {
+                grid.path != null -> {
+                    addView(label("That's your way across.", 13f, bold = true))
+                    addView(label("Walk the numbered squares in order, then pull the lever at the south-west corner.", 12f), full(2))
+                }
+                grid.tryNext.isEmpty() -> addView(label("These marks leave no way across. Check them, or clear the grid.", 12f)
+                    .apply { setTextColor(Palette.BAD) })
+                else -> {
+                    addView(label("Try a square with a gold outline next.", 13f, bold = true))
+                    addView(label("A trap hits you for 15, so keep your health above 15.", 12f), full(2))
+                }
+            }
+        }, full(6))
+        c.addView(label("Your way across is your own and never changes. It's the same in Underground Pass and Regicide, so your marks " +
+            "are kept for both.", 12f), full(8))
+        c.addView(label("You only ever need to go west, north or south, never diagonally, and straight west over the middle column.", 12f)
+            .apply { setTextColor(Palette.MUTED) }, full(8))
+        // Asks once more, as a slip would lose a path you may need weeks later
+        if (marks.any { it != '0' }) {
+            var sure = false
+            lateinit var clear: android.widget.TextView
+            clear = button("Clear the grid") {
+                if (sure) { prefs.edit { remove("pass_grid") }; refresh() } else { sure = true; clear.text = "Tap again to clear it" }
+            }.apply { textSize = 12f }
+            c.addView(clear, full(8))
+        }
+    }
+
     // The Eyes of Glouphrie and The Path of Glouphrie: which discs make a value
     private fun discs(c: LinearLayout) {
         c.addView(label("What value do you need? Type it (the Eyes of Glouphrie shows a green number), or tap the discs " +
@@ -563,10 +630,10 @@ class QuestSolverViews(private val context: Context, private val refresh: () -> 
     private fun pick(text: String, on: Boolean, onClick: () -> Unit) =
         button(text, PLAIN, onClick).apply { ui.pickLook(this, text, on, Palette.RAISED) }
 
-    // A square in a grid you tap to mark: filled green or red with a drawn white tick or cross, or empty
-    private fun gridButton(icon: String?, fill: Int, onClick: () -> Unit) = ui.text("", 13f, android.graphics.Color.WHITE, 700).apply {
+    // A square in a grid you tap to mark: filled green or red with a drawn white tick or cross, or empty (outline: a line round it)
+    private fun gridButton(icon: String?, fill: Int, outline: Int? = null, onClick: () -> Unit) = ui.text("", 13f, android.graphics.Color.WHITE, 700).apply {
         gravity = Gravity.CENTER
-        ui.press(this, fill, Ui.CORNER)
+        ui.press(this, fill, Ui.CORNER, outline)
         if (icon != null) foreground = android.graphics.drawable.LayerDrawable(arrayOf(StrokeIcon(Icons.path(icon), android.graphics.Color.WHITE))).apply {
             setLayerSize(0, dp(16), dp(16))
             setLayerGravity(0, Gravity.CENTER)

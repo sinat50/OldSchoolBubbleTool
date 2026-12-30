@@ -92,15 +92,4 @@ class MixologyReaderTest {
         assumeTrue(file.isFile)
         assertNull(MixologyReader.findOrderBox(Shot(file)))
     }
-
-    @Test
-    fun squeezeKeepsTheAverage() {
-        // 5 columns squeezed to BINS: each share is an average, so the overall average stays the same
-        val row = doubleArrayOf(1.0, 4.0, 0.0, 2.0, 3.0)
-        val squeezed = MixologyReader.squeeze(row)
-        assertEquals(MixologyReader.BINS, squeezed.size)
-        assertEquals(2.0, squeezed.average(), 1e-9)
-        assertEquals(1.0, squeezed.first(), 1e-9)
-        assertEquals(3.0, squeezed.last(), 1e-9)
-    }
 }

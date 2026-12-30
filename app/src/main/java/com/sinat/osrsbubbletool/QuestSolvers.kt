@@ -223,6 +223,48 @@ object QuestSolvers {
         marks.withIndex().all { (i, m) -> when (m) { '1' -> CLOUD_PATHS[p][i] == '1'; '2' -> CLOUD_PATHS[p][i] == '0'; else -> true } }
     }
 
+    // ---------------- Underground Pass: the grid of trapped squares ----------------
+
+    const val PASS_SIDE = 5   // 5 rows of 5 squares (each 2 by 2 tiles in the game), north-west first, west on the left
+
+    // Where you can go from a square: west, north or south, but only west from the middle column (OSRS Wiki)
+    private fun passSteps(i: Int): List<Int> {
+        val row = i / PASS_SIDE
+        val col = i % PASS_SIDE
+        return buildList {
+            if (col > 0) add(i - 1)
+            if (col != PASS_SIDE / 2 && row > 0) add(i - PASS_SIDE)
+            if (col != PASS_SIDE / 2 && row < PASS_SIDE - 1) add(i + PASS_SIDE)
+        }
+    }
+
+    // What the squares marked so far tell you. path: the safe way across, east to west, once it's known;
+    // tryNext: until then, the squares worth stepping on next (none: these marks leave no way across)
+    class PassGrid(val path: List<Int>?, val tryNext: Set<Int>)
+
+    // marks: 25 characters, '1' safe, '2' trap, '0' not known yet
+    fun passGrid(marks: String): PassGrid {
+        val east = (0 until PASS_SIDE).map { it * PASS_SIDE + PASS_SIDE - 1 }
+        // the safe squares you can walk to from the east side, and the square each is reached from (itself at the start)
+        val from = LinkedHashMap<Int, Int>()
+        val queue = ArrayDeque<Int>()
+        for (i in east) if (marks[i] == '1') { from[i] = i; queue.add(i) }
+        while (queue.isNotEmpty()) {
+            val at = queue.removeFirst()
+            for (i in passSteps(at)) if (marks[i] == '1' && i !in from) { from[i] = at; queue.add(i) }
+        }
+        val end = from.keys.firstOrNull { it % PASS_SIDE == 0 }
+        if (end != null) return PassGrid(generateSequence(end) { i -> from.getValue(i).takeIf { it != i } }.toList().reversed(), emptySet())
+        // squares that can still lead to the west side without a trap, or back through where you've already been
+        val hopeful = HashSet<Int>()
+        do {
+            val more = marks.indices.filter { i -> i !in hopeful && marks[i] != '2' && i !in from && (i % PASS_SIDE == 0 || passSteps(i).any { it in hopeful }) }
+        } while (hopeful.addAll(more))
+        fun worthTrying(i: Int) = marks[i] == '0' && i in hopeful
+        val near = from.keys.flatMap { passSteps(it) }.filter(::worthTrying)
+        return PassGrid(null, near.ifEmpty { east.filter(::worthTrying) }.toSet())
+    }
+
     // ---------------- The Eyes / Path of Glouphrie: shape discs ----------------
 
     val DISC_COLOURS = listOf("Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet")   // worth 1-7

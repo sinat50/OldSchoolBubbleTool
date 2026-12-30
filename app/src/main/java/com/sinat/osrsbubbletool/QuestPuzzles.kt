@@ -38,7 +38,7 @@ object QuestPuzzles {
     // QuestSolverViews.build, and the build stops if one is missing there, so no puzzle can show an empty page.
     enum class Solver {
         POTION, DICE, CRYPT, TOMB, METAL_DOOR, HOD_CHEST, BAXTORIAN, SINS_GRID, ENCHANTED_KEY, MAGE_ARENA,
-        RIFT_TRACKER, CLOUD_TRACKER, DISCS, TUMBLERS
+        RIFT_TRACKER, CLOUD_TRACKER, PASS_GRID, DISCS, TUMBLERS
     }
 
     sealed class Diagram {
@@ -387,6 +387,25 @@ object QuestPuzzles {
             link = "Upstairs map on the wiki" to "https://oldschool.runescape.wiki/w/File:Ratcatchers_Mansion(Inside).png",
             stepText = "Catch the rat in the north west room"),
 
+        Puzzle("Rag and Bone Man III", "Purple shadows",
+            intro = "Turn run off. Cross the hallway from its east end, one stop at a time. Every stop below is safe to stand on. " +
+                "Between stops keep moving, as the tiles you pass aren't always safe. A shadow hits you for 4 to 6 and sends you back " +
+                "to the start of the hallway. The wiki's picture shows the same path: rest on the green tiles only.",
+            link = "Path on the wiki" to "https://oldschool.runescape.wiki/w/File:Rag_and_Bone_Man_III_-_path_to_the_gatestone.png",
+            steps = listOf(
+                "From the east end, walk 5 tiles west, then 1 south.",
+                "2 west.",
+                "1 west, then 1 north-west.",
+                "1 west.",
+                "2 north-west.",
+                "1 west.",
+                "1 south-west.",
+                "1 west, then 1 north-west.",
+                "1 south-west, 1 west, then 1 north-west.",
+                "1 west.",
+                "1 south-west, then 2 west. The gatestone is right there: destroy it."),
+            stepText = "purple shadows on the floor"),
+
         Puzzle("Tower of Life", "Pipe machine picture",
             intro = "Select a pipe piece, then move and turn it with the controls at the bottom until the machine matches the wiki's picture of the finished puzzle.",
             link = "Finished pipe machine on the wiki" to "https://oldschool.runescape.wiki/w/File:Tower_of_Life_Pipe_Puzzle.png",
@@ -426,6 +445,10 @@ object QuestPuzzles {
             intro = "Only a hidden path across the cloud tiles is safe, and it's found by trial and error. Mark the tiles as " +
                 "you learn them so you don't forget after falling.",
             section = "Memory challenge"),
+        // (the same grid and the same marks for both quests: a player's path never changes)
+        Puzzle("Underground Pass", "The grid", solver = Solver.PASS_GRID, stepText = "large grid"),
+        Puzzle("Regicide", "The grid", solver = Solver.PASS_GRID,
+            stepText = "Cross the grid|Traverse the Underground Pass again"),
         Puzzle("Scrambled!", "Egg jigsaw",
             intro = "Press and hold the puzzle-piece icon to see the finished egg. Tap a piece to turn " +
                 "it; once a piece is the right way round and in the right place, it stays put.",

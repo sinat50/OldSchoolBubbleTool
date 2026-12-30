@@ -65,7 +65,7 @@ object ToaPuzzles {
     )
 
     // Which plates change when you step on the plates in `steps` (both are 8-bit masks)
-    private fun lightEffect(steps: Int): Int {
+    fun lightEffect(steps: Int): Int {
         var changed = 0
         for (i in 0 until 8) if (steps shr i and 1 == 1) {
             changed = changed xor (1 shl i)

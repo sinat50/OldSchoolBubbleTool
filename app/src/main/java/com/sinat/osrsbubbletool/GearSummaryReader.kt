@@ -9,9 +9,11 @@ import kotlin.math.roundToInt
 
 // The DPS Calculator's Import my gear: what's worn, read from the equipment tab with each wearable item's icon in
 // brief (assets/dps/gear_summaries.bin, made by tools/dps/build_gear_summaries.py): 9 x 8 squares of 4 x 4 game pixels,
-// each with the item's average colour there and how much of the square it covers. No item pictures are kept. Each
-// slot on screen is shrunk to the same squares at the item's exact place, and compared with every item for that
-// slot: a square the item half covers should look half item, half the slot's stone behind it.
+// each with the item's average colour there and how much of the square is item, black outline and shadow. No item
+// pictures are kept. Each slot on screen is shrunk to the same squares at the item's exact place, and compared with
+// every item for that slot: what a square should look like is worked out from the item's colour at the game's
+// brightness setting, its outline and shadow (which that setting doesn't change) and the slot's stone behind it.
+// (How well each part of this works, measured on every item: .scratch/gear-fingerprints/research.md.)
 // No Android parts, so it's tested on a computer with the owner's screenshots (GearImportTest).
 object GearSummaryReader {
 
@@ -24,12 +26,13 @@ object GearSummaryReader {
     private const val GRID_W = CANVAS_W + 2 * NUDGE
     private const val GRID_H = CANVAS_H + 2 * NUDGE
     private const val TEXT_ROWS = 12            // an amount is written in the top rows of a slot
-    private val GAMMAS = floatArrayOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.6f)
+    private const val ONE_COLUMNS = 8           // where a "1" is written: the only amount in a slot other than these:
+    private val AMOUNT_SLOTS = setOf("ammo", "weapon")   // (thrown weapons have an amount too)
 
     private val EQUIPMENT_PLACES = mapOf(
-        "head" to (85.5f to 12.5f), "cape" to (44.5f to 51.5f), "neck" to (85.5f to 51.5f), "ammo" to (126.5f to 51.5f),
-        "weapon" to (29f to 91f), "body" to (85.5f to 90.5f), "shield" to (141.5f to 90.5f), "legs" to (85.5f to 130.5f),
-        "hands" to (29f to 171f), "feet" to (85.5f to 170.5f), "ring" to (141.5f to 170.5f))
+        "head" to (85.4f to 12.3f), "cape" to (44.3f to 51.3f), "neck" to (85.4f to 51.35f), "ammo" to (126.4f to 51.35f),
+        "weapon" to (29.25f to 90.4f), "body" to (85.35f to 90.3f), "shield" to (141.4f to 90.3f), "legs" to (85.3f to 130.35f),
+        "hands" to (29.25f to 170.45f), "feet" to (85.35f to 170.5f), "ring" to (141.4f to 170.5f))
 
     // What's worn: each slot's guesses (item ID to fit, best first; none for an empty slot)
     class Equipment(val slots: Map<String, List<Pair<Int, Float>>>)
@@ -41,7 +44,8 @@ object GearSummaryReader {
     private class CanvasGrid(val rgb: IntArray, val text: BooleanArray, val dark: IntArray)
 
     // The same for a canvas whose top-left is (gx, gy) game pixels from the side panel's top-left
-    private fun canvasGridsAt(p: PixelSource, panel: Box, gx: Float, gy: Float): List<CanvasGrid>? {
+    // textColumns: how far across an amount can be written
+    private fun canvasGridsAt(p: PixelSource, panel: Box, gx: Float, gy: Float, textColumns: Int): List<CanvasGrid>? {
         val s = panel.width / CANVAS_PANEL_WIDTH
         val grids = ArrayList<CanvasGrid>()
         for (phase in floatArrayOf(0f, 0.5f)) {
@@ -68,7 +72,7 @@ object GearSummaryReader {
                 val a = j * GRID_W + i
                 rgb[a] = ((r / count) shl 16) or ((g / count) shl 8) or (b / count)
                 darkest[a] = least
-                yellow[a] = text && j < TEXT_ROWS + NUDGE
+                yellow[a] = text && j < TEXT_ROWS + NUDGE && i < textColumns + NUDGE
             }
             // the text, and its black shadow one game pixel below and to the right
             val text = BooleanArray(GRID_W * GRID_H) { a ->
@@ -80,8 +84,9 @@ object GearSummaryReader {
         return grids
     }
 
-    // How the game draws a colour value at a brightness setting
-    internal fun shading(gamma: Float) = IntArray(256) { v -> (0.94f * 255f * (v / 255f).pow(gamma)).roundToInt().coerceIn(0, 255) }
+    // How the game draws a colour value at a brightness setting: 0.75 at its brightest, about 1.2 in the middle, 1.65 at
+    // its darkest (measured on the owner's screenshots, December 2026)
+    internal fun shading(brightness: Float) = FloatArray(256) { v -> 255f * (v / 255f).pow(brightness) }
 
     // ---------------- The gear summaries ----------------
 
@@ -89,19 +94,27 @@ object GearSummaryReader {
         val count: Int
         val ids: IntArray
         val slots: IntArray          // index into the slot list the file was made with (CalculatorItems.SLOT_ORDER)
-        val cells: ByteArray         // SUMMARY_BYTES an icon: red, green, blue, cover for each square
+        val lava: BooleanArray       // a lava cape: see LAVA_FOLLOWS
+        val colours: ByteArray       // for each icon's squares: red, green, blue
+        val shares: ByteArray        // for each icon's squares: how many of its 16 pixels are item, outline and shadow
 
         init {
             val b = ByteBuffer.wrap(bytes)
             require(b.remaining() >= 8 && b.get() == 'G'.code.toByte() && b.get() == 'S'.code.toByte() &&
-                b.get() == 'M'.code.toByte() && b.get() == '1'.code.toByte()) { "not a gear summaries file" }
+                b.get() == 'M'.code.toByte() && b.get() == '2'.code.toByte()) { "not a gear summaries file" }
             count = b.int
-            ids = IntArray(count); slots = IntArray(count)
-            cells = ByteArray(count * SUMMARY_BYTES)
+            ids = IntArray(count); slots = IntArray(count); lava = BooleanArray(count)
+            colours = ByteArray(count * SQUARES * 3); shares = ByteArray(count * SQUARES * 3)
             for (i in 0 until count) {
                 ids[i] = b.int
                 slots[i] = b.get().toInt() and 0xFF
-                b.get(cells, i * SUMMARY_BYTES, SUMMARY_BYTES)
+                lava[i] = b.get().toInt() == 1
+                for (sq in 0 until SQUARES) {
+                    val k = (i * SQUARES + sq) * 3
+                    b.get(colours, k, 3)
+                    val counts = b.short.toInt() and 0xFFFF
+                    shares[k] = (counts shr 10).toByte(); shares[k + 1] = ((counts shr 5) and 31).toByte(); shares[k + 2] = (counts and 31).toByte()
+                }
             }
         }
     }
@@ -110,18 +123,41 @@ object GearSummaryReader {
     private const val SQUARES_Y = 8
     private const val SQUARE = 4                 // game pixels a side
     private const val SQUARES = SQUARES_X * SQUARES_Y
-    private const val SUMMARY_BYTES = SQUARES * 4
     private const val SUMMARY_SHORTLIST = 12     // per slot, used to find the brightness setting
     private const val SUMMARY_GUESSES = 5        // kept per slot
     private const val OUTLINE_BLACK = 40         // r + g + b below this on screen: an item's black outline
-    private const val MIN_OUTLINE = 15           // game pixels of it in a slot with an item in it
+    private const val MIN_OUTLINE = 5            // game pixels of it in a slot with an item in it
+    private const val SHADOW = 47.5f             // an item's shadow on screen, at any brightness setting
+    private const val LAVA_FOLLOWS = 0.5f        // how much of the brightness setting's change shows in a lava cape
 
-    // One way of laying the squares on a slot (a half-pixel grid and a nudge): each square's colour on screen (-1 where
-    // an amount's digits cover most of it)
-    private class Squares(val r: FloatArray, val g: FloatArray, val b: FloatArray, val used: BooleanArray)
+    // The bare stone of an equipment slot, as the same squares (red, green, blue): the brightness setting doesn't change
+    // it, and it's the same in every slot. (The colour round a slot's edge can't be used for it: that's its gold rim.)
+    private val STONE = """
+        514c42 4b4a46 4e4d49 504f4a 53534e 504f4b 50504c 565248 4e4a3f
+        4d4c48 50504b 4d4d49 51514d 555550 50504c 50504b 4e4e49 514d41
+        4f4e49 50504b 545450 52524e 50504c 51514d 50504b 50504b 514c41
+        50504b 51524d 4f4f4b 51514d 50504b 4f4f4b 4e4e4a 4f4e4a 4a4535
+        555550 4f4f4b 4f4e4a 4d4d49 50514c 4f4f4b 4d4d49 4f4e4a 4c4735
+        52524d 545450 53534f 4f4f4a 4e4e4a 4d4d48 50504c 50504b 514c41
+        54544f 52524e 52524d 52524d 51514d 4e4e4a 51514d 4e4e4a 514d41
+        575248 53534e 52514d 54534e 4e4d49 504f4b 53524d 544f46 4d4a3f
+        """.trim().split(Regex("\\s+")).flatMap { c -> listOf(0, 2, 4).map { c.substring(it, it + 2).toInt(16).toFloat() } }.toFloatArray()
+
+    // One way of laying the squares on a slot (a half-pixel grid and a nudge): each square's colour on screen (red, green,
+    // blue), and how much it counts: 1, or less with some of it behind an amount's digits, as what still shows of it can
+    // be lighter or darker than the whole square (0 with most of it hidden)
+    private class Squares(val colour: FloatArray, val weight: FloatArray) {
+        val all = weight.sum()      // what they count for together
+    }
+
+    // By how many of a square's 16 pixels show: a quarter hidden counts for a quarter, half hidden hardly at all. (Tried on
+    // every ammo item, December 2026: leaving those squares out was better with short amounts and far worse with long ones.)
+    private val WEIGHTS = FloatArray(SQUARE * SQUARE + 1) { showing ->
+        if (showing * 2 < SQUARE * SQUARE) 0f else (showing / (SQUARE * SQUARE).toFloat()).pow(5)
+    }
 
     private fun squaresOf(grid: CanvasGrid, dx: Int, dy: Int): Squares {
-        val r = FloatArray(SQUARES); val g = FloatArray(SQUARES); val b = FloatArray(SQUARES); val used = BooleanArray(SQUARES)
+        val colour = FloatArray(SQUARES * 3); val weight = FloatArray(SQUARES)
         for (sq in 0 until SQUARES) {
             val x0 = dx + (sq % SQUARES_X) * SQUARE; val y0 = dy + (sq / SQUARES_X) * SQUARE
             var sr = 0; var sg = 0; var sb = 0; var n = 0
@@ -131,52 +167,73 @@ object GearSummaryReader {
                 val c = grid.rgb[a]
                 sr += (c shr 16) and 0xFF; sg += (c shr 8) and 0xFF; sb += c and 0xFF; n++
             }
-            if (n * 2 < SQUARE * SQUARE) continue
-            r[sq] = sr.toFloat() / n; g[sq] = sg.toFloat() / n; b[sq] = sb.toFloat() / n; used[sq] = true
+            weight[sq] = WEIGHTS[n]
+            if (weight[sq] == 0f) continue
+            colour[sq * 3] = sr.toFloat() / n; colour[sq * 3 + 1] = sg.toFloat() / n; colour[sq * 3 + 2] = sb.toFloat() / n
         }
-        return Squares(r, g, b, used)
+        return Squares(colour, weight)
     }
 
-    // The slot's stone round the item: the middle colour of the grid's outer ring (no item reaches it)
-    private fun stoneOf(grid: CanvasGrid): IntArray {
-        val rs = ArrayList<Int>(); val gs = ArrayList<Int>(); val bs = ArrayList<Int>()
-        for (a in grid.rgb.indices) {
-            val x = a % GRID_W; val y = a / GRID_W
-            if ((x != 0 && x != GRID_W - 1 && y != 0 && y != GRID_H - 1) || grid.text[a]) continue
-            val c = grid.rgb[a]
-            rs.add((c shr 16) and 0xFF); gs.add((c shr 8) and 0xFF); bs.add(c and 0xFF)
-        }
-        if (rs.isEmpty()) return intArrayOf(0, 0, 0)
-        return intArrayOf(rs.sorted()[rs.size / 2], gs.sorted()[gs.size / 2], bs.sorted()[bs.size / 2])
+    // A brightness setting's shading, for ordinary items and for lava capes
+    private class Shade(brightness: Float) {
+        val item = shading(brightness)
+        val lava = shading(1f + (brightness - 1f) * LAVA_FOLLOWS)
     }
 
-    // How far an item's summary is from the slot (the best of the ways of laying the squares): the average colour
-    // difference per square, each square the item's colour where it covers it and the stone elsewhere
-    // solidOnly: only the squares the item covers completely (for finding the brightness setting: the stone round an
-    // item isn't changed by it, and blurs the answer)
-    private fun summaryFit(ways: List<Squares>, stone: IntArray, g: GearSummaries, i: Int, lut: IntArray, solidOnly: Boolean = false): Float {
-        var best = Float.MAX_VALUE
-        val base = i * SUMMARY_BYTES
+    // How far an item's summary is from the slot: the average colour difference per square, for the best of the ways of
+    // laying the squares. `limit`: only a fit better than this is wanted, so it stops as soon as there can't be one (and gives back `limit`
+    // or more then): the difference only grows from row to row. Most items are dropped after a row or two.
+    // scratch: room for SQUARES * 3 numbers.
+    private fun summaryFit(ways: List<Squares>, g: GearSummaries, i: Int, shade: Shade, scratch: FloatArray, limit: Float = Float.MAX_VALUE): Float {
+        val lut = if (g.lava[i]) shade.lava else shade.item
+        var ready = 0       // the rows (of ROWS) whose look is worked out so far, in `scratch`
+        var best = limit
         for (w in ways) {
-            var sum = 0f; var n = 0
-            for (sq in 0 until SQUARES) {
-                if (!w.used[sq]) continue
-                val k = base + sq * 4
-                if (solidOnly && (g.cells[k + 3].toInt() and 0xFF) < 255) continue
-                val cover = (g.cells[k + 3].toInt() and 0xFF) / 255f
-                val pr = cover * lut[g.cells[k].toInt() and 0xFF] + (1 - cover) * stone[0]
-                val pg = cover * lut[g.cells[k + 1].toInt() and 0xFF] + (1 - cover) * stone[1]
-                val pb = cover * lut[g.cells[k + 2].toInt() and 0xFF] + (1 - cover) * stone[2]
-                sum += abs(pr - w.r[sq]) + abs(pg - w.g[sq]) + abs(pb - w.b[sq])
-                n++
+            if (w.all <= 0f) continue
+            // (a hair above it, so that a difference in rounding can't drop one that fits just as well)
+            val most = best * 3f * w.all * 1.0001f
+            var sum = 0f
+            var row = 0
+            while (row < SQUARES_Y && sum <= most) {
+                if (row == ready) { look(g, i, lut, ROWS[row], scratch); ready++ }
+                sum += rowDifference(w, ROWS[row], scratch)
+                row++
             }
-            if (n > 0 && sum / (3f * n) < best) best = sum / (3f * n)
+            if (sum > most) continue
+            // (added up from the top, so the number doesn't depend on which rows came first)
+            sum = 0f
+            for (y in 0 until SQUARES_Y) sum = rowDifference(w, y, scratch, sum)
+            if (sum / (3f * w.all) < best) best = sum / (3f * w.all)
         }
         return best
     }
+    private val ROWS = intArrayOf(3, 4, 2, 5, 1, 6, 0, 7)      // the middle first: that's where items differ most
+
+    // What one row of an item's squares should look like on screen
+    private fun look(g: GearSummaries, i: Int, lut: FloatArray, row: Int, into: FloatArray) {
+        for (sq in row * SQUARES_X until (row + 1) * SQUARES_X) {
+            val k = (i * SQUARES + sq) * 3
+            val item = g.shares[k] / 16f; val shadow = g.shares[k + 2] / 16f
+            val bare = 1f - item - shadow - g.shares[k + 1] / 16f   // (the outline is black: it adds nothing)
+            for (c in 0 until 3) into[sq * 3 + c] = item * lut[g.colours[k + c].toInt() and 0xFF] + shadow * SHADOW + bare * STONE[sq * 3 + c]
+        }
+    }
+
+    // How different one row of squares is from the slot's, added to `from`
+    private fun rowDifference(w: Squares, row: Int, looks: FloatArray, from: Float = 0f): Float {
+        val colour = w.colour; val weight = w.weight
+        var sum = from
+        var k = row * SQUARES_X * 3
+        for (sq in row * SQUARES_X until (row + 1) * SQUARES_X) {
+            sum += weight[sq] * (abs(looks[k] - colour[k]) + abs(looks[k + 1] - colour[k + 1]) + abs(looks[k + 2] - colour[k + 2]))
+            k += 3
+        }
+        return sum
+    }
 
     // An empty equipment slot: no black outline in it, as every item has one (the owner's screenshots: empty slots
-    // 0-1 pixels of it, worn items 37 or more, at any brightness). No picture of an empty slot is needed.
+    // 0-1 pixels of it, worn items 37 or more; the thinnest bracelet on a small screen, about 9). No picture of an empty
+    // slot is needed.
     private fun looksEmpty(grid: CanvasGrid) = grid.dark.indices.count { !grid.text[it] && grid.dark[it] < OUTLINE_BLACK } < MIN_OUTLINE
 
     // What's worn, read from the gear summaries: each slot's best guesses (icon's item ID to fit, best first), compared
@@ -184,34 +241,46 @@ object GearSummaryReader {
     // can't be looked at.
     // An empty slot has no guesses.
     fun readEquipmentBySummaries(p: PixelSource, panel: Box, g: GearSummaries, slotOrder: List<String>): Equipment? {
-        val ways = HashMap<String, List<Squares>>()
-        val stones = HashMap<String, IntArray>()
+        val ways = LinkedHashMap<String, List<Squares>>()
         for ((slot, at) in EQUIPMENT_PLACES) {
-            val grids = canvasGridsAt(p, panel, at.first, at.second) ?: return null
+            val grids = canvasGridsAt(p, panel, at.first, at.second, if (slot in AMOUNT_SLOTS) CANVAS_W else ONE_COLUMNS) ?: return null
+            if (looksEmpty(grids[0])) continue
             ways[slot] = grids.flatMap { grid -> (0..2 * NUDGE).flatMap { dy -> (0..2 * NUDGE).map { dx -> squaresOf(grid, dx, dy) } } }
-            stones[slot] = stoneOf(grids[0])
-            if (looksEmpty(grids[0])) ways.remove(slot)
+        }
+        val scratch = FloatArray(SQUARES * 3)
+        // the `most` that fit best, best first (of two that fit the same, the first in the file)
+        fun rank(slot: String, shade: Shade, among: List<Int>, most: Int): List<Pair<Int, Float>> {
+            val best = ArrayList<Pair<Int, Float>>(most + 1)
+            for (i in among) {
+                val limit = if (best.size < most) Float.MAX_VALUE else best.last().second
+                val fit = summaryFit(ways.getValue(slot), g, i, shade, scratch, limit)
+                if (best.size == most && fit >= limit) continue
+                var at = best.size
+                while (at > 0 && best[at - 1].second > fit) at--
+                best.add(at, i to fit)
+                if (best.size > most) best.removeAt(most)
+            }
+            return best
         }
         val bySlot = ways.keys.associateWith { slot -> (0 until g.count).filter { slotOrder.getOrNull(g.slots[it]) == slot } }
-        fun rank(slot: String, lut: IntArray, among: List<Int>, solidOnly: Boolean = false) =
-            among.map { it to summaryFit(ways.getValue(slot), stones.getValue(slot), g, it, lut, solidOnly) }.sortedBy { it.second }
 
         // the brightness setting: the one the likeliest items fit best, over all slots
-        // (the likeliest at a dark, middle and bright setting, as for the inventory)
-        val likely = bySlot.mapValues { (slot, all) ->
-            floatArrayOf(0.9f, 1.2f, 1.5f).flatMap { gm -> rank(slot, shading(gm), all).take(SUMMARY_SHORTLIST).map { it.first } }.distinct()
+        // (the likeliest at a bright, middle and dark setting), first in steps of 0.1 and then in between
+        val likely = LinkedHashMap<String, List<Int>>()
+        val guides = floatArrayOf(0.8f, 1.2f, 1.6f).map { Shade(it) }
+        for ((slot, all) in bySlot) likely[slot] = guides.flatMap { shade -> rank(slot, shade, all, SUMMARY_SHORTLIST).map { it.first } }.distinct()
+        fun misfit(brightness: Float): Float {
+            val shade = Shade(brightness)
+            return likely.entries.sumOf { (slot, few) ->
+                var best = Float.MAX_VALUE
+                for (i in few) best = minOf(best, summaryFit(ways.getValue(slot), g, i, shade, scratch, best))
+                best.toDouble()
+            }.toFloat()
         }
-        var gamma = 1.2f
-        var bestTotal = Float.MAX_VALUE
-        for (gm in GAMMAS) {
-            val lut = shading(gm)
-            var total = 0f
-            for ((slot, few) in likely) total += rank(slot, lut, few, solidOnly = true).firstOrNull()?.second?.takeIf { it < Float.MAX_VALUE } ?: 0f
-            if (total < bestTotal) { bestTotal = total; gamma = gm }
-        }
-        val lut = shading(gamma)
+        val step = (6..19).map { it / 10f }.minByOrNull { misfit(it) } ?: 1.2f
+        val shade = Shade(listOf(step, step - 0.05f, step + 0.05f).minByOrNull { misfit(it) } ?: step)
         val slots = EQUIPMENT_PLACES.keys.associateWith { slot ->
-            bySlot[slot]?.let { all -> rank(slot, lut, all).take(SUMMARY_GUESSES).map { (i, fit) -> g.ids[i] to fit } } ?: emptyList()
+            bySlot[slot]?.let { all -> rank(slot, shade, all, SUMMARY_GUESSES).map { (i, fit) -> g.ids[i] to fit } } ?: emptyList()
         }
         return Equipment(slots)
     }

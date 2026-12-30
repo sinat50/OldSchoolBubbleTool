@@ -14,7 +14,6 @@ import android.os.VibratorManager
 import android.view.View
 import android.view.Gravity
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.content.edit
@@ -30,11 +29,13 @@ import androidx.core.content.edit
 // every measurement: .scratch/mixology/spec.md and stations.md.
 class MixologyTool(
     private val context: Context,
-    private val windowManager: WindowManager,
+    private val game: GameScreen,
     private val capture: CaptureManager,
     runningTag: RunningTag,               // the bubble's "… Is Running" tag, which the overlay draws while it shows
     private val hideWindow: () -> Unit
 ) {
+    private val windowManager = game.windowManager
+
     companion object {
         const val LOOK_MS = 333L            // 3 looks a second in the lab, so the dots follow the table
         const val AWAY_MS = 2_000L          // no order box: one look every 2 seconds, the capture resting in between
@@ -59,7 +60,7 @@ class MixologyTool(
     private val ui = Ui(context)
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("mixology", Context.MODE_PRIVATE)
-    private val overlay = MixologyOverlay(context, windowManager, runningTag)
+    private val overlay = MixologyOverlay(game.context, windowManager, runningTag)
     private val shapes by lazy {
         MixologyReader.readShapes(context.assets.open("mixology/names.tsv").bufferedReader().use { it.readText() })
     }
@@ -272,7 +273,7 @@ class MixologyTool(
         worker = null
         handler.removeCallbacks(lookRunnable)
         handler.removeCallbacks(wakeRunnable)
-        if (resting) { capture.wake(); resting = false }   // (leave it as other tools expect it)
+        if (resting) { capture.wake(this); resting = false }   // (leave it as other tools expect it)
         overlay.hide()
         forget()
         note = message
@@ -324,7 +325,7 @@ class MixologyTool(
     //
     // The screen is read on a thread of its own, so the bubble, the windows and the drawing over the game stay smooth
     // (reading it on the main thread took about a sixth of that thread's time, November 2026). Who does what:
-    //  - the main thread: the timing of the looks, copying the newest screen picture (ScreenCapturer.copy: one
+    //  - the main thread: the timing of the looks, taking the newest picture of the screen (CaptureManager.take: one
     //    quick block copy), and everything the tool keeps and draws (box, dots, stations, plan, arrow, overlay);
     //  - the worker thread: the readers (MixologyReader, MixologyLevers, MixologyStations, MixologyStationLooks) on
     //    that copy, plus the two things that keep their own memory from look to look while reading the screen: the
@@ -338,7 +339,6 @@ class MixologyTool(
     private class Worker {
         val thread = HandlerThread("Mixology looks", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         val handler = Handler(thread.looper)
-        val store = ScreenCapturer.FrameStore()   // the copy of the screen (main thread writes, worker reads)
         val bag = MixologyBag.Watch()              // worker thread only
         val glow = MixologyStations.Glow()         // worker thread only
         var busy = false                           // main thread only: a look is under way on the worker
@@ -358,9 +358,10 @@ class MixologyTool(
     private var bagForgetDue = false      // or forget the bag entirely,
     private var glowResetDue = false      // and start the green round the bar afresh
 
-    // Sends a look to the worker: `read` runs there on the copied screen, `use` back on the main thread with what
-    // it found (not if the tool stopped, or forgot everything, meanwhile). The next look is timed when it's back.
-    private fun <T : Any> send(w: Worker, read: () -> T, use: (T) -> Unit) {
+    // Sends a look to the worker: `read` runs there on `picture` (handed back as soon as it's read), `use` back on the
+    // main thread with what it found (not if the tool stopped, or forgot everything, meanwhile). The next look is timed
+    // when it's back.
+    private fun <T : Any> send(w: Worker, picture: ScreenPicture, read: () -> T, use: (T) -> Unit) {
         val gen = lookGen
         val hide = bagHideDue
         val forgetBag = bagForgetDue
@@ -371,7 +372,7 @@ class MixologyTool(
             if (forgetBag) w.bag.forget() else if (hide) w.bag.hide()
             if (resetGlow) w.glow.reset()
             // (an odd picture that trips a reader: skip this look rather than crash, as ScreenCapturer.grab does)
-            val found = try { read() } catch (e: RuntimeException) { null }
+            val found = try { read() } catch (e: RuntimeException) { null } finally { capture.done(picture) }
             handler.post {
                 if (worker !== w) return@post   // stopped meanwhile (a new start has its own worker and looks)
                 w.busy = false
@@ -408,7 +409,7 @@ class MixologyTool(
         retries = 0
         if (away) {
             // Not in the lab (or the game hidden, or the screen off): look now and then, resting in between
-            capture.rest()
+            capture.rest(this)
             resting = true
             handler.postDelayed(wakeRunnable, AWAY_MS - WAKE_AHEAD_MS)
             handler.postDelayed(lookRunnable, AWAY_MS)
@@ -426,7 +427,7 @@ class MixologyTool(
     }
 
     private val wakeRunnable = Runnable {
-        if (running && !destroyed && !capture.gameHidden && screenOn()) { capture.wake(); resting = false }
+        if (running && !destroyed && !capture.gameHidden && screenOn()) { capture.wake(this); resting = false }
     }
 
     private fun screenOn() = context.getSystemService(PowerManager::class.java)?.isInteractive ?: true
@@ -465,8 +466,8 @@ class MixologyTool(
             val bagCheck = isWorking && session.waitingForPotion && showStations
             val fullRow = dots.fullRow
             val shown = dots.levers
-            val frame = capture.copy(w.store) ?: return Began.NO_PICTURE
-            send(w, read = {
+            val frame = capture.take() ?: return Began.NO_PICTURE
+            send(w, frame, read = {
                 // (on the worker thread: only the copy, the values above and the worker's own bag and glow)
                 val found = if (isWorking) MixologyStations.findBar(frame, b0.scale, last) else null
                 val green = if (isWorking) w.glow.look(frame, found, now) else 0
@@ -523,8 +524,8 @@ class MixologyTool(
         val arrowNow = arrow
         val searchCompass = now - compassSearchedAt >= COMPASS_EVERY_MS
         fullLookAt = now
-        val frame = capture.copy(w.store) ?: return Began.NO_PICTURE
-        send(w, read = {
+        val frame = capture.take() ?: return Began.NO_PICTURE
+        send(w, frame, read = {
             // (on the worker thread: only the copy, the values above and the worker's own bag and glow)
             // The order box: near where it was first, then anywhere on the left
             val b = MixologyReader.findOrderBox(frame, lastBox)
@@ -801,8 +802,9 @@ class MixologyTool(
         else -> null
     }
 
-    // Where this tool's own window is on the screen, while it's open (with a little room round it)
+    // Where this tool's own window is on the game's screen, while it's open there (with a little room round it)
     private fun ownWindow(): MixologyStations.Area? {
+        if (!game.withBubble) return null
         val root = holder?.takeIf { it.isAttachedToWindow }?.rootView?.takeIf { it.isShown } ?: return null
         val at = IntArray(2)
         root.getLocationOnScreen(at)

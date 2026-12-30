@@ -1,0 +1,180 @@
+{
+ "source": "quest-helper b7cd9948 (13 Dec 2026), helpers/quests/ashellofafriend/AShellOfAFriend.java; checked against the OSRS Wiki quest guide (CC BY-NC-SA 3.0), December 2026; written out for playing on a phone (December 2026)",
+ "data": {
+  "n": "A Shell of a Friend",
+  "t": "P",
+  "d": "Intermediate",
+  "qp": 2,
+  "r": [
+   {
+    "q": "Priest in Peril"
+   },
+   {
+    "q": "Druidic Ritual"
+   },
+   {
+    "s": "Herblore",
+    "l": 16
+   },
+   {
+    "s": "Construction",
+    "l": 15
+   }
+  ],
+  "e": [
+   "Leech (level 39)",
+   "SnelmLover500 (level 50)"
+  ]
+ },
+ "guide": {
+  "n": "A Shell of a Friend",
+  "items": [
+   "Any axe (obtainable during the quest)"
+  ],
+  "rec": [
+   "Combat gear",
+   "Food",
+   "Haunted Woods teleport (fairy ring ALQ, ectophial or Fenkenstrain's Castle teleport)"
+  ],
+  "enemies": [
+   "Leech (level 39)",
+   "SnelmLover500 (level 50)"
+  ],
+  "rewards": [
+   "2 Quest points",
+   "2,500 Herblore XP",
+   "2,500 Construction XP",
+   "Pink snelm"
+  ],
+  "sec": [
+   {
+    "n": "Starting off",
+    "st": [
+     {
+      "t": "Go to the small island in the Haunted Woods, just west of fairy ring ALQ. Cross the stepping stone at its south-east corner. Feral vampyres in these woods attack you, so bring some food."
+     },
+     {
+      "t": "Talk to the Juvenile Snail.",
+      "s": [
+       "Yes."
+      ]
+     }
+    ],
+    "tr": [
+     "Fairy ring ALQ, ectophial or Fenkenstrain's Castle teleport"
+    ]
+   },
+   {
+    "n": "Help the snail",
+    "st": [
+     {
+      "t": "Leave the island over the stepping stone and pick up 5 fresh leaves just north-east of it.",
+      "i": [
+       "Fresh leaves (5)"
+      ]
+     },
+     {
+      "t": "Go back to the island and kill the Leech (level 39). It attacks the snail, not you, and the snail can't die.",
+      "i": [
+       "Combat gear"
+      ]
+     },
+     {
+      "t": "Talk to the snail to feed it the leaves.",
+      "i": [
+       "Fresh leaves (5)"
+      ]
+     },
+     {
+      "t": "Leave the island and pick up 5 dew-covered branches just south-east of it.",
+      "i": [
+       "Dew-covered branch (5)"
+      ]
+     },
+     {
+      "t": "Tap each branch in your inventory to strip it. You need 10 restorative dew.",
+      "i": [
+       "Dew-covered branch (5)"
+      ]
+     },
+     {
+      "t": "Go back and talk to the snail to put the dew on its wounds.",
+      "i": [
+       "Restorative dew (10)"
+      ]
+     },
+     {
+      "t": "Choose a name for the snail. Any name works. If the talk ended before that, talk to it again.",
+      "s": [
+       "Sprout."
+      ]
+     }
+    ],
+    "r": [
+     "Combat gear"
+    ],
+    "c": 1,
+    "e": [
+     "Leech (level 39)"
+    ]
+   },
+   {
+    "n": "Building a shell-ter",
+    "st": [
+     {
+      "t": "Leave the island. If you have no axe, pick up the bronze axe near the fairy ring, east of the island.",
+      "i": [
+       "Any axe"
+      ]
+     },
+     {
+      "t": "Pick up 5 strong sticks east of the island.",
+      "i": [
+       "Strong sticks (5)"
+      ]
+     },
+     {
+      "t": "Go back to the island and tap the hollow tree to build a shelter.",
+      "i": [
+       "Any axe",
+       "Strong sticks (5)"
+      ]
+     },
+     {
+      "t": "Talk to the snail."
+     }
+    ],
+    "i": [
+     "Any axe"
+    ]
+   },
+   {
+    "n": "Finishing up",
+    "st": [
+     {
+      "t": "Leave the island and pick up 5 more fresh leaves just north-east of it.",
+      "i": [
+       "Fresh leaves (5)"
+      ]
+     },
+     {
+      "t": "Cross back to the island, ready to fight. After a short talk, SnelmLover500 (level 50) attacks. Kill him to finish the quest.",
+      "i": [
+       "Fresh leaves (5)",
+       "Combat gear",
+       "Food"
+      ]
+     }
+    ],
+    "r": [
+     "Combat gear",
+     "Food"
+    ],
+    "c": 1,
+    "e": [
+     "SnelmLover500 (level 50)"
+    ]
+   }
+  ]
+ }
+}

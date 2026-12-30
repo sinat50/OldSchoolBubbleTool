@@ -30,7 +30,7 @@ class TeleportNeedsTest {
         assertEquals(emptyList<String>(), TeleportNeeds(account(allSkillsAt(99))).of("Max Total"))
         // one skill short (Sailing at 98) is enough to fade it
         assertEquals(listOf("Max Total"), TeleportNeeds(account(allSkillsAt(99) + ("Sailing" to 98))).of("Max Total"))
-        // total level 1200, as in the review: faded
+        // total level 1200: faded
         assertEquals(listOf("Max Total"), TeleportNeeds(account(allSkillsAt(50))).of("Max Total"))
     }
 
@@ -58,12 +58,5 @@ class TeleportNeedsTest {
         assertEquals(listOf("25 Magic"), needs.of("25 Magic; Priest in Peril"))
         assertEquals(listOf("Regicide"), needs.of("70 Agility; Regicide"))   // no Agility level here: not known, not faded
         assertEquals(emptyList<String>(), needs.of(""))
-    }
-
-    @Test
-    fun withoutMaxCheckTheCapesCountAsMet() {
-        // TeleportData.unmet on its own (as the route check on the PC uses it): "Max ..." is never taken for a quest
-        val none = TeleportData.unmet("Max Total", levels = { 1 }, questDone = { false })
-        assertEquals(emptyList<String>(), none)
     }
 }

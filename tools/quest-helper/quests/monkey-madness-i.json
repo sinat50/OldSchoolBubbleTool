@@ -1,5 +1,5 @@
 {
- "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder monkeymadnessi; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026",
+ "source": "Quest Helper plugin (github.com/Zoinkwiz/quest-helper) commit b9b93706618a7b7fe7e5ea30e9a9ef35ba09673e, folder monkeymadnessi; puzzle answers checked against the OSRS Wiki quest guides (CC BY-NC-SA 3.0), November 2026; changes from quest-helper b7cd9948 (13 Dec 2026): the XP comes from Daero after the quest; checked against the OSRS Wiki, December 2026",
  "guide": {
   "n": "Monkey Madness I",
   "items": [
@@ -22,7 +22,7 @@
   ],
   "rewards": [
    "3 Quest points",
-   "55,000 Experience Combat Lamp (Over multiple Skills)",
+   "From Daero after the quest: 35,000 XP each in Attack and Defence and 20,000 each in Strength and Hitpoints, or the other way round",
    "10000 x Coins",
    "3 x Diamonds",
    "Ability to purchase and wield the Dragon Scimitar.",
@@ -65,7 +65,7 @@
       ]
      },
      {
-      "t": "Return to King Narnode Shareen in the Tree Gnome Stronghold."
+      "t": "Return to King Narnode Shareen in the Tree Gnome Stronghold. If you fly there by glider, you land at the top of the Grand Tree: climb down to the ground floor."
      }
     ]
    },
@@ -593,7 +593,7 @@
       "t": "Kill the Jungle Demon. Use Protect from Magic and keep your distance to kill it safely."
      },
      {
-      "t": "Return to King Narnode Shareen in the Tree Gnome Stronghold."
+      "t": "Return to King Narnode Shareen on the ground floor of the Grand Tree to finish the quest. Then talk to Daero, one floor up in Blurberry's Bar, for your combat XP."
      }
     ],
     "i": [

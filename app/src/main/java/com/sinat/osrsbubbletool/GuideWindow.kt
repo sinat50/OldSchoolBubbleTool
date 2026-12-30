@@ -124,7 +124,7 @@ class GuideWindowSlot(private val windowManager: WindowManager) {
     fun redraw() { view?.invalidate() }
 
     fun hide() {
-        view?.let { windowManager.removeView(it) }
+        view?.let { try { windowManager.removeView(it) } catch (e: Exception) { } }   // (a second screen it was on may be gone)
         view = null
         params = null
     }
